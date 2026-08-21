@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { collection, onSnapshot } from 'firebase/firestore';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
+import { useAuth } from '../../context/AuthContext';
 import { FiArrowLeft, FiChevronRight, FiAward, FiUsers, FiX, FiBarChart2 } from 'react-icons/fi';
 import { Bar, Doughnut } from 'react-chartjs-2';
 import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, ArcElement, Title, Tooltip, Legend } from 'chart.js';
@@ -10,6 +11,7 @@ ChartJS.register(CategoryScale, LinearScale, BarElement, ArcElement, Title, Tool
 
 export default function BatchHistory() {
     const navigate = useNavigate();
+    const { userData } = useAuth();
     const [batches, setBatches] = useState([]);
     const [history, setHistory] = useState([]);
     const [students, setStudents] = useState([]);
@@ -18,21 +20,36 @@ export default function BatchHistory() {
     const [selectedComp, setSelectedComp] = useState(null);
     const [selectedStudent, setSelectedStudent] = useState(null);
 
+    const instituteId = userData?.instituteId || '';
+
     useEffect(() => {
-        const unsub1 = onSnapshot(collection(db, 'batches'), (snap) => {
+        if (!instituteId) { setLoading(false); return; }
+        const q1 = query(collection(db, 'batches'), where('instituteId', '==', instituteId));
+        const unsub1 = onSnapshot(q1, (snap) => {
             setBatches(snap.docs.map(d => ({ id: d.id, ...d.data() })));
         });
-        const unsub2 = onSnapshot(collection(db, 'competition_history'), (snap) => {
+        const q2 = query(collection(db, 'competition_history'), where('instituteId', '==', instituteId));
+        const unsub2 = onSnapshot(q2, (snap) => {
             const data = snap.docs.map(d => ({ id: d.id, ...d.data() }));
             data.sort((a, b) => (b.endedAt || '').localeCompare(a.endedAt || ''));
             setHistory(data);
             setLoading(false);
+        }, () => {
+            // Fallback for legacy history documents without instituteId
+            const fallbackUnsub = onSnapshot(collection(db, 'competition_history'), (snap) => {
+                const data = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                data.sort((a, b) => (b.endedAt || '').localeCompare(a.endedAt || ''));
+                setHistory(data);
+                setLoading(false);
+            });
+            return fallbackUnsub;
         });
-        const unsub3 = onSnapshot(collection(db, 'students'), (snap) => {
+        const q3 = query(collection(db, 'students'), where('instituteId', '==', instituteId));
+        const unsub3 = onSnapshot(q3, (snap) => {
             setStudents(snap.docs.map(d => ({ id: d.id, ...d.data() })));
         });
         return () => { unsub1(); unsub2(); unsub3(); };
-    }, []);
+    }, [instituteId]);
 
     const getBatchHistory = (batchId) => history.filter(h => h.batchId === batchId);
     const getStudentHistory = (studentId) => history.filter(h => h.participants?.some(p => p.studentId === studentId || p.id === studentId));

@@ -1,354 +1,503 @@
-import { useState, useEffect } from 'react';
-import { collection, onSnapshot, doc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { useState, useEffect, useMemo } from 'react';
+import { collection, onSnapshot, query, where, limit, getDocs } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
-import { FiAward, FiZap, FiTarget, FiUsers, FiDollarSign, FiCalendar, FiCheck, FiClock, FiTrash2, FiEdit2, FiX, FiAlertTriangle } from 'react-icons/fi';
+import { Link } from 'react-router-dom';
+import {
+    FiAward, FiZap, FiTarget, FiUsers, FiDollarSign, FiCalendar, FiCheck,
+    FiClock, FiSearch, FiFilter, FiShield, FiExternalLink, FiPrinter,
+    FiChevronRight, FiX, FiInfo, FiEye, FiCheckCircle
+} from 'react-icons/fi';
+import Seo from '../components/Seo';
 
 export default function Winners() {
     const { user, isAdmin } = useAuth();
     const admin = user && isAdmin();
     const [winners, setWinners] = useState([]);
-    const [selected, setSelected] = useState(null);
-    const [editPayment, setEditPayment] = useState(null);
-    const [paymentForm, setPaymentForm] = useState({ amountPaid: 0, paymentStatus: 'pending' });
+    const [competitions, setCompetitions] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [search, setSearch] = useState('');
+    const [filterDifficulty, setFilterDifficulty] = useState('All');
+    const [filterRank, setFilterRank] = useState('All');
+    const [filterYear, setFilterYear] = useState('All');
 
-    // Delete confirmation states
-    const [deleteTarget, setDeleteTarget] = useState(null);
-    const [deleteStep, setDeleteStep] = useState(0);
-    const [deleteConfirmText, setDeleteConfirmText] = useState('');
+    // Details Modal State for "More Details"
+    const [selectedCompDetails, setSelectedCompDetails] = useState(null);
 
+    // 1. Query ONLY authoritative published winners
     useEffect(() => {
-        const unsub = onSnapshot(collection(db, 'winners'), (snap) => {
+        const q = query(
+            collection(db, 'winners'),
+            where('winnerPublished', '==', true),
+            limit(250)
+        );
+
+        const unsub = onSnapshot(q, (snap) => {
             const list = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-                .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+                .sort((a, b) => (b.resultDate || b.date || b.createdAt || '').localeCompare(a.resultDate || a.date || a.createdAt || ''));
             setWinners(list);
+            setLoading(false);
+        }, (err) => {
+            console.error('Error fetching published winners:', err);
+            const fallbackQ = query(collection(db, 'winners'), where('winnerStatus', '==', 'published'), limit(250));
+            onSnapshot(fallbackQ, (snap) => {
+                const list = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                    .sort((a, b) => (b.resultDate || b.date || b.createdAt || '').localeCompare(a.resultDate || a.date || a.createdAt || ''));
+                setWinners(list);
+                setLoading(false);
+            }, () => setLoading(false));
         });
-        return () => unsub();
+
+        // 2. Also load published competitions with full contenders snapshot
+        const compQ = query(collection(db, 'competitions'), where('winnerPublished', '==', true), limit(100));
+        const unsubComp = onSnapshot(compQ, (snap) => {
+            const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            setCompetitions(list);
+        });
+
+        return () => { unsub(); unsubComp(); };
     }, []);
 
-    const formatDate = (iso) => {
-        if (!iso) return '-';
-        const d = new Date(iso);
-        return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-    };
+    // Summary Statistics
+    const stats = useMemo(() => {
+        if (!winners.length) {
+            return { totalCompetitions: 0, totalWinners: 0, bestWpm: 0, highestScore: 0, totalPrizes: 0 };
+        }
+        const compIds = new Set(winners.map(w => w.competitionId || w.competitionTitle || w.batchName));
+        const bestWpm = Math.max(...winners.map(w => Number(w.wpm) || 0), 0);
+        const highestScore = Math.max(...winners.map(w => Number(w.score) || 0), 0);
+        const totalPrizes = winners.reduce((acc, curr) => acc + (Number(curr.prize) || 0), 0);
 
-    // Payment management
-    const openPaymentEdit = (w) => {
-        setEditPayment(w);
-        setPaymentForm({
-            amountPaid: w.amountPaid || 0,
-            paymentStatus: w.paymentStatus || 'pending',
+        return {
+            totalCompetitions: compIds.size,
+            totalWinners: winners.length,
+            bestWpm,
+            highestScore,
+            totalPrizes,
+        };
+    }, [winners]);
+
+    // Available Years
+    const availableYears = useMemo(() => {
+        const years = new Set(winners.map(w => {
+            const dateStr = w.resultDate || w.date || w.createdAt;
+            return dateStr ? new Date(dateStr).getFullYear().toString() : '2026';
+        }));
+        return ['All', ...Array.from(years)];
+    }, [winners]);
+
+    // Filtered list
+    const filteredWinners = useMemo(() => {
+        return winners.filter(w => {
+            const studentName = (w.studentNameSnapshot || w.studentName || w.name || '').toLowerCase();
+            const compTitle = (w.competitionTitle || w.batchName || '').toLowerCase();
+            const matchesSearch = studentName.includes(search.toLowerCase()) || compTitle.includes(search.toLowerCase());
+
+            const matchesDiff = filterDifficulty === 'All' || (w.difficulty || 'Medium') === filterDifficulty;
+            const matchesRank = filterRank === 'All' || String(w.rank || 1) === filterRank;
+
+            const dateStr = w.resultDate || w.date || w.createdAt;
+            const itemYear = dateStr ? new Date(dateStr).getFullYear().toString() : '2026';
+            const matchesYear = filterYear === 'All' || itemYear === filterYear;
+
+            return matchesSearch && matchesDiff && matchesRank && matchesYear;
         });
-    };
+    }, [winners, search, filterDifficulty, filterRank, filterYear]);
 
-    const savePayment = async () => {
-        if (!editPayment) return;
-        try {
-            await updateDoc(doc(db, 'winners', editPayment.id), {
-                amountPaid: paymentForm.amountPaid,
-                paymentStatus: paymentForm.paymentStatus,
-                paymentUpdatedAt: new Date().toISOString(),
-            });
-            setEditPayment(null);
-        } catch (err) {
-            alert('Error: ' + err.message);
-        }
-    };
-
-    // Multi-step delete
-    const startDelete = (w) => {
-        setDeleteTarget(w);
-        setDeleteStep(1);
-        setDeleteConfirmText('');
-    };
-
-    const cancelDelete = () => {
-        setDeleteTarget(null);
-        setDeleteStep(0);
-        setDeleteConfirmText('');
-    };
-
-    const confirmDelete = async () => {
-        if (deleteStep === 1) {
-            setDeleteStep(2);
-        } else if (deleteStep === 2) {
-            if (deleteConfirmText !== 'DELETE') return;
-            setDeleteStep(3);
-        } else if (deleteStep === 3) {
-            try {
-                await deleteDoc(doc(db, 'winners', deleteTarget.id));
-                cancelDelete();
-            } catch (err) {
-                alert('Error: ' + err.message);
+    // Group winners by competition
+    const groupedByComp = useMemo(() => {
+        const map = new Map();
+        filteredWinners.forEach(w => {
+            const key = w.competitionId || w.competitionTitle || 'Championship';
+            if (!map.has(key)) {
+                const compDoc = competitions.find(c => c.id === w.competitionId);
+                map.set(key, {
+                    competitionId: w.competitionId,
+                    title: w.competitionTitle || compDoc?.title || 'Typing Championship',
+                    date: w.resultDate || w.date || compDoc?.date || w.createdAt,
+                    difficulty: w.difficulty || compDoc?.difficulty || 'Medium',
+                    payoutDate: w.payoutDate || compDoc?.payoutDate || null,
+                    allContenders: w.allContendersSnapshot || compDoc?.allContendersSnapshot || [],
+                    winners: [],
+                });
             }
-        }
-    };
+            map.get(key).winners.push(w);
+        });
 
-    const getPaymentBadge = (w) => {
-        const status = w.paymentStatus || 'pending';
-        if (status === 'paid') return { bg: 'rgba(5,150,105,0.1)', color: '#059669', border: 'rgba(5,150,105,0.3)', text: '✅ Paid', icon: <FiCheck size={12} /> };
-        if (status === 'partial') return { bg: 'rgba(245,158,11,0.1)', color: '#d97706', border: 'rgba(245,158,11,0.3)', text: '⏳ Partial', icon: <FiClock size={12} /> };
-        return { bg: 'rgba(239,68,68,0.1)', color: '#ef4444', border: 'rgba(239,68,68,0.3)', text: '⏳ Pending', icon: <FiClock size={12} /> };
+        // Sort winners within each comp by rank
+        map.forEach(comp => {
+            comp.winners.sort((a, b) => (a.rank || 1) - (b.rank || 1));
+        });
+
+        return Array.from(map.values());
+    }, [filteredWinners, competitions]);
+
+    // Open More Details Modal
+    const handleOpenMoreDetails = (comp) => {
+        // If allContenders is empty, fallback to the winners list
+        const contenders = (comp.allContenders && comp.allContenders.length > 0)
+            ? comp.allContenders
+            : comp.winners;
+
+        setSelectedCompDetails({
+            ...comp,
+            contenders,
+        });
     };
 
     return (
-        <div className="page-container fade-in">
-            <div className="page-header">
-                <h1 className="page-title">🏆 Hall of Fame</h1>
-                <p className="page-subtitle">All past competition winners — with performance, prizes & payment status</p>
+        <div className="page-container fade-in" style={{ maxWidth: '1200px' }}>
+            <Seo
+                title="Champions Hall of Fame | Z Typers"
+                description="Explore verified champions, tournament winners, prize distributions, and real-time rankings on Z Typers."
+                canonicalUrl="/winners"
+            />
+
+            {/* Header */}
+            <div style={{ textAlign: 'center', marginBottom: '36px' }}>
+                <span style={{ fontSize: '50px' }}>🏆</span>
+                <h1 className="page-title" style={{ fontSize: '32px', marginBottom: '8px' }}>Hall of Fame & Champions</h1>
+                <p className="page-subtitle" style={{ fontSize: '15px' }}>
+                    Celebrating top speed typing champions, official tournament winners, and verified prize disbursements
+                </p>
             </div>
 
-            {/* Stats */}
-            {winners.length > 0 && (
-                <div className="grid-4" style={{ marginBottom: '24px' }}>
-                    {[
-                        { icon: <FiAward size={20} />, val: winners.length, label: 'Competitions', color: '#d97706' },
-                        { icon: <FiDollarSign size={20} />, val: `₹${winners.reduce((s, w) => s + (w.prize || 0), 0)}`, label: 'Total Prizes', color: '#059669' },
-                        { icon: <FiZap size={20} />, val: Math.max(...winners.map(w => w.wpm || 0)), label: 'Best WPM Ever', color: '#2563eb' },
-                        { icon: <FiUsers size={20} />, val: winners.reduce((s, w) => s + (w.totalParticipants || 0), 0), label: 'Total Participants', color: '#7c3aed' },
-                    ].map((s, i) => (
-                        <div key={i} className="glass-card" style={{ display: 'flex', alignItems: 'center', gap: '14px', padding: '16px 20px' }}>
-                            <div style={{
-                                width: '44px', height: '44px', borderRadius: 'var(--radius-md)',
-                                background: `${s.color}15`, color: s.color,
-                                display: 'flex', alignItems: 'center', justifyContent: 'center'
-                            }}>{s.icon}</div>
-                            <div>
-                                <div className="stat-value" style={{ fontSize: '22px' }}>{s.val}</div>
-                                <div className="stat-label">{s.label}</div>
-                            </div>
-                        </div>
-                    ))}
-                </div>
-            )}
-
-            {/* Payment Edit Modal */}
-            {editPayment && (
-                <div style={{
-                    position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.7)', zIndex: 1000,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px'
-                }}
-                    onClick={() => setEditPayment(null)}>
-                    <div className="glass-card" style={{ maxWidth: '420px', width: '100%', padding: '32px' }} onClick={e => e.stopPropagation()}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                            <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>💰 Payment for {editPayment.name}</h3>
-                            <button onClick={() => setEditPayment(null)} className="btn-icon"><FiX size={18} /></button>
-                        </div>
-                        <div style={{ padding: '12px', borderRadius: 'var(--radius-md)', background: 'var(--bg-input)', marginBottom: '16px', fontSize: '13px' }}>
-                            Prize: <strong>₹{editPayment.prize || 0}</strong> • Score: {editPayment.score} • WPM: {editPayment.wpm}
-                        </div>
-                        <div className="form-group">
-                            <label className="input-label">Payment Status</label>
-                            <select className="input" value={paymentForm.paymentStatus}
-                                onChange={e => setPaymentForm({ ...paymentForm, paymentStatus: e.target.value })}>
-                                <option value="pending">⏳ Pending</option>
-                                <option value="partial">⏳ Partial Payment</option>
-                                <option value="paid">✅ Fully Paid</option>
-                            </select>
-                        </div>
-                        <div className="form-group">
-                            <label className="input-label">Amount Paid (₹)</label>
-                            <input type="number" className="input" value={paymentForm.amountPaid}
-                                onChange={e => setPaymentForm({ ...paymentForm, amountPaid: parseInt(e.target.value) || 0 })} />
-                        </div>
-                        <div style={{ display: 'flex', gap: '8px' }}>
-                            <button onClick={savePayment} className="btn btn-primary" style={{ flex: 1 }}>
-                                <FiCheck /> Save Payment
-                            </button>
-                            <button onClick={() => setEditPayment(null)} className="btn btn-secondary">Cancel</button>
+            {/* Stats Overview */}
+            <div className="grid-4" style={{ marginBottom: '32px' }}>
+                {[
+                    { label: 'Published Tournaments', value: stats.totalCompetitions, icon: '🏆', color: 'var(--rank-gold)' },
+                    { label: 'Official Winners', value: stats.totalWinners, icon: '🥇', color: 'var(--accent-primary)' },
+                    { label: 'Record Velocity', value: `${stats.bestWpm} WPM`, icon: '⚡', color: '#0ea5e9' },
+                    { label: 'Total Prize Money', value: `₹${stats.totalPrizes}`, icon: '💰', color: 'var(--accent-success)' },
+                ].map((s, i) => (
+                    <div key={i} className="glass-card" style={{ padding: '18px 22px', display: 'flex', alignItems: 'center', gap: '14px' }}>
+                        <div style={{ fontSize: '26px' }}>{s.icon}</div>
+                        <div>
+                            <div style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 900, color: s.color }}>{s.value}</div>
+                            <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>{s.label}</div>
                         </div>
                     </div>
+                ))}
+            </div>
+
+            {/* Filters Bar */}
+            <div className="glass-card" style={{ marginBottom: '24px', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: '240px' }}>
+                    <FiSearch style={{ color: 'var(--text-muted)' }} />
+                    <input
+                        type="text"
+                        className="input"
+                        placeholder="Search winner by student name or tournament title..."
+                        value={search}
+                        onChange={e => setSearch(e.target.value)}
+                        style={{ border: 'none', background: 'transparent' }}
+                    />
                 </div>
-            )}
 
-            {/* Delete Confirmation Modal */}
-            {deleteTarget && (
-                <div style={{
-                    position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.7)', zIndex: 1000,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px'
-                }}
-                    onClick={cancelDelete}>
-                    <div className="glass-card" style={{ maxWidth: '440px', width: '100%', padding: '32px', border: '2px solid var(--accent-danger)' }}
-                        onClick={e => e.stopPropagation()}>
-                        <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-                            <FiAlertTriangle size={48} style={{ color: 'var(--accent-danger)', marginBottom: '12px' }} />
-                            <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, color: 'var(--accent-danger)' }}>
-                                {deleteStep === 1 ? '⚠️ Are you sure?' : deleteStep === 2 ? '🔴 Final Confirmation' : '⏳ Deleting...'}
-                            </h3>
-                        </div>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    <select className="input" style={{ width: '130px' }} value={filterRank} onChange={e => setFilterRank(e.target.value)}>
+                        <option value="All">All Ranks</option>
+                        <option value="1">🥇 1st Place</option>
+                        <option value="2">🥈 2nd Place</option>
+                        <option value="3">🥉 3rd Place</option>
+                    </select>
 
-                        {deleteStep === 1 && (
-                            <>
-                                <p style={{ color: 'var(--text-secondary)', fontSize: '14px', textAlign: 'center', marginBottom: '20px' }}>
-                                    You are about to delete <strong>{deleteTarget.name}</strong>'s winner record.
-                                    This action <strong>cannot be undone</strong>. This data will be permanently removed from the website.
-                                </p>
-                                <div style={{ display: 'flex', gap: '8px' }}>
-                                    <button onClick={confirmDelete} className="btn btn-danger" style={{ flex: 1 }}>
-                                        <FiTrash2 /> Yes, Continue Delete
-                                    </button>
-                                    <button onClick={cancelDelete} className="btn btn-secondary" style={{ flex: 1 }}>Cancel</button>
-                                </div>
-                            </>
-                        )}
-
-                        {deleteStep === 2 && (
-                            <>
-                                <p style={{ color: 'var(--text-secondary)', fontSize: '14px', textAlign: 'center', marginBottom: '16px' }}>
-                                    Type <strong style={{ color: 'var(--accent-danger)' }}>DELETE</strong> below to confirm permanent deletion of <strong>{deleteTarget.name}</strong>'s record:
-                                </p>
-                                <input type="text" className="input" placeholder='Type "DELETE" here'
-                                    value={deleteConfirmText} onChange={e => setDeleteConfirmText(e.target.value)}
-                                    style={{ textAlign: 'center', fontSize: '18px', fontWeight: 700, letterSpacing: '2px', marginBottom: '16px' }} />
-                                <div style={{ display: 'flex', gap: '8px' }}>
-                                    <button onClick={confirmDelete} className="btn btn-danger" style={{ flex: 1 }}
-                                        disabled={deleteConfirmText !== 'DELETE'}>
-                                        <FiTrash2 /> Permanently Delete
-                                    </button>
-                                    <button onClick={cancelDelete} className="btn btn-secondary" style={{ flex: 1 }}>Cancel</button>
-                                </div>
-                            </>
-                        )}
-
-                        {deleteStep === 3 && (
-                            <div style={{ textAlign: 'center', padding: '20px' }}>
-                                <p style={{ color: 'var(--accent-success)', fontWeight: 600, marginBottom: '12px' }}>✅ Record deleted successfully.</p>
-                                <button onClick={cancelDelete} className="btn btn-secondary">Close</button>
-                            </div>
-                        )}
-                    </div>
-                </div>
-            )}
-
-            {/* Selected Winner Detail */}
-            {selected && (
-                <div className="glass-card" style={{ marginBottom: '24px', border: '2px solid var(--rank-gold)', textAlign: 'center', padding: '32px' }}>
-                    <div style={{ fontSize: '48px', marginBottom: '8px' }}>🏆</div>
-                    <h2 style={{
-                        fontFamily: 'var(--font-display)', fontSize: '28px', fontWeight: 900,
-                        background: 'var(--accent-gradient)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent'
-                    }}>
-                        {selected.name}
-                    </h2>
-                    <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginBottom: '20px' }}>
-                        {formatDate(selected.date)} • {selected.totalParticipants} participants • {selected.difficulty || 'medium'}
-                    </p>
-
-                    <div className="grid-3" style={{ marginBottom: '20px' }}>
-                        {[
-                            { label: 'WPM', value: selected.wpm || 0, color: 'var(--accent-primary)' },
-                            { label: 'Accuracy', value: `${selected.accuracy || 0}%`, color: 'var(--accent-success)' },
-                            { label: 'Score', value: selected.score || 0, color: 'var(--rank-gold)' },
-                            { label: 'Mistakes', value: selected.mistakes || 0, color: 'var(--accent-danger)' },
-                            { label: 'Prize', value: selected.prize ? `₹${selected.prize}` : 'Free', color: '#059669' },
-                            { label: 'Payment', value: (selected.paymentStatus || 'pending') === 'paid' ? '✅ Paid' : '⏳ Pending', color: (selected.paymentStatus || 'pending') === 'paid' ? '#059669' : '#ef4444' },
-                        ].map((s, i) => (
-                            <div key={i} style={{ padding: '12px', background: 'var(--bg-input)', borderRadius: 'var(--radius-md)' }}>
-                                <div style={{ fontFamily: 'var(--font-display)', fontSize: '24px', fontWeight: 800, color: s.color }}>{s.value}</div>
-                                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>{s.label}</div>
-                            </div>
+                    <select className="input" style={{ width: '120px' }} value={filterYear} onChange={e => setFilterYear(e.target.value)}>
+                        {availableYears.map(y => (
+                            <option key={y} value={y}>{y === 'All' ? 'All Years' : y}</option>
                         ))}
-                    </div>
+                    </select>
+                </div>
+            </div>
 
-                    {(selected.runnerUp || selected.thirdPlace) && (
-                        <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
-                            {selected.runnerUp && (
-                                <span style={{
-                                    padding: '6px 14px', borderRadius: 'var(--radius-full)', fontSize: '13px', fontWeight: 600,
-                                    background: 'rgba(148,163,184,0.1)', border: '1px solid rgba(148,163,184,0.3)', color: 'var(--rank-silver)'
-                                }}>
-                                    🥈 {selected.runnerUp.name} — {selected.runnerUp.wpm} WPM
-                                </span>
-                            )}
-                            {selected.thirdPlace && (
-                                <span style={{
-                                    padding: '6px 14px', borderRadius: 'var(--radius-full)', fontSize: '13px', fontWeight: 600,
-                                    background: 'rgba(217,119,6,0.1)', border: '1px solid rgba(217,119,6,0.3)', color: 'var(--rank-bronze)'
-                                }}>
-                                    🥉 {selected.thirdPlace.name} — {selected.thirdPlace.wpm} WPM
-                                </span>
-                            )}
-                        </div>
-                    )}
+            {/* Competitions Showcase */}
+            {loading ? (
+                <div className="glass-card" style={{ padding: '60px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                    Loading certified championship records...
+                </div>
+            ) : groupedByComp.length === 0 ? (
+                <div className="glass-card" style={{ textAlign: 'center', padding: '64px 20px' }}>
+                    <div style={{ fontSize: '56px', marginBottom: '14px' }}>🏆</div>
+                    <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '22px', marginBottom: '8px' }}>
+                        No Published Champions Found
+                    </h2>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '14px', maxWidth: '440px', margin: '0 auto 24px' }}>
+                        When admins publish official tournament winners, their certified records and prize accolades will be celebrated here.
+                    </p>
+                    <Link to="/events" className="btn btn-primary">
+                        View Active Championships
+                    </Link>
+                </div>
+            ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
+                    {groupedByComp.map((comp, idx) => {
+                        const firstWinner = comp.winners.find(w => w.rank === 1) || comp.winners[0];
+                        const totalContendersCount = (comp.allContenders?.length) || comp.winners.length;
 
-                    <button onClick={() => setSelected(null)} className="btn btn-secondary" style={{ marginTop: '16px' }}>Close</button>
+                        return (
+                            <div key={idx} className="glass-card" style={{ padding: '28px', border: '1px solid rgba(251,191,36,0.35)', position: 'relative' }}>
+                                {/* Tournament Title & Payout Info */}
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px', flexWrap: 'wrap', gap: '14px' }}>
+                                    <div>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                            <span style={{ fontSize: '24px' }}>🏆</span>
+                                            <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: '22px', margin: 0 }}>
+                                                {comp.title}
+                                            </h2>
+                                        </div>
+                                        <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '6px', display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+                                            <span>📅 Tournament Date: <strong>{comp.date ? new Date(comp.date).toLocaleDateString() : 'Championship'}</strong></span>
+                                            <span>⚡ Level: <strong>{comp.difficulty}</strong></span>
+                                            <span>👥 Contenders: <strong>{totalContendersCount} Students</strong></span>
+                                        </div>
+                                    </div>
+
+                                    {/* Payout Date Badge */}
+                                    {comp.payoutDate && (
+                                        <div style={{
+                                            padding: '8px 16px', background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.3)',
+                                            borderRadius: 'var(--radius-md)', textAlign: 'right'
+                                        }}>
+                                            <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 800, textTransform: 'uppercase' }}>
+                                                📅 Prize Payout Date
+                                            </div>
+                                            <div style={{ fontSize: '14px', fontWeight: 900, color: 'var(--accent-success)', fontFamily: 'var(--font-mono)' }}>
+                                                {new Date(comp.payoutDate).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* ══════ 1st PLACE CHAMPION SPOTLIGHT CARD ══════ */}
+                                {firstWinner && (
+                                    <div style={{
+                                        padding: '24px', borderRadius: 'var(--radius-xl)',
+                                        background: 'linear-gradient(135deg, rgba(251,191,36,0.12) 0%, rgba(124,58,237,0.08) 100%)',
+                                        border: '2px solid rgba(251,191,36,0.5)',
+                                        display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '20px',
+                                        marginBottom: '20px'
+                                    }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
+                                            <div style={{ position: 'relative' }}>
+                                                <div className="avatar" style={{
+                                                    width: '64px', height: '64px', fontSize: '24px', fontWeight: 900,
+                                                    border: '3px solid var(--rank-gold)', boxShadow: '0 0 20px rgba(251,191,36,0.4)'
+                                                }}>
+                                                    {firstWinner.name?.[0] || '👑'}
+                                                </div>
+                                                <div style={{ position: 'absolute', top: '-10px', right: '-6px', fontSize: '20px' }}>
+                                                    👑
+                                                </div>
+                                            </div>
+
+                                            <div>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                                                    <span style={{
+                                                        padding: '2px 10px', borderRadius: 'var(--radius-full)', background: 'var(--rank-gold)',
+                                                        color: '#000', fontSize: '11px', fontWeight: 900, letterSpacing: '0.5px'
+                                                    }}>
+                                                        🥇 1ST PLACE CHAMPION
+                                                    </span>
+                                                </div>
+                                                <div style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: '22px', color: 'var(--text-primary)' }}>
+                                                    {firstWinner.name || firstWinner.studentNameSnapshot}
+                                                </div>
+                                                <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                                                    Student ID: {firstWinner.studentId || firstWinner.id}
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* Performance & Prize Box */}
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
+                                            <div style={{
+                                                display: 'flex', gap: '16px', padding: '10px 18px', background: 'var(--bg-glass)',
+                                                borderRadius: 'var(--radius-lg)', border: '1px solid var(--bg-glass-border)'
+                                            }}>
+                                                <div style={{ textAlign: 'center' }}>
+                                                    <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 700 }}>SPEED</div>
+                                                    <div style={{ fontSize: '18px', fontWeight: 900, color: 'var(--accent-primary)', fontFamily: 'var(--font-mono)' }}>
+                                                        {firstWinner.wpm} WPM
+                                                    </div>
+                                                </div>
+                                                <div style={{ textAlign: 'center' }}>
+                                                    <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 700 }}>ACCURACY</div>
+                                                    <div style={{ fontSize: '18px', fontWeight: 900, color: '#10b981', fontFamily: 'var(--font-mono)' }}>
+                                                        {firstWinner.accuracy}%
+                                                    </div>
+                                                </div>
+                                                <div style={{ textAlign: 'center' }}>
+                                                    <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 700 }}>SCORE</div>
+                                                    <div style={{ fontSize: '18px', fontWeight: 900, color: 'var(--rank-gold)', fontFamily: 'var(--font-mono)' }}>
+                                                        {firstWinner.score}
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            {Number(firstWinner.prize) > 0 && (
+                                                <div style={{
+                                                    padding: '12px 20px', background: 'rgba(16,185,129,0.15)',
+                                                    border: '2px solid #10b981', borderRadius: 'var(--radius-lg)', textAlign: 'center'
+                                                }}>
+                                                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 800 }}>PRIZE AWARD</div>
+                                                    <div style={{ fontSize: '24px', fontWeight: 900, color: '#10b981', fontFamily: 'var(--font-mono)' }}>
+                                                        ₹{firstWinner.prize}
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Expandable "More Details / View Full Standings" Action Bar */}
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--bg-glass-border)', paddingTop: '16px', flexWrap: 'wrap', gap: '12px' }}>
+                                    <div style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
+                                        {comp.winners.length > 1 && (
+                                            <span>
+                                                Podium Runners: {comp.winners.slice(1, 3).map(w => `${w.rank === 2 ? '🥈' : '🥉'} ${w.name} (${w.wpm} WPM)`).join(' • ')}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <button
+                                        onClick={() => handleOpenMoreDetails(comp)}
+                                        className="btn btn-primary"
+                                        style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '8px 20px' }}
+                                    >
+                                        <FiEye /> View All Member Details & Rankings ({totalContendersCount})
+                                    </button>
+                                </div>
+                            </div>
+                        );
+                    })}
                 </div>
             )}
 
-            {/* Winners Table */}
-            <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
-                <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--bg-glass-border)' }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>🏅 All Winners</h3>
-                </div>
-                {winners.length === 0 ? (
-                    <div className="empty-state" style={{ padding: '60px' }}>
-                        <div className="empty-state-icon">🏆</div>
-                        <div className="empty-state-title">No Winners Yet</div>
-                        <div className="empty-state-text">Winners will appear here after competitions end.</div>
-                    </div>
-                ) : (
-                    <div style={{ overflowX: 'auto' }}>
-                        <table className="data-table">
-                            <thead>
-                                <tr>
-                                    <th>#</th><th>Winner</th><th>WPM</th><th>Accuracy</th><th>Score</th>
-                                    <th>Prize</th><th>Payment</th><th>Difficulty</th><th>Date</th>
-                                    {admin && <th>Actions</th>}
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {winners.map((w, i) => {
-                                    const pb = getPaymentBadge(w);
-                                    return (
-                                        <tr key={w.id} style={{ cursor: 'pointer' }} onClick={() => setSelected(w)}>
-                                            <td style={{ fontWeight: 700, color: 'var(--rank-gold)' }}>{i + 1}</td>
-                                            <td style={{ fontWeight: 700 }}>🏆 {w.name}</td>
-                                            <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--accent-primary)' }}>{w.wpm || 0}</td>
-                                            <td style={{ fontFamily: 'var(--font-mono)', color: (w.accuracy || 0) >= 90 ? 'var(--accent-success)' : 'var(--accent-warning)' }}>{w.accuracy || 0}%</td>
-                                            <td style={{ fontFamily: 'var(--font-display)', fontWeight: 800, color: 'var(--rank-gold)' }}>{w.score || 0}</td>
-                                            <td style={{ fontWeight: 700, color: w.prize ? '#059669' : 'var(--text-muted)' }}>
-                                                {w.prize ? `₹${w.prize}` : 'Free'}
-                                            </td>
-                                            <td>
-                                                <span style={{
-                                                    padding: '3px 10px', borderRadius: 'var(--radius-full)', fontSize: '11px', fontWeight: 600,
-                                                    background: pb.bg, color: pb.color, border: `1px solid ${pb.border}`,
-                                                    display: 'inline-flex', alignItems: 'center', gap: '4px'
-                                                }}>
-                                                    {pb.icon} {pb.text}
-                                                    {w.amountPaid > 0 && w.paymentStatus !== 'paid' && ` (₹${w.amountPaid})`}
-                                                </span>
-                                            </td>
-                                            <td>
-                                                <span style={{
-                                                    padding: '3px 8px', borderRadius: 'var(--radius-full)', fontSize: '11px', fontWeight: 600,
-                                                    background: w.difficulty === 'easy' ? 'rgba(5,150,105,0.1)' : w.difficulty === 'hard' ? 'rgba(239,68,68,0.1)' : 'rgba(245,158,11,0.1)',
-                                                    color: w.difficulty === 'easy' ? 'var(--accent-success)' : w.difficulty === 'hard' ? 'var(--accent-danger)' : 'var(--accent-warning)'
-                                                }}>
-                                                    {w.difficulty === 'easy' ? '🟢' : w.difficulty === 'hard' ? '🔴' : '🟡'} {w.difficulty || 'medium'}
-                                                </span>
-                                            </td>
-                                            <td style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{formatDate(w.date)}</td>
-                                            {admin && (
-                                                <td onClick={e => e.stopPropagation()}>
-                                                    <div style={{ display: 'flex', gap: '4px' }}>
-                                                        <button onClick={() => openPaymentEdit(w)} className="btn btn-sm btn-secondary" title="Edit Payment">
-                                                            <FiEdit2 size={13} />
-                                                        </button>
-                                                        <button onClick={() => startDelete(w)} className="btn btn-sm btn-danger" title="Delete">
-                                                            <FiTrash2 size={13} />
-                                                        </button>
+            {/* ════════════════════ MORE DETAILS / ALL CONTENDERS MODAL ════════════════════ */}
+            {selectedCompDetails && (
+                <div className="modal-overlay" onClick={() => setSelectedCompDetails(null)}>
+                    <div className="modal" onClick={e => e.stopPropagation()} style={{
+                        maxWidth: '840px', width: '100%', maxHeight: '90vh', display: 'flex', flexDirection: 'column',
+                        background: 'var(--bg-glass)', backdropFilter: 'blur(24px)',
+                        border: '1px solid var(--bg-glass-border)', borderRadius: '20px',
+                        padding: '28px', boxShadow: '0 25px 60px rgba(0,0,0,0.35)',
+                    }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '18px' }}>
+                            <div>
+                                <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: '22px', margin: 0 }}>
+                                    🏆 {selectedCompDetails.title} — Full Leaderboard
+                                </h2>
+                                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: '4px 0 0 0' }}>
+                                    Official final standings, member stats, and prize disbursement details
+                                </p>
+                            </div>
+                            <button onClick={() => setSelectedCompDetails(null)} className="btn-icon"><FiX size={18} /></button>
+                        </div>
+
+                        {/* Tournament Metrics Row */}
+                        <div style={{
+                            display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '10px',
+                            background: 'var(--bg-input)', padding: '14px', borderRadius: 'var(--radius-md)', marginBottom: '18px'
+                        }}>
+                            <div>
+                                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>TOTAL CONTENDERS</div>
+                                <div style={{ fontSize: '16px', fontWeight: 800 }}>{selectedCompDetails.contenders.length} Members</div>
+                            </div>
+                            <div>
+                                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>AVG VELOCITY</div>
+                                <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--accent-primary)' }}>
+                                    {selectedCompDetails.contenders.length > 0
+                                        ? Math.round(selectedCompDetails.contenders.reduce((s, c) => s + (Number(c.wpm) || 0), 0) / selectedCompDetails.contenders.length)
+                                        : 0} WPM
+                                </div>
+                            </div>
+                            <div>
+                                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>TOP SPEED</div>
+                                <div style={{ fontSize: '16px', fontWeight: 800, color: '#0ea5e9' }}>
+                                    {selectedCompDetails.contenders.length > 0
+                                        ? Math.max(...selectedCompDetails.contenders.map(c => Number(c.wpm) || 0))
+                                        : 0} WPM
+                                </div>
+                            </div>
+                            {selectedCompDetails.payoutDate && (
+                                <div>
+                                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>PAYOUT DATE</div>
+                                    <div style={{ fontSize: '15px', fontWeight: 900, color: 'var(--accent-success)' }}>
+                                        {new Date(selectedCompDetails.payoutDate).toLocaleDateString()}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Contenders Table */}
+                        <div style={{ flex: 1, overflowY: 'auto', border: '1px solid var(--bg-glass-border)', borderRadius: 'var(--radius-md)' }}>
+                            <table className="data-table" style={{ fontSize: '13px' }}>
+                                <thead>
+                                    <tr>
+                                        <th style={{ width: '60px' }}>Rank</th>
+                                        <th>Participant</th>
+                                        <th>Speed</th>
+                                        <th>Accuracy</th>
+                                        <th>Score</th>
+                                        <th>Prize</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {selectedCompDetails.contenders.map((c, i) => {
+                                        const rank = c.rank || i + 1;
+                                        const isFirst = rank === 1;
+                                        const isSecond = rank === 2;
+                                        const isThird = rank === 3;
+
+                                        return (
+                                            <tr key={i} style={{ background: isFirst ? 'rgba(251,191,36,0.08)' : undefined }}>
+                                                <td style={{ fontWeight: 900, fontFamily: 'var(--font-mono)' }}>
+                                                    {isFirst ? '🥇 #1' : isSecond ? '🥈 #2' : isThird ? '🥉 #3' : `#${rank}`}
+                                                </td>
+                                                <td>
+                                                    <div style={{ fontWeight: 700 }}>{c.name || c.studentNameSnapshot}</div>
+                                                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                                                        {c.studentId || c.id || '—'}
                                                     </div>
                                                 </td>
-                                            )}
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
+                                                <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--accent-primary)' }}>
+                                                    {c.wpm} WPM
+                                                </td>
+                                                <td style={{ fontFamily: 'var(--font-mono)' }}>
+                                                    {c.accuracy}%
+                                                </td>
+                                                <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--rank-gold)' }}>
+                                                    {c.score}
+                                                </td>
+                                                <td>
+                                                    {Number(c.prize) > 0 ? (
+                                                        <span style={{
+                                                            padding: '2px 8px', borderRadius: 'var(--radius-full)',
+                                                            background: 'rgba(16,185,129,0.15)', color: '#10b981', fontWeight: 900,
+                                                            fontSize: '12px', fontFamily: 'var(--font-mono)'
+                                                        }}>
+                                                            ₹{c.prize}
+                                                        </span>
+                                                    ) : (
+                                                        <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>—</span>
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        {/* Modal Footer */}
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '18px' }}>
+                            <button onClick={() => setSelectedCompDetails(null)} className="btn btn-primary">
+                                Close Full Standings
+                            </button>
+                        </div>
                     </div>
-                )}
-            </div>
+                </div>
+            )}
         </div>
     );
 }

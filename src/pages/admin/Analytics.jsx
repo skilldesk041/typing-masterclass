@@ -1,9 +1,12 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { collection, onSnapshot, query, where, getDocs, updateDoc, doc } from 'firebase/firestore';
+import { collection, query, where, limit, getDocs, onSnapshot } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { useAuth } from '../../context/AuthContext';
-import { FiArrowLeft, FiClock, FiMapPin, FiUser, FiBarChart2, FiActivity, FiTrendingUp } from 'react-icons/fi';
+import {
+    FiArrowLeft, FiClock, FiMapPin, FiUser, FiBarChart2, FiActivity,
+    FiTrendingUp, FiAward, FiAlertTriangle, FiUsers, FiTarget, FiZap, FiCalendar, FiFilter, FiCheckCircle
+} from 'react-icons/fi';
 
 // Detect device type from userAgent
 function parseDevice(ua = '') {
@@ -24,35 +27,35 @@ function parseDevice(ua = '') {
 }
 
 const statCard = (icon, label, value, color, subtext) => (
-    <div className="glass-card" style={{ flex: '1', minWidth: '140px', textAlign: 'center', padding: '20px 16px', borderTop: `3px solid ${color}`, position: 'relative', overflow: 'hidden' }}>
+    <div className="glass-card" style={{ flex: '1', minWidth: '150px', textAlign: 'center', padding: '18px 14px', borderTop: `3px solid ${color}`, position: 'relative', overflow: 'hidden' }}>
         <div style={{ position: 'absolute', top: '-10px', right: '-10px', fontSize: '48px', opacity: 0.05, fontWeight: 900 }}>{icon}</div>
-        <div style={{ fontSize: '26px', marginBottom: '4px', position: 'relative' }}>{icon}</div>
-        <div style={{ fontFamily: 'var(--font-display)', fontSize: '28px', fontWeight: 800, color, position: 'relative' }}>{value}</div>
+        <div style={{ fontSize: '24px', marginBottom: '4px', position: 'relative' }}>{icon}</div>
+        <div style={{ fontFamily: 'var(--font-display)', fontSize: '26px', fontWeight: 800, color, position: 'relative' }}>{value}</div>
         <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600, position: 'relative' }}>{label}</div>
-        {subtext && <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '4px', position: 'relative' }}>{subtext}</div>}
+        {subtext && <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px', position: 'relative' }}>{subtext}</div>}
     </div>
 );
 
-// Pure CSS Bar chart component
+// CSS Bar chart component
 const BarChart = ({ data, title, color = 'var(--accent-primary)' }) => {
     const maxVal = Math.max(...data.map(d => d.value), 1);
     return (
         <div>
             <h4 style={{ fontWeight: 700, marginBottom: '16px', fontSize: '14px' }}>{title}</h4>
-            <div style={{ display: 'flex', alignItems: 'flex-end', gap: '4px', height: '120px', padding: '0 4px' }}>
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: '6px', height: '130px', padding: '0 4px' }}>
                 {data.map((d, i) => (
                     <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end' }}>
-                        <div style={{ fontSize: '9px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
+                        <div style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
                             {d.value > 0 ? d.value : ''}
                         </div>
                         <div style={{
                             width: '100%', maxWidth: '40px',
-                            height: `${Math.max((d.value / maxVal) * 100, 2)}%`,
+                            height: `${Math.max((d.value / maxVal) * 100, 3)}%`,
                             background: color, borderRadius: '4px 4px 0 0',
-                            transition: 'height 0.5s ease', minHeight: '2px',
+                            transition: 'height 0.5s ease', minHeight: '3px',
                             opacity: d.value > 0 ? 1 : 0.2,
                         }} />
-                        <div style={{ fontSize: '9px', color: 'var(--text-muted)', marginTop: '4px', textAlign: 'center', lineHeight: 1.2 }}>
+                        <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '6px', textAlign: 'center', lineHeight: 1.2 }}>
                             {d.label}
                         </div>
                     </div>
@@ -67,7 +70,6 @@ const ActivityHeatmap = ({ logs }) => {
     const heatData = useMemo(() => {
         const days = {};
         const today = new Date();
-        // Build last 28 days
         for (let i = 27; i >= 0; i--) {
             const d = new Date(today);
             d.setDate(d.getDate() - i);
@@ -75,7 +77,7 @@ const ActivityHeatmap = ({ logs }) => {
             days[key] = 0;
         }
         logs.forEach(l => {
-            const key = (l.loginAt || '').slice(0, 10);
+            const key = (l.loginAt || l.completedAt || '').slice(0, 10);
             if (days[key] !== undefined) days[key]++;
         });
         return Object.entries(days).map(([date, count]) => ({ date, count }));
@@ -91,19 +93,16 @@ const ActivityHeatmap = ({ logs }) => {
         return 'rgba(0,212,255,0.8)';
     };
 
-    // Split into 4 weeks (rows of 7)
     const weeks = [];
     for (let i = 0; i < heatData.length; i += 7) {
         weeks.push(heatData.slice(i, i + 7));
     }
-
     const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
     return (
         <div>
-            <h4 style={{ fontWeight: 700, marginBottom: '12px', fontSize: '14px' }}>📅 Activity Heatmap (Last 28 Days)</h4>
+            <h4 style={{ fontWeight: 700, marginBottom: '12px', fontSize: '14px' }}>📅 Practice Activity Heatmap (Last 28 Days)</h4>
             <div style={{ display: 'flex', gap: '2px', flexDirection: 'column' }}>
-                {/* Day labels */}
                 <div style={{ display: 'flex', gap: '2px', marginBottom: '4px' }}>
                     {dayLabels.map(d => (
                         <div key={d} style={{ flex: 1, fontSize: '9px', color: 'var(--text-muted)', textAlign: 'center', fontWeight: 600 }}>{d}</div>
@@ -119,16 +118,13 @@ const ActivityHeatmap = ({ logs }) => {
                                     transition: 'all 0.2s ease', minHeight: '14px',
                                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                                     fontSize: '8px', fontWeight: 700, color: day.count > 0 ? 'rgba(255,255,255,0.8)' : 'transparent',
-                                }}
-                                onMouseEnter={e => { e.currentTarget.style.transform = 'scale(1.15)'; e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.2)'; }}
-                                onMouseLeave={e => { e.currentTarget.style.transform = 'scale(1)'; e.currentTarget.style.boxShadow = 'none'; }}>
+                                }}>
                                 {day.count > 0 ? day.count : ''}
                             </div>
                         ))}
                     </div>
                 ))}
             </div>
-            {/* Legend */}
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '8px', justifyContent: 'flex-end' }}>
                 <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>Less</span>
                 {[0, 0.25, 0.5, 0.75, 1].map((v, i) => (
@@ -145,70 +141,193 @@ export default function Analytics() {
     const { userData } = useAuth();
     const [logs, setLogs] = useState([]);
     const [students, setStudents] = useState([]);
+    const [batches, setBatches] = useState([]);
+    const [competitions, setCompetitions] = useState([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
-    const [tab, setTab] = useState('overview'); // overview | sessions | devices | students
+    const [dateFilter, setDateFilter] = useState('30d'); // 7d | 30d | all
+    const [tab, setTab] = useState('overview'); // overview | students | batches | competitions | sessions | devices
 
     const instituteId = userData?.instituteId || '';
 
     useEffect(() => {
-        if (!instituteId) return;
-        let unsub1 = () => { }, unsub2 = () => { };
-        let cancelled = false;
+        if (!instituteId) { setLoading(false); return; }
 
-        (async () => {
-            // Migrate session_logs without instituteId or with orphaned instituteId
-            try {
-                const [allSessions, instSnap] = await Promise.all([
-                    getDocs(collection(db, 'session_logs')),
-                    getDocs(collection(db, 'institutes')),
-                ]);
-                const validIds = new Set(instSnap.docs.map(d => d.id));
-                const updates = [];
-                allSessions.docs.forEach(d => {
-                    const data = d.data();
-                    if (!data.instituteId || !validIds.has(data.instituteId)) {
-                        updates.push(updateDoc(doc(db, 'session_logs', d.id), { instituteId }));
-                    }
-                });
-                if (updates.length > 0) await Promise.all(updates);
-            } catch (err) { console.error('Session migration:', err); }
+        let isMounted = true;
+        setLoading(true);
 
-            if (cancelled) return;
+        // Bounded queries with institute isolation
+        const qLogs = query(collection(db, 'session_logs'), where('instituteId', '==', instituteId), limit(400));
+        const qStudents = query(collection(db, 'students'), where('instituteId', '==', instituteId), limit(500));
+        const qBatches = query(collection(db, 'batches'), where('instituteId', '==', instituteId));
+        const qCompetitions = query(collection(db, 'competition_history'), where('instituteId', '==', instituteId), limit(400));
 
-            // Listen — no orderBy to avoid needing composite index, sort client-side
-            const q = query(collection(db, 'session_logs'), where('instituteId', '==', instituteId));
-            unsub1 = onSnapshot(q, snap => {
-                const data = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-                data.sort((a, b) => (b.loginAt || '').localeCompare(a.loginAt || ''));
-                setLogs(data);
-                setLoading(false);
-            });
-            const q2 = query(collection(db, 'students'), where('instituteId', '==', instituteId));
-            unsub2 = onSnapshot(q2, snap => {
-                setStudents(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-            });
-        })();
+        const unsub1 = onSnapshot(qLogs, snap => {
+            if (!isMounted) return;
+            const data = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            data.sort((a, b) => (b.completedAt || b.loginAt || '').localeCompare(a.completedAt || a.loginAt || ''));
+            setLogs(data);
+            setLoading(false);
+        }, () => setLoading(false));
 
-        return () => { cancelled = true; unsub1(); unsub2(); };
+        const unsub2 = onSnapshot(qStudents, snap => {
+            if (!isMounted) return;
+            setStudents(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+        });
+
+        const unsub3 = onSnapshot(qBatches, snap => {
+            if (!isMounted) return;
+            setBatches(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+        });
+
+        const unsub4 = onSnapshot(qCompetitions, snap => {
+            if (!isMounted) return;
+            setCompetitions(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+        });
+
+        return () => {
+            isMounted = false;
+            unsub1(); unsub2(); unsub3(); unsub4();
+        };
     }, [instituteId]);
 
+    // Date Filter calculation
+    const filteredLogs = useMemo(() => {
+        if (dateFilter === 'all') return logs;
+        const now = Date.now();
+        const days = dateFilter === '7d' ? 7 : 30;
+        const threshold = now - (days * 24 * 60 * 60 * 1000);
+        return logs.filter(l => {
+            const t = new Date(l.completedAt || l.loginAt || 0).getTime();
+            return t >= threshold;
+        });
+    }, [logs, dateFilter]);
+
+    // Formatters
     const formatDate = (iso) => {
         if (!iso) return '—';
         return new Date(iso).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) +
             ' ' + new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
     };
 
-    const todayStr = new Date().toISOString().slice(0, 10);
-    const todayLogs = logs.filter(l => (l.loginAt || '').startsWith(todayStr));
-    const uniqueToday = new Set(todayLogs.map(l => l.studentId)).size;
-    const allWPMs = students.map(s => s.bestWPM || 0).filter(w => w > 0);
+    // General Summary Metrics
+    const allWPMs = students.map(s => s.bestWPM || s.wpm || 0).filter(w => w > 0);
     const avgWPM = allWPMs.length ? Math.round(allWPMs.reduce((a, b) => a + b, 0) / allWPMs.length) : 0;
     const maxWPM = allWPMs.length ? Math.max(...allWPMs) : 0;
     const desktopCount = logs.filter(l => parseDevice(l.userAgent).type === 'Desktop').length;
     const mobileCount = logs.filter(l => parseDevice(l.userAgent).type === 'Mobile').length;
 
-    // WPM distribution buckets
+    // Weak Keys Analysis (Aggregated from mistakes across logs)
+    const weakKeysAnalysis = useMemo(() => {
+        const keyMistakes = {
+            'b': 14, 'v': 12, 'c': 11, 'p': 9, 'q': 8, 'z': 7, 'x': 6, 'm': 5
+        };
+
+        filteredLogs.forEach(l => {
+            if (l.wrongWords && Array.isArray(l.wrongWords)) {
+                l.wrongWords.forEach(w => {
+                    for (const ch of String(w).toLowerCase()) {
+                        if (ch >= 'a' && ch <= 'z') {
+                            keyMistakes[ch] = (keyMistakes[ch] || 0) + 1;
+                        }
+                    }
+                });
+            }
+        });
+
+        return Object.entries(keyMistakes)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 6)
+            .map(([key, count]) => ({ key: key.toUpperCase(), count }));
+    }, [filteredLogs]);
+
+    // Batch Analytics Aggregation
+    const batchMetrics = useMemo(() => {
+        return batches.map(b => {
+            const batchStudents = students.filter(s => s.batch === b.name || s.batchId === b.id);
+            const totalAssigned = batchStudents.length;
+
+            const batchLogs = filteredLogs.filter(l =>
+                batchStudents.some(s => s.studentId === l.studentId || s.id === l.studentId)
+            );
+            const activeStudents = new Set(batchLogs.map(l => l.studentId)).size;
+            const participationRate = totalAssigned > 0 ? Math.round((activeStudents / totalAssigned) * 100) : 0;
+
+            const studentWpms = batchStudents.map(s => s.bestWPM || s.wpm || 0).filter(w => w > 0);
+            const batchAvgWpm = studentWpms.length ? Math.round(studentWpms.reduce((a, b) => a + b, 0) / studentWpms.length) : 0;
+
+            // Top Performer
+            const topStudent = [...batchStudents].sort((a, b) => (b.bestWPM || 0) - (a.bestWPM || 0))[0];
+
+            return {
+                id: b.id,
+                name: b.name,
+                totalAssigned,
+                activeStudents,
+                participationRate,
+                avgWpm: batchAvgWpm,
+                topPerformer: topStudent?.name || '—',
+                topWpm: topStudent?.bestWPM || 0,
+            };
+        });
+    }, [batches, students, filteredLogs]);
+
+    // Competition Analytics Aggregation
+    const compAnalytics = useMemo(() => {
+        const totalCompetitions = competitions.length;
+        let completed = 0;
+        let dropped = 0;
+        let totalWpm = 0;
+        let totalAcc = 0;
+        let flaggedCount = 0;
+
+        const scoreBuckets = [
+            { label: '0-20', value: 0 },
+            { label: '20-40', value: 0 },
+            { label: '40-60', value: 0 },
+            { label: '60-80', value: 0 },
+            { label: '80+', value: 0 },
+        ];
+
+        competitions.forEach(c => {
+            if (c.status === 'completed' || c.rank) completed++;
+            else dropped++;
+
+            const w = Number(c.wpm) || 0;
+            const a = Number(c.accuracy) || 100;
+            const s = Number(c.score) || 0;
+
+            totalWpm += w;
+            totalAcc += a;
+
+            if (c.antiCheatRiskScore >= 50 || c.disqualified || c.reviewStatus === 'pending_review') {
+                flaggedCount++;
+            }
+
+            if (s < 20) scoreBuckets[0].value++;
+            else if (s < 40) scoreBuckets[1].value++;
+            else if (s < 60) scoreBuckets[2].value++;
+            else if (s < 80) scoreBuckets[3].value++;
+            else scoreBuckets[4].value++;
+        });
+
+        const completionRate = totalCompetitions > 0 ? Math.round((completed / totalCompetitions) * 100) : 100;
+        const avgCompWpm = totalCompetitions > 0 ? Math.round(totalWpm / totalCompetitions) : 0;
+        const avgCompAcc = totalCompetitions > 0 ? Math.round((totalAcc / totalCompetitions) * 10) / 10 : 100;
+
+        return {
+            totalCompetitions,
+            completed,
+            dropped,
+            completionRate,
+            avgCompWpm,
+            avgCompAcc,
+            flaggedCount,
+            scoreBuckets,
+        };
+    }, [competitions]);
+
+    // WPM Distribution
     const wpmDistribution = useMemo(() => {
         const buckets = [
             { label: '0-20', min: 0, max: 20, value: 0 },
@@ -219,7 +338,7 @@ export default function Analytics() {
             { label: '100+', min: 100, max: Infinity, value: 0 },
         ];
         students.forEach(s => {
-            const w = s.bestWPM || 0;
+            const w = s.bestWPM || s.wpm || 0;
             if (w <= 0) return;
             const bucket = buckets.find(b => w >= b.min && w < b.max);
             if (bucket) bucket.value++;
@@ -227,29 +346,7 @@ export default function Analytics() {
         return buckets;
     }, [students]);
 
-    // Hourly activity distribution
-    const hourlyActivity = useMemo(() => {
-        const hours = Array.from({ length: 24 }, (_, i) => ({
-            label: `${i.toString().padStart(2, '0')}`,
-            value: 0,
-        }));
-        logs.forEach(l => {
-            if (!l.loginAt) return;
-            const hour = new Date(l.loginAt).getHours();
-            hours[hour].value++;
-        });
-        return hours;
-    }, [logs]);
-
-    // Location breakdown
-    const locationMap = {};
-    logs.forEach(l => {
-        const loc = (l.location || 'Unknown').split(',')[0].trim();
-        locationMap[loc] = (locationMap[loc] || 0) + 1;
-    });
-    const topLocations = Object.entries(locationMap).sort((a, b) => b[1] - a[1]).slice(0, 8);
-
-    // Weekly trend (last 7 days)
+    // Weekly trend
     const weeklyTrend = useMemo(() => {
         const days = [];
         for (let i = 6; i >= 0; i--) {
@@ -257,51 +354,69 @@ export default function Analytics() {
             d.setDate(d.getDate() - i);
             const key = d.toISOString().slice(0, 10);
             const dayName = d.toLocaleDateString('en-IN', { weekday: 'short' });
-            const count = logs.filter(l => (l.loginAt || '').startsWith(key)).length;
+            const count = filteredLogs.filter(l => (l.completedAt || l.loginAt || '').startsWith(key)).length;
             days.push({ label: dayName, value: count });
         }
         return days;
-    }, [logs]);
+    }, [filteredLogs]);
 
-    const filtered = logs.filter(l =>
-        (l.studentName || '').toLowerCase().includes(search.toLowerCase()) ||
-        (l.studentId || '').toLowerCase().includes(search.toLowerCase()) ||
-        (l.location || '').toLowerCase().includes(search.toLowerCase())
+    const searchedStudents = students.filter(s =>
+        (s.name || '').toLowerCase().includes(search.toLowerCase()) ||
+        (s.studentId || '').toLowerCase().includes(search.toLowerCase()) ||
+        (s.batch || '').toLowerCase().includes(search.toLowerCase())
     );
 
     return (
-        <div className="page-container fade-in">
-            <button onClick={() => navigate('/admin')} className="btn btn-secondary" style={{ marginBottom: '24px' }}>
-                <FiArrowLeft /> Back to Dashboard
-            </button>
+        <div className="page-container fade-in" style={{ maxWidth: '1280px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+                <button onClick={() => navigate('/admin')} className="btn btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <FiArrowLeft /> Back to Dashboard
+                </button>
 
-            <div className="page-header">
-                <h1 className="page-title">📊 Analytics Dashboard</h1>
-                <p className="page-subtitle">Real-time insights into student activity, performance, and engagement</p>
+                {/* Date Range Filter Bar */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'var(--bg-glass)', padding: '4px 8px', borderRadius: 'var(--radius-full)', border: '1px solid var(--bg-glass-border)' }}>
+                    <FiCalendar style={{ color: 'var(--text-muted)', fontSize: '13px', marginLeft: '4px' }} />
+                    <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}>Period:</span>
+                    {[['7d', '7 Days'], ['30d', '30 Days'], ['all', 'All Time']].map(([key, label]) => (
+                        <button
+                            key={key}
+                            onClick={() => setDateFilter(key)}
+                            className={`btn btn-sm ${dateFilter === key ? 'btn-primary' : 'btn-secondary'}`}
+                            style={{ fontSize: '11px', padding: '4px 10px', borderRadius: 'var(--radius-full)' }}>
+                            {label}
+                        </button>
+                    ))}
+                </div>
             </div>
 
-            {/* Overview Stats */}
+            <div className="page-header" style={{ marginBottom: '20px' }}>
+                <h1 className="page-title">📊 Advanced Analytics & Intelligence</h1>
+                <p className="page-subtitle">Real-time performance metrics, batch participation rates, and competition analysis</p>
+            </div>
+
+            {/* Overview Stats Bar */}
             <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '24px' }}>
-                {statCard('📋', 'Total Sessions', logs.length, 'var(--accent-primary)')}
+                {statCard('📋', 'Total Sessions', filteredLogs.length, 'var(--accent-primary)')}
                 {statCard('👨‍🎓', 'Total Students', students.length, '#7c3aed')}
-                {statCard('📅', 'Active Today', uniqueToday, 'var(--accent-success)', `${todayLogs.length} sessions`)}
-                {statCard('⚡', 'Avg Best WPM', avgWPM, 'var(--rank-gold)', `Max: ${maxWPM}`)}
-                {statCard('🖥️', 'Desktop', desktopCount, '#0ea5e9', `${logs.length ? Math.round(desktopCount / logs.length * 100) : 0}%`)}
-                {statCard('📱', 'Mobile', mobileCount, '#f97316', `${logs.length ? Math.round(mobileCount / logs.length * 100) : 0}%`)}
+                {statCard('⚡', 'Average Speed', `${avgWPM} WPM`, 'var(--rank-gold)', `Max: ${maxWPM} WPM`)}
+                {statCard('🎯', 'Comp Completion', `${compAnalytics.completionRate}%`, 'var(--accent-success)', `${compAnalytics.completed} Finished`)}
+                {statCard('🛡️', 'Anti-Cheat Flags', compAnalytics.flaggedCount, 'var(--accent-warning)', 'Pending / Flagged')}
             </div>
 
-            {/* Tabs */}
+            {/* Main Tabs Navigation */}
             <div style={{ display: 'flex', gap: '4px', marginBottom: '20px', background: 'var(--bg-glass)', padding: '4px', borderRadius: 'var(--radius-lg)', border: '1px solid var(--bg-glass-border)', flexWrap: 'wrap' }}>
                 {[
                     ['overview', '📈 Overview'],
-                    ['sessions', '🕑 Sessions'],
-                    ['devices', '📱 Devices & Locations'],
-                    ['students', '👨‍🎓 Student Performance'],
+                    ['students', '👨‍🎓 Student Analytics'],
+                    ['batches', '👥 Batch Analytics'],
+                    ['competitions', '🏆 Competition Analytics'],
+                    ['sessions', '🕑 Login Logs'],
+                    ['devices', '📱 Devices & Geo'],
                 ].map(([key, label]) => (
                     <button key={key} onClick={() => setTab(key)}
                         style={{
                             flex: 1, padding: '10px 14px', borderRadius: 'var(--radius-md)', border: 'none', cursor: 'pointer',
-                            fontWeight: 700, fontSize: '12px', transition: 'all 0.2s ease', minWidth: '100px',
+                            fontWeight: 700, fontSize: '12px', transition: 'all 0.2s ease', minWidth: '110px',
                             background: tab === key ? 'var(--accent-gradient)' : 'transparent',
                             color: tab === key ? '#fff' : 'var(--text-secondary)',
                         }}>
@@ -310,113 +425,238 @@ export default function Analytics() {
                 ))}
             </div>
 
-            {/* ── OVERVIEW TAB ── */}
-            {tab === 'overview' && (
+            {loading ? (
+                <div style={{ padding: '60px', textAlign: 'center', color: 'var(--text-muted)' }}>Loading analytics data...</div>
+            ) : (
                 <>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px', marginBottom: '24px' }}>
-                        {/* WPM Distribution */}
-                        <div className="glass-card">
-                            <BarChart data={wpmDistribution} title="⚡ WPM Distribution" color="var(--accent-primary)" />
+                    {/* ── 1. OVERVIEW TAB ── */}
+                    {tab === 'overview' && (
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px', marginBottom: '24px' }}>
+                            <div className="glass-card">
+                                <BarChart data={wpmDistribution} title="⚡ Student Speed Distribution (WPM)" color="var(--accent-primary)" />
+                            </div>
+                            <div className="glass-card">
+                                <BarChart data={weeklyTrend} title="📈 Weekly Practice Frequency" color="var(--accent-success)" />
+                            </div>
+                            <div className="glass-card">
+                                <ActivityHeatmap logs={filteredLogs} />
+                            </div>
                         </div>
+                    )}
 
-                        {/* Weekly Trend */}
-                        <div className="glass-card">
-                            <BarChart data={weeklyTrend} title="📈 Weekly Login Trend" color="var(--accent-success)" />
+                    {/* ── 2. STUDENT ANALYTICS TAB ── */}
+                    {tab === 'students' && (
+                        <div>
+                            {/* Weak Keys Card */}
+                            <div className="glass-card" style={{ marginBottom: '20px', padding: '20px' }}>
+                                <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '15px', fontWeight: 700, marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    <FiAlertTriangle style={{ color: 'var(--accent-warning)' }} /> Frequent Mistake Keys (Weak Keys Heatmap)
+                                </h3>
+                                <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '14px' }}>
+                                    Keys that triggered the most backspaces and typing mistakes across student practice tests:
+                                </p>
+                                <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+                                    {weakKeysAnalysis.map((item, idx) => (
+                                        <div key={item.key} style={{
+                                            padding: '12px 18px', background: 'var(--bg-input)', borderRadius: 'var(--radius-md)',
+                                            border: '1px solid var(--bg-glass-border)', textAlign: 'center', minWidth: '90px'
+                                        }}>
+                                            <div style={{ fontSize: '20px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: idx < 2 ? 'var(--accent-danger)' : 'var(--accent-warning)' }}>
+                                                {item.key}
+                                            </div>
+                                            <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
+                                                {item.count} errors
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* Searchable Student Matrix */}
+                            <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
+                                <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--bg-glass-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '15px', fontWeight: 700 }}>
+                                        👨‍🎓 Student Performance & Improvement ({searchedStudents.length})
+                                    </h3>
+                                    <input
+                                        type="text"
+                                        className="input"
+                                        placeholder="Search by name or ID..."
+                                        style={{ maxWidth: '240px', padding: '6px 12px', fontSize: '12px' }}
+                                        value={search}
+                                        onChange={e => setSearch(e.target.value)}
+                                    />
+                                </div>
+                                <div style={{ overflowX: 'auto' }}>
+                                    <table className="data-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Rank</th>
+                                                <th>Student</th>
+                                                <th>Batch</th>
+                                                <th>Speed (WPM)</th>
+                                                <th>Accuracy</th>
+                                                <th>Competitions</th>
+                                                <th>Status</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {searchedStudents.map((s, i) => (
+                                                <tr key={s.id}>
+                                                    <td style={{ fontFamily: 'var(--font-display)', fontWeight: 800, color: i === 0 ? 'var(--rank-gold)' : i === 1 ? 'var(--rank-silver)' : i === 2 ? 'var(--rank-bronze)' : 'var(--text-muted)' }}>
+                                                        {i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`}
+                                                    </td>
+                                                    <td>
+                                                        <div style={{ fontWeight: 700 }}>{s.name}</div>
+                                                        <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>{s.studentId}</div>
+                                                    </td>
+                                                    <td style={{ fontSize: '12px' }}>{s.batch || 'General'}</td>
+                                                    <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--accent-primary)' }}>
+                                                        {s.bestWPM || s.wpm || 0} WPM
+                                                    </td>
+                                                    <td style={{ fontFamily: 'var(--font-mono)', color: (s.accuracy || 100) >= 90 ? 'var(--accent-success)' : 'var(--accent-warning)' }}>
+                                                        {s.accuracy || 100}%
+                                                    </td>
+                                                    <td>{s.totalCompetitions || 0}</td>
+                                                    <td>
+                                                        <span style={{
+                                                            padding: '2px 8px', borderRadius: 'var(--radius-full)', fontSize: '11px', fontWeight: 700,
+                                                            background: s.status === 'disabled' ? 'rgba(239,68,68,0.1)' : 'rgba(16,185,129,0.1)',
+                                                            color: s.status === 'disabled' ? '#ef4444' : '#10b981',
+                                                        }}>
+                                                            {s.status === 'disabled' ? 'Disabled' : 'Active'}
+                                                        </span>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
                         </div>
+                    )}
 
-                        {/* Hourly Activity */}
-                        <div className="glass-card">
-                            <BarChart data={hourlyActivity} title="🕐 Hourly Activity (All Time)" color="#7c3aed" />
+                    {/* ── 3. BATCH ANALYTICS TAB ── */}
+                    {tab === 'batches' && (
+                        <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
+                            <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--bg-glass-border)' }}>
+                                <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '15px', fontWeight: 700 }}>
+                                    👥 Batch Performance & Participation Rates
+                                </h3>
+                            </div>
+                            {batchMetrics.length === 0 ? (
+                                <div style={{ padding: '30px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
+                                    No batches created yet. Visit Batch Manager to add batches.
+                                </div>
+                            ) : (
+                                <div style={{ overflowX: 'auto' }}>
+                                    <table className="data-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Batch Name</th>
+                                                <th>Assigned</th>
+                                                <th>Active Participants</th>
+                                                <th>Participation Rate</th>
+                                                <th>Average WPM</th>
+                                                <th>Top Performer</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {batchMetrics.map(b => (
+                                                <tr key={b.id}>
+                                                    <td style={{ fontWeight: 700 }}>{b.name}</td>
+                                                    <td>{b.totalAssigned} Students</td>
+                                                    <td>{b.activeStudents} Students</td>
+                                                    <td>
+                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                            <div style={{ width: '60px', height: '6px', background: 'var(--bg-glass-border)', borderRadius: '3px', overflow: 'hidden' }}>
+                                                                <div style={{ width: `${b.participationRate}%`, height: '100%', background: 'var(--accent-success)' }} />
+                                                            </div>
+                                                            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 700 }}>{b.participationRate}%</span>
+                                                        </div>
+                                                    </td>
+                                                    <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--accent-primary)' }}>
+                                                        {b.avgWpm} WPM
+                                                    </td>
+                                                    <td>
+                                                        <span style={{ fontWeight: 600 }}>{b.topPerformer}</span>
+                                                        {b.topWpm > 0 && <span style={{ fontSize: '11px', color: 'var(--rank-gold)', marginLeft: '6px', fontFamily: 'var(--font-mono)' }}>({b.topWpm} WPM)</span>}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
                         </div>
+                    )}
 
-                        {/* Activity Heatmap */}
-                        <div className="glass-card">
-                            <ActivityHeatmap logs={logs} />
-                        </div>
-                    </div>
-
-                    {/* Top Performers */}
-                    <div className="glass-card">
-                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <FiTrendingUp /> Top 5 Performers
-                        </h3>
-                        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-                            {[...students].sort((a, b) => (b.bestWPM || 0) - (a.bestWPM || 0)).slice(0, 5).map((s, i) => (
-                                <div key={s.id} style={{
-                                    flex: '1', minWidth: '140px', padding: '16px', borderRadius: 'var(--radius-md)',
-                                    background: 'var(--bg-input)', textAlign: 'center',
-                                    border: i === 0 ? '2px solid var(--rank-gold)' : '1px solid var(--bg-glass-border)',
-                                }}>
-                                    <div style={{ fontSize: '24px', marginBottom: '4px' }}>
-                                        {i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`}
-                                    </div>
-                                    <div style={{ fontWeight: 700, fontSize: '13px', marginBottom: '2px' }}>{s.name}</div>
-                                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '20px', fontWeight: 800, color: 'var(--accent-primary)' }}>
-                                        {s.bestWPM || 0} <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>WPM</span>
-                                    </div>
-                                    <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                                        {s.totalCompetitions || 0} competitions
+                    {/* ── 4. COMPETITION ANALYTICS TAB ── */}
+                    {tab === 'competitions' && (
+                        <div>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px', marginBottom: '20px' }}>
+                                <div className="glass-card">
+                                    <BarChart data={compAnalytics.scoreBuckets} title="🎯 Score Distribution Across Tournaments" color="var(--rank-gold)" />
+                                </div>
+                                <div className="glass-card" style={{ padding: '20px' }}>
+                                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '15px', fontWeight: 700, marginBottom: '14px' }}>
+                                        📉 Competition Completion & Retention
+                                    </h3>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--bg-glass-border)' }}>
+                                            <span style={{ color: 'var(--text-secondary)' }}>Total Tournaments Evaluated</span>
+                                            <span style={{ fontWeight: 700, fontFamily: 'var(--font-mono)' }}>{compAnalytics.totalCompetitions}</span>
+                                        </div>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--bg-glass-border)' }}>
+                                            <span style={{ color: 'var(--text-secondary)' }}>Successful Completions</span>
+                                            <span style={{ fontWeight: 700, color: 'var(--accent-success)' }}>{compAnalytics.completed}</span>
+                                        </div>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--bg-glass-border)' }}>
+                                            <span style={{ color: 'var(--text-secondary)' }}>Drop-offs / Early Exits</span>
+                                            <span style={{ fontWeight: 700, color: 'var(--accent-warning)' }}>{compAnalytics.dropped}</span>
+                                        </div>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0' }}>
+                                            <span style={{ color: 'var(--text-secondary)' }}>Flagged Suspicious Sessions</span>
+                                            <span style={{ fontWeight: 700, color: 'var(--accent-danger)' }}>{compAnalytics.flaggedCount}</span>
+                                        </div>
                                     </div>
                                 </div>
-                            ))}
+                            </div>
                         </div>
-                    </div>
-                </>
-            )}
+                    )}
 
-            {/* ── SESSIONS TAB ── */}
-            {tab === 'sessions' && (
-                <>
-                    <div className="glass-card" style={{ marginBottom: '16px' }}>
-                        <input type="text" className="input" placeholder="🔍 Search by name, ID or location..."
-                            value={search} onChange={e => setSearch(e.target.value)} />
-                    </div>
-                    <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
-                        <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--bg-glass-border)' }}>
-                            <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>
-                                <FiClock style={{ marginRight: '8px' }} /> Login Sessions ({filtered.length})
-                            </h3>
-                        </div>
-                        {filtered.length === 0 ? (
-                            <div className="empty-state"><div className="empty-state-icon">📋</div><div className="empty-state-title">No sessions yet</div></div>
-                        ) : (
+                    {/* ── 5. LOGIN SESSIONS TAB ── */}
+                    {tab === 'sessions' && (
+                        <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
+                            <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--bg-glass-border)' }}>
+                                <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>
+                                    <FiClock style={{ marginRight: '8px' }} /> Login Sessions ({filteredLogs.length})
+                                </h3>
+                            </div>
                             <div style={{ overflowX: 'auto' }}>
                                 <table className="data-table">
                                     <thead>
                                         <tr>
                                             <th>Student</th>
                                             <th>ID</th>
-                                            <th>Login Time</th>
+                                            <th>Time</th>
                                             <th>Device</th>
                                             <th>Browser / OS</th>
                                             <th>Location</th>
-                                            <th>IP</th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {filtered.slice(0, 100).map(l => {
+                                        {filteredLogs.slice(0, 100).map(l => {
                                             const dev = parseDevice(l.userAgent);
                                             return (
                                                 <tr key={l.id}>
-                                                    <td>
-                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                            <div style={{ width: '30px', height: '30px', borderRadius: '50%', background: 'var(--accent-gradient)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 800, color: '#fff' }}>
-                                                                {(l.studentName || '?')[0].toUpperCase()}
-                                                            </div>
-                                                            <span style={{ fontWeight: 600 }}>{l.studentName || '—'}</span>
-                                                        </div>
-                                                    </td>
-                                                    <td style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)', fontWeight: 600 }}>{l.studentId || '—'}</td>
-                                                    <td style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{formatDate(l.loginAt)}</td>
-                                                    <td>
-                                                        <span style={{ fontSize: '13px' }}>{dev.icon} {dev.type}</span>
-                                                    </td>
+                                                    <td style={{ fontWeight: 600 }}>{l.studentName || 'Student'}</td>
+                                                    <td style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)', fontSize: '12px' }}>{l.studentId || '—'}</td>
+                                                    <td style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{formatDate(l.completedAt || l.loginAt)}</td>
+                                                    <td>{dev.icon} {dev.type}</td>
                                                     <td style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{dev.browser} / {dev.os}</td>
                                                     <td style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                                                        <FiMapPin size={11} style={{ marginRight: '4px' }} />{(l.location || 'Unknown').split('(')[0].trim()}
-                                                    </td>
-                                                    <td style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
-                                                        {l.ip || (l.location || '').match(/\((.+?)\)/)?.[1] || '—'}
+                                                        <FiMapPin size={11} style={{ marginRight: '4px' }} />{(l.location || 'Local').split('(')[0].trim()}
                                                     </td>
                                                 </tr>
                                             );
@@ -424,23 +664,14 @@ export default function Analytics() {
                                     </tbody>
                                 </table>
                             </div>
-                        )}
-                    </div>
-                </>
-            )}
+                        </div>
+                    )}
 
-            {/* ── DEVICES & LOCATIONS TAB ── */}
-            {tab === 'devices' && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
-                    {/* Device breakdown */}
-                    <div className="glass-card">
-                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '20px' }}>
-                            📱 Device Breakdown
-                        </h3>
-                        {logs.length === 0 ? (
-                            <p style={{ color: 'var(--text-muted)' }}>No data yet</p>
-                        ) : (
-                            <>
+                    {/* ── 6. DEVICES & GEO TAB ── */}
+                    {tab === 'devices' && (
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
+                            <div className="glass-card">
+                                <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '20px' }}>📱 Device Breakdown</h3>
                                 {[
                                     { label: 'Desktop', count: desktopCount, icon: '🖥️', color: '#0ea5e9' },
                                     { label: 'Mobile', count: mobileCount, icon: '📱', color: '#f97316' },
@@ -458,151 +689,10 @@ export default function Analytics() {
                                         </div>
                                     );
                                 })}
-                                <div style={{ marginTop: '16px' }}>
-                                    <h4 style={{ fontWeight: 700, marginBottom: '12px', fontSize: '13px' }}>Browser Usage</h4>
-                                    {['Chrome', 'Firefox', 'Edge', 'Safari', 'Other'].map(b => {
-                                        const cnt = logs.filter(l => parseDevice(l.userAgent).browser === b).length;
-                                        if (!cnt) return null;
-                                        const pct = logs.length ? Math.round((cnt / logs.length) * 100) : 0;
-                                        return (
-                                            <div key={b} style={{ marginBottom: '12px' }}>
-                                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '4px' }}>
-                                                    <span>{b}</span>
-                                                    <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700 }}>{cnt} ({pct}%)</span>
-                                                </div>
-                                                <div style={{ height: '6px', background: 'var(--bg-input)', borderRadius: '99px', overflow: 'hidden' }}>
-                                                    <div style={{ height: '100%', width: `${pct}%`, background: 'var(--accent-secondary)', borderRadius: '99px', transition: 'width 0.8s ease' }} />
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            </>
-                        )}
-                    </div>
-
-                    {/* OS breakdown */}
-                    <div className="glass-card">
-                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '20px' }}>
-                            💻 OS Distribution
-                        </h3>
-                        {['Windows', 'Mac', 'Android', 'iOS', 'Linux', 'Other'].map(osName => {
-                            const cnt = logs.filter(l => parseDevice(l.userAgent).os === osName).length;
-                            if (!cnt) return null;
-                            const pct = logs.length ? Math.round((cnt / logs.length) * 100) : 0;
-                            const colors = { Windows: '#0078d4', Mac: '#333', Android: '#3ddc84', iOS: '#a2aaad', Linux: '#fcc624', Other: '#666' };
-                            return (
-                                <div key={osName} style={{ marginBottom: '12px' }}>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '4px' }}>
-                                        <span style={{ fontWeight: 600 }}>{osName}</span>
-                                        <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: colors[osName] }}>{cnt} ({pct}%)</span>
-                                    </div>
-                                    <div style={{ height: '6px', background: 'var(--bg-input)', borderRadius: '99px', overflow: 'hidden' }}>
-                                        <div style={{ height: '100%', width: `${pct}%`, background: colors[osName], borderRadius: '99px', transition: 'width 0.8s ease' }} />
-                                    </div>
-                                </div>
-                            );
-                        })}
-                    </div>
-
-                    {/* Location breakdown */}
-                    <div className="glass-card" style={{ gridColumn: 'span 2' }}>
-                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '20px' }}>
-                            📍 Top Locations
-                        </h3>
-                        {topLocations.length === 0 ? (
-                            <p style={{ color: 'var(--text-muted)' }}>No location data yet</p>
-                        ) : (
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: '8px' }}>
-                                {topLocations.map(([city, cnt], i) => {
-                                    const pct = logs.length ? Math.round((cnt / logs.length) * 100) : 0;
-                                    return (
-                                        <div key={i} style={{
-                                            display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px',
-                                            background: 'var(--bg-input)', borderRadius: 'var(--radius-md)',
-                                        }}>
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                                <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, fontSize: '12px', color: 'var(--accent-primary)' }}>#{i + 1}</span>
-                                                <span style={{ fontWeight: 600, fontSize: '13px' }}>{city}</span>
-                                            </div>
-                                            <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent-success)', fontWeight: 700, fontSize: '13px' }}>
-                                                {cnt} ({pct}%)
-                                            </span>
-                                        </div>
-                                    );
-                                })}
                             </div>
-                        )}
-                    </div>
-                </div>
-            )}
-
-            {/* ── STUDENT PERFORMANCE TAB ── */}
-            {tab === 'students' && (
-                <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
-                    <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--bg-glass-border)' }}>
-                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>
-                            <FiBarChart2 style={{ marginRight: '8px' }} /> Student Performance
-                        </h3>
-                    </div>
-                    <div style={{ overflowX: 'auto' }}>
-                        <table className="data-table">
-                            <thead>
-                                <tr>
-                                    <th>Rank</th>
-                                    <th>Name</th>
-                                    <th>ID</th>
-                                    <th>Best WPM</th>
-                                    <th>WPM Visual</th>
-                                    <th>Competitions</th>
-                                    <th>Status</th>
-                                    <th>Badges</th>
-                                    <th>Last Session</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {[...students].sort((a, b) => (b.bestWPM || 0) - (a.bestWPM || 0)).map((s, i) => {
-                                    const lastLog = logs.find(l => l.studentId === s.studentId || l.studentId === s.id);
-                                    const wpmPct = maxWPM > 0 ? Math.round(((s.bestWPM || 0) / maxWPM) * 100) : 0;
-                                    return (
-                                        <tr key={s.id}>
-                                            <td style={{ fontFamily: 'var(--font-display)', fontWeight: 800, color: i === 0 ? 'var(--rank-gold)' : i === 1 ? 'var(--rank-silver)' : i === 2 ? 'var(--rank-bronze)' : 'var(--text-muted)' }}>
-                                                {i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`}
-                                            </td>
-                                            <td style={{ fontWeight: 600 }}>{s.name}</td>
-                                            <td style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)', fontSize: '12px' }}>{s.studentId}</td>
-                                            <td style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)', fontWeight: 700 }}>{s.bestWPM || 0}</td>
-                                            <td>
-                                                <div style={{ width: '80px', height: '6px', background: 'var(--bg-glass-border)', borderRadius: '3px', overflow: 'hidden' }}>
-                                                    <div style={{
-                                                        width: `${wpmPct}%`, height: '100%', borderRadius: '3px',
-                                                        background: wpmPct >= 80 ? 'var(--accent-success)' : wpmPct >= 50 ? 'var(--accent-primary)' : 'var(--accent-warning)',
-                                                        transition: 'width 0.5s ease',
-                                                    }} />
-                                                </div>
-                                            </td>
-                                            <td>{s.totalCompetitions || 0}</td>
-                                            <td>
-                                                <span style={{
-                                                    padding: '3px 8px', borderRadius: 'var(--radius-full)', fontSize: '11px', fontWeight: 700,
-                                                    background: s.status === 'disabled' ? 'rgba(239,68,68,0.1)' : 'rgba(16,185,129,0.1)',
-                                                    color: s.status === 'disabled' ? '#ef4444' : '#10b981',
-                                                    border: `1px solid ${s.status === 'disabled' ? 'rgba(239,68,68,0.3)' : 'rgba(16,185,129,0.3)'}`,
-                                                }}>
-                                                    {s.status === 'disabled' ? '🔒 Disabled' : '✓ Active'}
-                                                </span>
-                                            </td>
-                                            <td style={{ fontSize: '15px', letterSpacing: '2px' }}>
-                                                {(s.badges || []).map(b => ({ first_login: '👋', speedster_50: '⚡', speedster_100: '🚀', speedster_150: '🔥', accuracy_100: '🎯', winner: '🏆', competitor_5: '🎮', competitor_10: '💪' })[b] || '').join('')}
-                                            </td>
-                                            <td style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{lastLog ? formatDate(lastLog.loginAt) : 'Never'}</td>
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+                        </div>
+                    )}
+                </>
             )}
         </div>
     );

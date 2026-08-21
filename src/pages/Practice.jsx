@@ -1,32 +1,25 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { calculateWPM, calculateAccuracy, calculateFinalScore, formatTime } from '../lib/ranking';
+import { createTypingState, processKeystroke, updateTimerState, formatTime } from '../lib/typingEngine';
 import { blockCopyPaste } from '../lib/antiCheat';
-import { allPracticeParagraphs } from '../constants/practiceParagraphs';
-import { FiZap, FiTarget, FiClock, FiRefreshCw, FiHash, FiDelete, FiAward } from 'react-icons/fi';
+import { getShuffledParagraph, PARAGRAPH_CATEGORIES, PARAGRAPH_LENGTHS, countWords } from '../constants/theme';
+import { FiZap, FiTarget, FiClock, FiRefreshCw, FiHash, FiDelete, FiAward, FiShuffle, FiSliders } from 'react-icons/fi';
 import Seo from '../components/Seo';
 
 const TIME_OPTIONS = [15, 30, 60, 120, 300];
+const DIFFICULTIES = [
+    { id: 'all', label: 'All Levels' },
+    { id: 'easy', label: '🟢 Easy' },
+    { id: 'medium', label: '🟡 Medium' },
+    { id: 'hard', label: '🔴 Hard' },
+];
 
 export default function Practice() {
     const typingRef = useRef(null);
-
-    const [paragraph, setParagraph] = useState('');
-    const [duration, setDuration] = useState(60);
-    const [status, setStatus] = useState('ready'); // ready, active, finished
-
-    const [charIndex, setCharIndex] = useState(0);
-    const [charStates, setCharStates] = useState([]);
-    const [startTime, setStartTime] = useState(null);
-    const [timeLeft, setTimeLeft] = useState(60);
-
-    const [wpm, setWpm] = useState(0);
-    const [accuracy, setAccuracy] = useState(100);
-    const [correctChars, setCorrectChars] = useState(0);
-    const [totalTyped, setTotalTyped] = useState(0);
-    const [correctWords, setCorrectWords] = useState(0);
-    const [mistakes, setMistakes] = useState(0);
-    const [backspaceCount, setBackspaceCount] = useState(0);
-    const [score, setScore] = useState(0);
+    const [selectedDuration, setSelectedDuration] = useState(60);
+    const [selectedDifficulty, setSelectedDifficulty] = useState('all');
+    const [selectedLength, setSelectedLength] = useState('any');
+    const [selectedCategory, setSelectedCategory] = useState('all');
+    const [typingState, setTypingState] = useState(() => createTypingState('', 60));
 
     useEffect(() => { loadNewParagraph(); }, []);
 
@@ -35,102 +28,61 @@ export default function Practice() {
         return () => cleanup?.();
     }, []);
 
-    const loadNewParagraph = () => {
-        const p = allPracticeParagraphs[Math.floor(Math.random() * allPracticeParagraphs.length)];
-        setParagraph(p);
-        setCharStates(p.split('').map(() => 'pending'));
-        setCharIndex(0);
-        setStatus('ready');
-        setStartTime(null);
-        setTimeLeft(duration);
-        setWpm(0); setAccuracy(100); setCorrectChars(0); setTotalTyped(0);
-        setCorrectWords(0); setMistakes(0); setBackspaceCount(0); setScore(0);
+    const loadNewParagraph = (customDiff, customLen, customCat) => {
+        const diff = customDiff || selectedDifficulty;
+        const len = customLen !== undefined ? customLen : selectedLength;
+        const cat = customCat !== undefined ? customCat : selectedCategory;
+
+        const p = getShuffledParagraph({
+            difficulty: diff,
+            length: len,
+            category: cat,
+            excludeText: typingState.paragraph,
+        });
+
+        setTypingState(createTypingState(p, selectedDuration));
     };
 
-    useEffect(() => {
-        if (paragraph) {
-            setCharStates(paragraph.split('').map(() => 'pending'));
-            setTimeLeft(duration);
-        }
-    }, [duration]);
+    const handleDurationChange = (d) => {
+        setSelectedDuration(d);
+        setTypingState(prev => createTypingState(prev.paragraph, d));
+    };
 
-    // Timer
+    // Timer Interval
     useEffect(() => {
-        if (status !== 'active' || !startTime) return;
+        if (typingState.status !== 'active' || !typingState.startTime) return;
         const interval = setInterval(() => {
-            const elapsed = Math.floor((Date.now() - startTime) / 1000);
-            const remaining = Math.max(0, duration - elapsed);
-            setTimeLeft(remaining);
-            if (remaining <= 0) {
-                setStatus('finished');
-                clearInterval(interval);
-            }
+            setTypingState(prev => updateTimerState(prev, Date.now()));
         }, 100);
         return () => clearInterval(interval);
-    }, [status, startTime, duration]);
+    }, [typingState.status, typingState.startTime]);
 
-    // Live stats
-    useEffect(() => {
-        if (status !== 'active' || !startTime) return;
-        const elapsed = (Date.now() - startTime) / 1000;
-        setWpm(calculateWPM(correctWords, elapsed));
-        setAccuracy(calculateAccuracy(correctChars, totalTyped));
-        setScore(calculateFinalScore(calculateWPM(correctWords, elapsed), calculateAccuracy(correctChars, totalTyped)));
-    }, [charIndex, correctChars, totalTyped, correctWords]);
-
-    // Instant start — just click "Start" and typing begins immediately
+    // Instant start
     const startTyping = () => {
-        setStatus('active');
-        setStartTime(Date.now());
-        setTimeLeft(duration);
+        setTypingState(prev => ({
+            ...prev,
+            status: 'active',
+            startTime: Date.now(),
+            timeLeft: prev.duration,
+        }));
         setTimeout(() => typingRef.current?.focus(), 50);
     };
 
     const handleKeyDown = useCallback((e) => {
-        if (status !== 'active') return;
-        const key = e.key;
-        const ts = Date.now();
+        if (typingState.status !== 'active') return;
+        if (e.key === 'Tab') { e.preventDefault(); return; }
 
-        if (key === 'Tab') { e.preventDefault(); return; }
-
-        if (key === 'Backspace') {
+        if (e.key === 'Backspace' || e.key.length === 1) {
             e.preventDefault();
-            setBackspaceCount(prev => prev + 1);
-            if (charIndex > 0) {
-                setCharIndex(prev => prev - 1);
-                setCharStates(prev => { const n = [...prev]; n[charIndex - 1] = 'pending'; return n; });
-            }
-            return;
+            setTypingState(prev => processKeystroke(prev, e.key, Date.now()));
         }
+    }, [typingState.status]);
 
-        if (key.length !== 1) return;
-        e.preventDefault();
-        if (charIndex >= paragraph.length) return;
-
-        const expected = paragraph[charIndex];
-        const isCorrect = key === expected;
-
-        setCharStates(prev => { const n = [...prev]; n[charIndex] = isCorrect ? 'correct' : 'incorrect'; return n; });
-        setTotalTyped(prev => prev + 1);
-        if (isCorrect) setCorrectChars(prev => prev + 1);
-        else setMistakes(prev => prev + 1);
-
-        if (expected === ' ' || charIndex === paragraph.length - 1) {
-            const wordStart = paragraph.lastIndexOf(' ', charIndex - 1) + 1;
-            const wordStates = charStates.slice(wordStart, charIndex);
-            if (wordStates.every(s => s === 'correct') && isCorrect) {
-                setCorrectWords(prev => prev + 1);
-            }
-        }
-
-        setCharIndex(prev => prev + 1);
-        if (charIndex + 1 >= paragraph.length) setStatus('finished');
-    }, [status, charIndex, paragraph, charStates]);
-
+    const { paragraph, status, duration, timeLeft, wpm, accuracy, score, mistakes, backspaceCount, totalTyped, charStates, charIndex } = typingState;
     const timerClass = timeLeft <= 10 ? 'danger' : timeLeft <= 30 ? 'warning' : '';
 
     return (
-        <div className="page-container fade-in">
+        <div className="page-container fade-in" style={{ maxWidth: '1000px' }}>
             <Seo
                 title="Practice Typing Speed Test | WPM Tracker"
                 description="Improve your typing speed and accuracy for free. Test your WPM, view real-time error tracking, and become a faster typist with Z Typers."
@@ -139,121 +91,227 @@ export default function Practice() {
             />
             <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
                 <div>
-                    <h1 className="page-title">⌨️ Practice Typing</h1>
-                    <p className="page-subtitle">Free typing tool — improve your speed and accuracy</p>
+                    <h1 className="page-title">⌨️ Practice Arena</h1>
+                    <p className="page-subtitle">Sharpen your typing velocity, test custom lengths & topics, and track real-time errors</p>
                 </div>
-                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                     <a href="https://typingmaster2.vercel.app/" target="_blank" rel="noopener noreferrer"
                         className="btn btn-secondary" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '6px' }}>
                         📖 Learn Typing
                     </a>
-                    <button onClick={loadNewParagraph} className="btn btn-secondary">
-                        <FiRefreshCw size={15} /> New Text
+                    <button
+                        onClick={() => loadNewParagraph()}
+                        className="btn btn-primary"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 800 }}
+                    >
+                        <FiShuffle /> 🎲 Shuffle Text
                     </button>
                 </div>
             </div>
 
-            {/* Time Selector */}
-            <div style={{ display: 'flex', gap: '8px', marginBottom: '24px', flexWrap: 'wrap', alignItems: 'center' }}>
-                <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)', marginRight: '8px' }}>
-                    <FiClock size={14} style={{ marginRight: '4px' }} /> Duration:
-                </span>
-                {TIME_OPTIONS.map(t => (
-                    <button key={t} onClick={() => { setDuration(t); setTimeLeft(t); }}
-                        className={`tab ${duration === t ? 'active' : ''}`}
-                        style={{ minWidth: '60px' }}>
-                        {t < 60 ? `${t}s` : `${t / 60}m`}
-                    </button>
-                ))}
+            {/* Filter & Customization Panel */}
+            <div className="glass-card" style={{ padding: '16px 20px', marginBottom: '20px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
+                    {/* Duration Options */}
+                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', marginRight: '4px' }}>
+                            <FiClock size={13} style={{ marginRight: '3px' }} /> TIME:
+                        </span>
+                        {TIME_OPTIONS.map(t => (
+                            <button key={t} onClick={() => handleDurationChange(t)}
+                                className={`tab ${duration === t ? 'active' : ''}`}
+                                style={{ minWidth: '46px', padding: '4px 10px', fontSize: '12px' }}>
+                                {t < 60 ? `${t}s` : `${t / 60}m`}
+                            </button>
+                        ))}
+                    </div>
+
+                    {/* Difficulty Options */}
+                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', marginRight: '4px' }}>
+                            LEVEL:
+                        </span>
+                        {DIFFICULTIES.map(d => (
+                            <button
+                                key={d.id}
+                                onClick={() => {
+                                    setSelectedDifficulty(d.id);
+                                    loadNewParagraph(d.id, undefined, undefined);
+                                }}
+                                className={`tab ${selectedDifficulty === d.id ? 'active' : ''}`}
+                                style={{ padding: '4px 10px', fontSize: '12px' }}
+                            >
+                                {d.label}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+
+                {/* Length & Topic Row */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginTop: '12px', borderTop: '1px solid var(--bg-glass-border)', paddingTop: '12px' }}>
+                    {/* Length Targets */}
+                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', marginRight: '4px' }}>
+                            LENGTH:
+                        </span>
+                        {PARAGRAPH_LENGTHS.map(l => (
+                            <button
+                                key={l.id}
+                                onClick={() => {
+                                    setSelectedLength(l.id);
+                                    loadNewParagraph(undefined, l.id, undefined);
+                                }}
+                                className={`tab ${selectedLength === l.id ? 'active' : ''}`}
+                                style={{ padding: '4px 10px', fontSize: '11px' }}
+                            >
+                                {l.label}
+                            </button>
+                        ))}
+                    </div>
+
+                    {/* Topic Dropdown */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>TOPIC:</span>
+                        <select
+                            className="input"
+                            style={{ padding: '4px 10px', fontSize: '12px', minWidth: '150px' }}
+                            value={selectedCategory}
+                            onChange={e => {
+                                const newCat = e.target.value;
+                                setSelectedCategory(newCat);
+                                loadNewParagraph(undefined, undefined, newCat);
+                            }}
+                        >
+                            {PARAGRAPH_CATEGORIES.map(c => (
+                                <option key={c.id} value={c.id}>{c.label}</option>
+                            ))}
+                        </select>
+                    </div>
+                </div>
             </div>
 
-            {/* Timer */}
-            <div className={`timer ${timerClass}`} style={{ marginBottom: '20px', fontSize: '42px' }}>
+            {/* Timer Display */}
+            <div className={`timer ${timerClass}`} style={{ marginBottom: '16px', fontSize: '38px' }}>
                 {status === 'active' ? formatTime(timeLeft) : status === 'ready' ? formatTime(duration) : '00:00'}
             </div>
 
             {/* Live Stats */}
-            <div className="live-stats" style={{ marginBottom: '20px', justifyContent: 'center' }}>
-                <div className="live-stat-item">
-                    <div className="live-stat-value" style={{ color: 'var(--accent-primary)' }}>{wpm}</div>
-                    <div className="live-stat-label"><FiZap size={10} /> WPM</div>
+            <div className="live-stats" style={{ marginBottom: '20px', justifyContent: 'center', display: 'flex', gap: '16px' }}>
+                <div className="live-stat-item" style={{ minWidth: '100px', textAlign: 'center' }}>
+                    <div className="live-stat-value" style={{ color: 'var(--accent-primary)', fontSize: '24px', fontWeight: 800 }}>{wpm}</div>
+                    <div className="live-stat-label"><FiZap size={11} /> WPM</div>
                 </div>
-                <div className="live-stat-item">
-                    <div className="live-stat-value" style={{ color: accuracy >= 90 ? 'var(--accent-success)' : 'var(--accent-warning)' }}>{accuracy}%</div>
-                    <div className="live-stat-label"><FiTarget size={10} /> Accuracy</div>
+                <div className="live-stat-item" style={{ minWidth: '100px', textAlign: 'center' }}>
+                    <div className="live-stat-value" style={{ color: accuracy >= 90 ? 'var(--accent-success)' : 'var(--accent-warning)', fontSize: '24px', fontWeight: 800 }}>{accuracy}%</div>
+                    <div className="live-stat-label"><FiTarget size={11} /> Accuracy</div>
                 </div>
-                <div className="live-stat-item">
-                    <div className="live-stat-value" style={{ color: 'var(--rank-gold)' }}>{score}</div>
-                    <div className="live-stat-label"><FiAward size={10} /> Score</div>
-                </div>
-                <div className="live-stat-item">
-                    <div className="live-stat-value" style={{ color: 'var(--accent-danger)' }}>{mistakes}</div>
-                    <div className="live-stat-label"><FiHash size={10} /> Errors</div>
-                </div>
-                <div className="live-stat-item">
-                    <div className="live-stat-value" style={{ color: 'var(--text-secondary)' }}>{backspaceCount}</div>
-                    <div className="live-stat-label"><FiDelete size={10} /> Backsp</div>
-                </div>
-                <div className="live-stat-item">
-                    <div className="live-stat-value" style={{ color: 'var(--text-secondary)' }}>{totalTyped}</div>
-                    <div className="live-stat-label">Keystrokes</div>
+                <div className="live-stat-item" style={{ minWidth: '100px', textAlign: 'center' }}>
+                    <div className="live-stat-value" style={{ color: 'var(--rank-gold)', fontSize: '24px', fontWeight: 800 }}>{score}</div>
+                    <div className="live-stat-label"><FiAward size={11} /> Score</div>
                 </div>
             </div>
 
-            {/* Typing Area */}
+            {/* Paragraph Word Stats */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', fontSize: '12px', color: 'var(--text-muted)' }}>
+                <span>📝 Text Length: <strong>{countWords(paragraph)} words</strong> ({paragraph.length} chars)</span>
+                <span>{status === 'active' ? '⚡ Typing In Progress' : 'Click "Start Typing" or press any key'}</span>
+            </div>
+
+            {/* Typing Box */}
             <div
                 ref={typingRef}
-                className="typing-area"
                 tabIndex={0}
                 onKeyDown={handleKeyDown}
-                onClick={() => { if (status === 'active') typingRef.current?.focus(); }}
-                style={{ marginBottom: '24px' }}
+                onClick={() => {
+                    if (status === 'ready') startTyping();
+                }}
+                className={`typing-area glass-card ${status === 'active' ? 'active' : ''}`}
+                style={{
+                    minHeight: '160px',
+                    padding: '24px',
+                    fontSize: '19px',
+                    lineHeight: '1.8',
+                    fontFamily: 'var(--font-mono)',
+                    cursor: status === 'ready' ? 'pointer' : 'text',
+                    userSelect: 'none',
+                    outline: 'none',
+                    position: 'relative',
+                    marginBottom: '20px',
+                }}
             >
-                {paragraph.split('').map((char, i) => (
-                    <span key={i} className={`char ${charStates[i] || 'pending'} ${i === charIndex && status === 'active' ? 'current' : ''}`}>
-                        {char}
-                    </span>
-                ))}
+                {status === 'ready' && (
+                    <div style={{
+                        position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        background: 'rgba(10, 14, 26, 0.85)', borderRadius: 'var(--radius-lg)', backdropFilter: 'blur(4px)',
+                        zIndex: 2,
+                    }}>
+                        <button onClick={(e) => { e.stopPropagation(); startTyping(); }} className="btn btn-primary btn-lg" style={{ fontSize: '17px', padding: '14px 36px' }}>
+                            <FiZap /> Start Typing
+                        </button>
+                    </div>
+                )}
+
+                {paragraph.split('').map((char, index) => {
+                    const state = charStates[index];
+                    let color = 'var(--text-muted)';
+                    let bg = 'transparent';
+                    if (state === 'correct') color = 'var(--typing-correct)';
+                    else if (state === 'incorrect') {
+                        color = 'var(--typing-incorrect)';
+                        bg = 'rgba(239, 68, 68, 0.2)';
+                    }
+
+                    const isCurrent = index === charIndex;
+
+                    return (
+                        <span
+                            key={index}
+                            style={{
+                                color,
+                                backgroundColor: bg,
+                                borderBottom: isCurrent ? '2px solid var(--accent-primary)' : 'none',
+                                transition: 'color 0.05s',
+                            }}
+                        >
+                            {char}
+                        </span>
+                    );
+                })}
             </div>
 
-            {/* Start / Reset */}
-            {status === 'ready' && (
-                <div style={{ textAlign: 'center' }}>
-                    <button onClick={startTyping} className="btn btn-primary btn-lg" style={{ padding: '18px 48px', fontSize: '18px' }}>
-                        <FiZap /> Start Typing
-                    </button>
-                    <p style={{ color: 'var(--text-muted)', marginTop: '12px', fontSize: '13px' }}>
-                        Click start, then type the text above as fast as you can!
-                    </p>
-                </div>
-            )}
-
-            {/* Finished */}
+            {/* Result Modal / Overlay on Finish */}
             {status === 'finished' && (
-                <div className="glass-card" style={{ textAlign: 'center', padding: '40px' }}>
-                    <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '28px', fontWeight: 800, marginBottom: '8px' }}>
-                        🎉 Practice Complete!
+                <div className="glass-card fade-in" style={{ padding: '28px', textAlign: 'center', marginTop: '20px', border: '2px solid var(--accent-success)' }}>
+                    <div style={{ fontSize: '48px', marginBottom: '10px' }}>🎉</div>
+                    <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '24px', marginBottom: '8px' }}>
+                        Session Completed!
                     </h2>
-                    <div className="live-stats" style={{ justifyContent: 'center', margin: '24px 0' }}>
-                        <div className="live-stat-item">
-                            <div className="live-stat-value" style={{ color: 'var(--accent-primary)', fontSize: '36px' }}>{wpm}</div>
-                            <div className="live-stat-label">WPM</div>
+                    <div style={{ display: 'flex', justifyContent: 'center', gap: '24px', margin: '20px 0', flexWrap: 'wrap' }}>
+                        <div>
+                            <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>NET SPEED</div>
+                            <div style={{ fontSize: '28px', fontWeight: 900, color: 'var(--accent-primary)' }}>{wpm} WPM</div>
                         </div>
-                        <div className="live-stat-item">
-                            <div className="live-stat-value" style={{ color: 'var(--accent-success)', fontSize: '36px' }}>{accuracy}%</div>
-                            <div className="live-stat-label">Accuracy</div>
+                        <div>
+                            <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>ACCURACY</div>
+                            <div style={{ fontSize: '28px', fontWeight: 900, color: '#10b981' }}>{accuracy}%</div>
                         </div>
-                        <div className="live-stat-item">
-                            <div className="live-stat-value" style={{ color: 'var(--rank-gold)', fontSize: '36px' }}>{score}</div>
-                            <div className="live-stat-label">Score</div>
+                        <div>
+                            <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>MISTAKES</div>
+                            <div style={{ fontSize: '28px', fontWeight: 900, color: '#ef4444' }}>{mistakes}</div>
+                        </div>
+                        <div>
+                            <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>TOTAL SCORE</div>
+                            <div style={{ fontSize: '28px', fontWeight: 900, color: 'var(--rank-gold)' }}>{score}</div>
                         </div>
                     </div>
-                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '14px', color: 'var(--text-secondary)', marginBottom: '24px', padding: '16px', background: 'var(--bg-input)', borderRadius: 'var(--radius-md)' }}>
-                        Score = WPM ({wpm}) × (Accuracy ({accuracy}%) / 100) = <span style={{ fontWeight: 800, color: 'var(--rank-gold)' }}>{score}</span>
+                    <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
+                        <button onClick={() => loadNewParagraph()} className="btn btn-primary">
+                            <FiShuffle /> Try Another Text
+                        </button>
+                        <button onClick={() => setTypingState(createTypingState(paragraph, selectedDuration))} className="btn btn-secondary">
+                            <FiRefreshCw /> Retry Same Text
+                        </button>
                     </div>
-                    <button onClick={loadNewParagraph} className="btn btn-primary btn-lg">
-                        <FiRefreshCw /> Try Again
-                    </button>
                 </div>
             )}
         </div>

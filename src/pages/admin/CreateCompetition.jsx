@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { collection, addDoc, onSnapshot } from 'firebase/firestore';
+import { collection, addDoc, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
+import { useAuth } from '../../context/AuthContext';
 import { paragraphs } from '../../constants/theme';
 import { FiSave, FiArrowLeft, FiClock, FiDollarSign, FiFileText, FiType, FiDelete, FiUsers, FiFilter } from 'react-icons/fi';
 
 export default function CreateCompetition() {
     const navigate = useNavigate();
+    const { userData } = useAuth();
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [form, setForm] = useState({
@@ -19,6 +21,8 @@ export default function CreateCompetition() {
         backspaceEnabled: true,
     });
 
+    const instituteId = userData?.instituteId || '';
+
     // Batch & Student targeting
     const [batches, setBatches] = useState([]);
     const [students, setStudents] = useState([]);
@@ -28,14 +32,17 @@ export default function CreateCompetition() {
 
     // Load batches & students
     useEffect(() => {
-        const unsub1 = onSnapshot(collection(db, 'batches'), snap => {
+        if (!instituteId) return;
+        const q1 = query(collection(db, 'batches'), where('instituteId', '==', instituteId));
+        const unsub1 = onSnapshot(q1, snap => {
             setBatches(snap.docs.map(d => ({ id: d.id, ...d.data() })));
         });
-        const unsub2 = onSnapshot(collection(db, 'students'), snap => {
+        const q2 = query(collection(db, 'students'), where('instituteId', '==', instituteId));
+        const unsub2 = onSnapshot(q2, snap => {
             setStudents(snap.docs.map(d => ({ id: d.id, ...d.data() })));
         });
         return () => { unsub1(); unsub2(); };
-    }, []);
+    }, [instituteId]);
 
     const update = (key, value) => setForm(prev => ({ ...prev, [key]: value }));
 
@@ -69,6 +76,7 @@ export default function CreateCompetition() {
                 date: form.date || new Date().toISOString().split('T')[0],
                 backspaceEnabled: form.backspaceEnabled,
                 status: 'upcoming',
+                instituteId,
                 createdAt: new Date().toISOString(),
                 // Targeting info
                 targetMode,

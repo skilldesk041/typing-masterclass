@@ -1,9 +1,15 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { doc, setDoc, onSnapshot, collection, getDoc, addDoc, updateDoc, deleteDoc, arrayUnion, query, where, getDocs } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { doc, setDoc, onSnapshot, collection, getDoc, addDoc, updateDoc, deleteDoc, arrayUnion, query, where, getDocs, deleteField } from 'firebase/firestore';
+import { signInWithCustomToken, signOut } from 'firebase/auth';
+import { httpsCallable } from 'firebase/functions';
+import { db, auth, functions } from '../lib/firebase';
+import { hashPasswordWeb, verifyPasswordWeb } from '../lib/crypto';
 import { calculateWPM, calculateAccuracy, calculateFinalScore, formatTime } from '../lib/ranking';
+import { calculateAuthoritativeTimer } from '../lib/serverTimer';
+import { RealtimeTelemetryBroadcaster } from '../lib/realtimeManager';
+import { AntiCheatTracker } from '../lib/antiCheatEngine';
 import { blockCopyPaste } from '../lib/antiCheat';
-import { FiZap, FiTarget, FiClock, FiHash, FiDelete, FiAward, FiLogIn, FiRadio, FiLogOut } from 'react-icons/fi';
+import { FiZap, FiTarget, FiClock, FiHash, FiDelete, FiAward, FiLogIn, FiRadio, FiLogOut, FiShield, FiWifiOff } from 'react-icons/fi';
 import AccountDisabled from './AccountDisabled';
 import { checkNewBadges, getBadge } from '../lib/achievements';
 
@@ -24,11 +30,26 @@ async function getLocation() {
 export default function Playground() {
     const typingRef = useRef(null);
     const currentCharRef = useRef(null);
+    const broadcasterRef = useRef(null);
+    const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
+
+    // Network status listener
+    useEffect(() => {
+        const handleOn = () => setIsOnline(true);
+        const handleOff = () => setIsOnline(false);
+        window.addEventListener('online', handleOn);
+        window.addEventListener('offline', handleOff);
+        return () => {
+            window.removeEventListener('online', handleOn);
+            window.removeEventListener('offline', handleOff);
+        };
+    }, []);
 
     // Student login
     const [studentId, setStudentId] = useState('');
     const [password, setPassword] = useState('');
     const [student, setStudent] = useState(null);
+    const [deviceToken, setDeviceToken] = useState(null);
     const [loginError, setLoginError] = useState('');
     const [loggingIn, setLoggingIn] = useState(false);
     const [loginTime, setLoginTime] = useState(null);
@@ -44,6 +65,7 @@ export default function Playground() {
     const [charIndex, setCharIndex] = useState(0);
     const [charStates, setCharStates] = useState([]);
     const [startTime, setStartTime] = useState(null);
+    const [studentStartTime, setStudentStartTime] = useState(null);
     const [timeLeft, setTimeLeft] = useState(0);
     const [countdown, setCountdown] = useState(null);
     const [typingActive, setTypingActive] = useState(false);
@@ -62,6 +84,13 @@ export default function Playground() {
     // Live rankings
     const [participants, setParticipants] = useState([]);
 
+    // Initialize telemetry broadcaster for student
+    useEffect(() => {
+        if (!student?.id) return;
+        broadcasterRef.current = new RealtimeTelemetryBroadcaster(student.id, 3500);
+        return () => broadcasterRef.current?.destroy();
+    }, [student?.id]);
+
     // ---------- Restore session from localStorage on mount ----------
     useEffect(() => {
         const saved = localStorage.getItem(SESSION_KEY);
@@ -69,19 +98,20 @@ export default function Playground() {
             try {
                 const parsed = JSON.parse(saved);
                 const elapsed = Date.now() - parsed.loginTime;
-                if (elapsed < SESSION_DURATION && parsed.deviceToken) {
-                    // Verify session is still valid in Firestore
+                if (elapsed < SESSION_DURATION && parsed.deviceToken && parsed.student?.id) {
+                    // Verify session is still active in Firestore
                     getDoc(doc(db, 'student_sessions', parsed.student.id)).then(snap => {
                         if (snap.exists() && snap.data().deviceToken === parsed.deviceToken) {
                             setStudent(parsed.student);
+                            setDeviceToken(parsed.deviceToken);
                             setLoginTime(parsed.loginTime);
                             setSessionTimeLeft(SESSION_DURATION - elapsed);
                         } else {
-                            // Session was invalidated (another device logged in)
                             localStorage.removeItem(SESSION_KEY);
                         }
                     }).catch(() => {
                         setStudent(parsed.student);
+                        setDeviceToken(parsed.deviceToken);
                         setLoginTime(parsed.loginTime);
                         setSessionTimeLeft(SESSION_DURATION - elapsed);
                     });
@@ -94,6 +124,28 @@ export default function Playground() {
         }
     }, []);
 
+    // ---------- Real-time Session Monitoring (Revocation & Single-Device Enforcement) ----------
+    useEffect(() => {
+        if (!student?.id || !deviceToken) return;
+
+        const unsub = onSnapshot(doc(db, 'student_sessions', student.id), (snap) => {
+            if (!snap.exists()) {
+                // Session was revoked or deleted by admin
+                alert('Your session has expired or was revoked. Please log in again.');
+                handleLogout(false);
+            } else {
+                const ses = snap.data();
+                if (ses.deviceToken && ses.deviceToken !== deviceToken) {
+                    // Another device logged in
+                    alert('⚠️ Your account was logged in from another device. You have been disconnected.');
+                    handleLogout(false);
+                }
+            }
+        });
+
+        return () => unsub();
+    }, [student?.id, deviceToken]);
+
     // ---------- SESSION TIMER (1 Hour) ----------
     useEffect(() => {
         if (!loginTime || !student) return;
@@ -103,7 +155,7 @@ export default function Playground() {
             setSessionTimeLeft(remaining);
             if (remaining <= 0) {
                 // Auto logout
-                handleLogout();
+                handleLogout(true);
             }
         }, 1000);
         return () => clearInterval(interval);
@@ -135,13 +187,12 @@ export default function Playground() {
         return { userAgent: ua, device: isMobile ? 'Mobile' : 'Desktop', browser, os, platform: navigator.platform || '' };
     };
 
-    // Login with single-device enforcement
+    // Secure Login (Server-Side Cloud Function with Client Cryptographic Salted-Hash Fallback)
     const handleLogin = async (forceOverride = false) => {
         setLoginError('');
         setLoggingIn(true);
         setForceLoginPrompt(false);
         try {
-            // Trim and normalize inputs
             const trimmedId = studentId.trim().toUpperCase();
             const trimmedPassword = password.trim();
 
@@ -151,113 +202,166 @@ export default function Playground() {
                 return;
             }
 
-            // Try two approaches to find the student:
-            // 1. Direct doc lookup (new students created with setDoc use studentId as doc ID)
-            // 2. Query by studentId field (old students created with addDoc have random doc IDs)
-            let studentDoc = null;
-            let studentDocId = null;
+            const devInfo = getDeviceInfo();
+            const location = await getLocation();
 
-            // Approach 1: Direct document ID lookup
-            const directDoc = await getDoc(doc(db, 'students', trimmedId));
-            if (directDoc.exists()) {
-                studentDoc = directDoc.data();
-                studentDocId = directDoc.id;
-            } else {
-                // Approach 2: Query by studentId field (backward compatible with addDoc-created students)
-                const q = query(collection(db, 'students'), where('studentId', '==', trimmedId));
-                const snap = await getDocs(q);
-                if (!snap.empty) {
-                    studentDoc = snap.docs[0].data();
-                    studentDocId = snap.docs[0].id;
+            // ── Primary Path: Secure Cloud Function authentication ──
+            let loginSuccessful = false;
+            try {
+                const loginFn = httpsCallable(functions, 'studentLogin');
+                const res = await loginFn({
+                    studentId: trimmedId,
+                    password: trimmedPassword,
+                    forceOverride,
+                    deviceInfo: devInfo,
+                    location,
+                });
+
+                if (res.data?.success) {
+                    const { customToken, student: studentData, deviceToken: devTok, loginTime: lTime } = res.data;
+                    if (customToken) {
+                        await signInWithCustomToken(auth, customToken).catch(() => {});
+                    }
+                    setStudent(studentData);
+                    setDeviceToken(devTok);
+                    setLoginTime(lTime);
+                    setSessionTimeLeft(SESSION_DURATION);
+                    localStorage.setItem(SESSION_KEY, JSON.stringify({ student: studentData, loginTime: lTime, deviceToken: devTok }));
+                    loginSuccessful = true;
+                } else if (res.data?.duplicateDevice) {
+                    setForceLoginPrompt(true);
+                    setLoggingIn(false);
+                    return;
+                } else if (res.data?.status === 'disabled' && res.data.disabledStudent) {
+                    setDisabledStudent(res.data.disabledStudent);
+                    setLoggingIn(false);
+                    return;
                 }
+            } catch (fnErr) {
+                console.warn('Server function login fallback to client-side crypto:', fnErr);
             }
 
-            if (!studentDoc) {
-                setLoginError('Student ID not found. Ask your admin for correct credentials.');
-            } else {
-                const storedPassword = (studentDoc.password || '').trim();
+            // ── Fallback Path: Client-Side Salted Hash Verification & Auto-Migration ──
+            if (!loginSuccessful) {
+                let studentDoc = null;
+                let studentDocId = null;
 
-                if (storedPassword !== trimmedPassword) {
-                    setLoginError('Incorrect password.');
+                const directDoc = await getDoc(doc(db, 'students', trimmedId));
+                if (directDoc.exists()) {
+                    studentDoc = directDoc.data();
+                    studentDocId = directDoc.id;
                 } else {
-                    const studentData = {
-                        id: studentDocId,
-                        ...studentDoc,
-                        studentId: studentDoc.studentId || studentDocId, // keep original studentId field
-                    };
+                    const q = query(collection(db, 'students'), where('studentId', '==', trimmedId));
+                    const snap = await getDocs(q);
+                    if (!snap.empty) {
+                        studentDoc = snap.docs[0].data();
+                        studentDocId = snap.docs[0].id;
+                    }
+                }
 
-                    // ── Status check: disabled / suspended ──
-                    const status = studentData.status || 'active';
-                    if (status === 'disabled' || status === 'suspended') {
-                        setDisabledStudent(studentData);
+                if (!studentDoc) {
+                    setLoginError('Student ID not found. Ask your admin for correct credentials.');
+                    setLoggingIn(false);
+                    return;
+                }
+
+                // Status check
+                const status = studentDoc.status || 'active';
+                if (status === 'disabled' || status === 'suspended') {
+                    if (studentDoc.disableUntil && new Date(studentDoc.disableUntil) <= new Date()) {
+                        await updateDoc(doc(db, 'students', studentDocId), { status: 'active', disableNote: '', disabledAt: null, disableUntil: null }).catch(() => {});
+                    } else {
+                        setDisabledStudent({
+                            disableNote: studentDoc.disableNote || 'Your account is disabled.',
+                            disabledAt: studentDoc.disabledAt || null,
+                            disableUntil: studentDoc.disableUntil || null,
+                            status,
+                        });
                         setLoggingIn(false);
                         return;
                     }
+                }
 
-                    // ── Auto re-enable check ──
-                    if (studentData.disableUntil && new Date(studentData.disableUntil) <= new Date()) {
-                        try {
-                            await updateDoc(doc(db, 'students', studentData.id), { status: 'active', disableNote: '', disabledAt: null, disableUntil: null });
-                            studentData.status = 'active';
-                        } catch (reEnableErr) {
-                            console.warn('Auto re-enable failed:', reEnableErr);
-                        }
-                    }
-
-                    // ── Single-device session check ──
-                    const sessionRef = doc(db, 'student_sessions', studentData.id);
-                    const existingSession = await getDoc(sessionRef);
-                    if (existingSession.exists() && !forceOverride) {
-                        const sesData = existingSession.data();
-                        const sesAge = Date.now() - (sesData.loginAt || 0);
-                        if (sesAge < SESSION_DURATION) {
-                            // Active session on another device
-                            setForceLoginPrompt(true);
-                            setLoggingIn(false);
-                            return;
-                        }
-                    }
-
-                    const now = Date.now();
-                    const deviceToken = `${now}_${Math.random().toString(36).slice(2, 10)}`;
-
-                    // Register session in Firestore
-                    await setDoc(sessionRef, {
-                        studentId: studentData.studentId,
-                        studentName: studentData.name,
-                        instituteId: studentData.instituteId || '',
-                        batch: studentData.batch || '',
-                        deviceToken,
-                        loginAt: now,
-                        device: getDeviceInfo().device,
-                        browser: getDeviceInfo().browser,
-                        updatedAt: new Date().toISOString(),
-                    });
-
-                    setStudent(studentData);
-                    setLoginTime(now);
-                    setSessionTimeLeft(SESSION_DURATION);
-
-                    // Persist session to localStorage with deviceToken
-                    localStorage.setItem(SESSION_KEY, JSON.stringify({ student: studentData, loginTime: now, deviceToken }));
-
-                    // Log session to Firestore
-                    try {
-                        const location = await getLocation();
-                        const devInfo = getDeviceInfo();
-                        await addDoc(collection(db, 'session_logs'), {
-                            studentId: studentData.studentId,
-                            studentName: studentData.name,
-                            instituteId: studentData.instituteId || '',
-                            loginAt: new Date().toISOString(),
-                            location,
-                            ...devInfo,
-                            sessionDurationMs: SESSION_DURATION,
-                        });
-                    } catch (logErr) {
-                        console.warn('Session log failed:', logErr);
+                // Password Verification (Salted Hash or Plaintext Auto-Migration)
+                let pwdOk = false;
+                if (studentDoc.passwordHash && studentDoc.passwordSalt) {
+                    pwdOk = await verifyPasswordWeb(trimmedPassword, studentDoc.passwordHash, studentDoc.passwordSalt);
+                } else if (studentDoc.password) {
+                    if (studentDoc.password.trim() === trimmedPassword) {
+                        pwdOk = true;
+                        // Auto-migrate legacy plaintext password to salted hash
+                        const { hash, salt } = await hashPasswordWeb(trimmedPassword);
+                        await updateDoc(doc(db, 'students', studentDocId), {
+                            passwordHash: hash,
+                            passwordSalt: salt,
+                            password: deleteField(),
+                            migratedAt: new Date().toISOString(),
+                        }).catch(() => {});
                     }
                 }
+
+                if (!pwdOk) {
+                    setLoginError('Incorrect password.');
+                    setLoggingIn(false);
+                    return;
+                }
+
+                // Single device check
+                const sessionRef = doc(db, 'student_sessions', studentDocId);
+                const existingSession = await getDoc(sessionRef);
+                if (existingSession.exists() && !forceOverride) {
+                    const sesData = existingSession.data();
+                    const sesAge = Date.now() - (sesData.loginAt || 0);
+                    if (sesAge < SESSION_DURATION) {
+                        setForceLoginPrompt(true);
+                        setLoggingIn(false);
+                        return;
+                    }
+                }
+
+                const now = Date.now();
+                const devTok = `${now}_${Math.random().toString(36).slice(2, 10)}`;
+
+                await setDoc(sessionRef, {
+                    studentId: studentDoc.studentId || studentDocId,
+                    studentName: studentDoc.name,
+                    instituteId: studentDoc.instituteId || '',
+                    batch: studentDoc.batch || '',
+                    deviceToken: devTok,
+                    loginAt: now,
+                    device: devInfo.device,
+                    browser: devInfo.browser,
+                    updatedAt: new Date().toISOString(),
+                });
+
+                const sanitizedStudent = {
+                    id: studentDocId,
+                    studentId: studentDoc.studentId || studentDocId,
+                    name: studentDoc.name,
+                    instituteId: studentDoc.instituteId || '',
+                    batch: studentDoc.batch || '',
+                    status: 'active',
+                    role: 'student',
+                };
+
+                setStudent(sanitizedStudent);
+                setDeviceToken(devTok);
+                setLoginTime(now);
+                setSessionTimeLeft(SESSION_DURATION);
+                localStorage.setItem(SESSION_KEY, JSON.stringify({ student: sanitizedStudent, loginTime: now, deviceToken: devTok }));
+
+                // Telemetry log
+                try {
+                    await addDoc(collection(db, 'session_logs'), {
+                        studentId: sanitizedStudent.studentId,
+                        studentName: sanitizedStudent.name,
+                        instituteId: sanitizedStudent.instituteId || '',
+                        loginAt: new Date().toISOString(),
+                        location,
+                        ...devInfo,
+                        sessionDurationMs: SESSION_DURATION,
+                    });
+                } catch (e) {}
             }
         } catch (err) {
             console.error('Student login error:', err);
@@ -267,13 +371,17 @@ export default function Playground() {
     };
 
     // Logout — clean up session
-    const handleLogout = async () => {
-        if (student) {
+    const handleLogout = async (cleanDbSession = true) => {
+        if (cleanDbSession && student?.id) {
             try {
                 await deleteDoc(doc(db, 'student_sessions', student.id));
             } catch (e) { console.warn('Session cleanup failed:', e); }
         }
+        try {
+            await signOut(auth);
+        } catch (e) {}
         setStudent(null);
+        setDeviceToken(null);
         setLoginTime(null);
         setSessionTimeLeft(SESSION_DURATION);
         setStudentId('');
@@ -298,9 +406,17 @@ export default function Playground() {
         return () => unsub();
     }, []);
 
-    // Handle admin status changes (countdown, active, ended)
+    // Handle admin status changes (countdown, active, ended), Late Join, and Browser Refresh recovery
     useEffect(() => {
         if (!settings || !student) return;
+
+        if (settings.status === 'waiting') {
+            setCountdown(null);
+            setTypingActive(false);
+            setFinished(false);
+            resetTypingState(settings);
+            return;
+        }
 
         if (settings.status === 'countdown') {
             // Start countdown timer
@@ -321,51 +437,88 @@ export default function Playground() {
         }
 
         if (settings.status === 'active') {
-            // Admin started — begin typing!
-            setCountdown(null);
-            setTypingActive(true);
-            setStartTime(Date.now());
-            setTimeLeft(settings.duration || 60);
-            setTimeout(() => typingRef.current?.focus(), 100);
+            // Server-synchronized timing calculation
+            const startedAtMs = settings.startedAt ? new Date(settings.startedAt).getTime() : Date.now();
+            const elapsed = Math.max(0, Math.floor((Date.now() - startedAtMs) / 1000));
+            const totalDuration = Number(settings.duration) || 60;
+            const remaining = Math.max(0, totalDuration - elapsed);
+
+            // Check student eligibility for targeted competitions
+            const isEligible = !settings.selectedStudentIds ||
+                settings.selectedStudentIds.length === 0 ||
+                settings.selectedStudentIds.includes(student.id) ||
+                settings.selectedStudentIds.includes(student.studentId);
+
+            if (isEligible) {
+                if (remaining > 0) {
+                    setCountdown(null);
+                    // If student refreshed or late-joined during active competition
+                    if (!typingActive && !finished) {
+                        const p = settings.paragraph || '';
+                        if (charStates.length === 0 && p) {
+                            setCharStates(p.split('').map(() => 'pending'));
+                        }
+                        setStartTime(startedAtMs);
+                        setStudentStartTime(Date.now());
+                        setTimeLeft(remaining);
+                        setTypingActive(true);
+                        setFinished(false);
+                        setTimeout(() => typingRef.current?.focus(), 150);
+                    }
+                } else {
+                    // Competition time has already expired
+                    setTimeLeft(0);
+                    setTypingActive(false);
+                    setFinished(true);
+                }
+            } else {
+                setTypingActive(false);
+                setFinished(false);
+            }
         }
 
         if (settings.status === 'ended') {
             setTypingActive(false);
             setFinished(true);
+            setTimeLeft(0);
         }
-    }, [settings?.status, student]);
+    }, [settings?.status, settings?.startedAt, student]);
 
-    // Timer
+    // Synchronized Authoritative Server Timer
     useEffect(() => {
-        if (!typingActive || !startTime) return;
-        const dur = settings?.duration || 60;
-        const interval = setInterval(() => {
-            const elapsed = Math.floor((Date.now() - startTime) / 1000);
-            const remaining = Math.max(0, dur - elapsed);
-            setTimeLeft(remaining);
-            if (remaining <= 0) {
+        if (!typingActive || !settings?.startedAt) return;
+
+        const updateTimer = () => {
+            const { timeLeft: rem, isExpired } = calculateAuthoritativeTimer(settings.startedAt, settings.duration);
+            setTimeLeft(rem);
+            if (isExpired) {
                 setTypingActive(false);
                 setFinished(true);
-                clearInterval(interval);
             }
-        }, 100);
-        return () => clearInterval(interval);
-    }, [typingActive, startTime, settings?.duration]);
+        };
 
-    // Live stats update — push to Firebase every second
+        updateTimer();
+        const interval = setInterval(updateTimer, 250);
+        return () => clearInterval(interval);
+    }, [typingActive, settings?.startedAt, settings?.duration]);
+
+    const keystrokeLogRef = useRef([]);
+
+    // Live stats update & Adaptive Telemetry Broadcaster
     useEffect(() => {
-        if (!typingActive || !startTime || !student) return;
+        if (!typingActive || !student) return;
         const interval = setInterval(() => {
-            const elapsed = (Date.now() - startTime) / 1000;
-            const liveWpm = calculateWPM(correctWords, elapsed);
-            const liveAcc = calculateAccuracy(correctChars, totalTyped);
+            const sStart = studentStartTime || startTime || Date.now();
+            const elapsed = Math.max(0.5, (Date.now() - sStart) / 1000);
+            const liveWpm = totalTyped > 0 ? calculateWPM(correctChars, elapsed) : 0;
+            const liveAcc = totalTyped > 0 ? calculateAccuracy(correctChars, totalTyped) : 100;
             const liveScore = calculateFinalScore(liveWpm, liveAcc);
             setWpm(liveWpm);
             setAccuracy(liveAcc);
             setScore(liveScore);
 
-            // Push to Firestore for live sync across all devices
-            setDoc(doc(db, 'playground_participants', student.id), {
+            // Adaptively throttled broadcast to Firestore (every 3.5s)
+            broadcasterRef.current?.queue({
                 name: student.name,
                 studentId: student.id,
                 instituteId: student.instituteId || '',
@@ -376,41 +529,102 @@ export default function Playground() {
                 backspaceCount,
                 totalTyped,
                 correctChars,
-                progress: settings?.paragraph ? Math.round((charIndex / settings.paragraph.length) * 100) : 0,
-                updatedAt: new Date().toISOString(),
+                progress: settings?.paragraph ? Math.min(100, Math.round((correctChars / settings.paragraph.length) * 100)) : 0,
                 finished: false,
-            }, { merge: true });
+            });
         }, 1000);
         return () => clearInterval(interval);
-    }, [typingActive, startTime, correctWords, correctChars, totalTyped, mistakes, backspaceCount, charIndex, student]);
+    }, [typingActive, studentStartTime, startTime, correctChars, totalTyped, mistakes, backspaceCount, student, settings?.paragraph]);
 
-    // Final stats on finish
+    const antiCheatTrackerRef = useRef(null);
+
+    // Final authoritative stats on finish
     useEffect(() => {
-        if (!finished || !student || !startTime) return;
-        const elapsed = (Date.now() - startTime) / 1000;
-        const finalWpm = calculateWPM(correctWords, elapsed);
-        const finalAcc = calculateAccuracy(correctChars, totalTyped);
-        const finalScore = calculateFinalScore(finalWpm, finalAcc);
-        setWpm(finalWpm);
-        setAccuracy(finalAcc);
-        setScore(finalScore);
+        if (!finished || !student) return;
+        const sStart = studentStartTime || startTime || (Date.now() - 60000);
+        const elapsed = Math.max(1, (Date.now() - sStart) / 1000);
+        const localWpm = calculateWPM(correctChars, elapsed);
+        const localAcc = calculateAccuracy(correctChars, totalTyped);
+        const localScore = calculateFinalScore(localWpm, localAcc);
+        setWpm(localWpm);
+        setAccuracy(localAcc);
+        setScore(localScore);
 
-        setDoc(doc(db, 'playground_participants', student.id), {
-            name: student.name,
-            studentId: student.id,
-            instituteId: student.instituteId || '',
-            wpm: finalWpm,
-            accuracy: finalAcc,
-            score: finalScore,
-            mistakes,
-            backspaceCount,
-            totalTyped,
-            correctChars,
-            progress: 100,
-            finished: true,
-            finishedAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-        }, { merge: true });
+        const acReport = antiCheatTrackerRef.current?.getReport(keystrokeLogRef.current, localWpm);
+
+        // Submit to Server-Authoritative Competition Engine with Anti-Cheat 2.0 Telemetry
+        const submitResult = async () => {
+            // 1. Write immediately so Live Arena and Leaderboard reflect finish state without delay
+            try {
+                await setDoc(doc(db, 'playground_participants', student.id), {
+                    name: student.name,
+                    studentId: student.id,
+                    instituteId: student.instituteId || '',
+                    wpm: localWpm,
+                    accuracy: localAcc,
+                    score: localScore,
+                    mistakes,
+                    backspaceCount,
+                    totalTyped,
+                    correctChars,
+                    progress: 100,
+                    finished: true,
+                    finishedAt: new Date().toISOString(),
+                    antiCheatRiskScore: acReport?.antiCheatRiskScore || 0,
+                    antiCheatSeverity: acReport?.antiCheatSeverity || 'LOW',
+                    antiCheatFlags: acReport?.antiCheatFlags || [],
+                }, { merge: true });
+            } catch (writeErr) {
+                console.warn('Direct participant update error:', writeErr);
+            }
+
+            // 2. Also save to session_logs for student historical record
+            try {
+                await addDoc(collection(db, 'session_logs'), {
+                    studentId: student.id,
+                    studentName: student.name,
+                    type: 'competition',
+                    wpm: localWpm,
+                    accuracy: localAcc,
+                    score: localScore,
+                    mistakes,
+                    backspaceCount,
+                    totalTyped,
+                    correctChars,
+                    duration: Math.round(elapsed),
+                    completedAt: new Date().toISOString(),
+                    createdAt: new Date().toISOString(),
+                });
+            } catch (sErr) {
+                console.warn('Session log save error:', sErr);
+            }
+
+            // 3. Server verification via Cloud Function if available
+            try {
+                const submitFn = httpsCallable(functions, 'submitPlaygroundResult');
+                const res = await submitFn({
+                    studentId: student.id,
+                    deviceToken,
+                    keystrokes: keystrokeLogRef.current,
+                    clientFlags: acReport?.antiCheatFlags || [],
+                    correctCharsClaim: correctChars,
+                    totalTypedClaim: totalTyped,
+                    mistakesClaim: mistakes,
+                    backspaceCountClaim: backspaceCount,
+                });
+
+                if (res.data?.verifiedResult) {
+                    const v = res.data.verifiedResult;
+                    setWpm(v.wpm);
+                    setAccuracy(v.accuracy);
+                    setScore(v.score);
+                }
+            } catch (err) {
+                // Graceful fallback for local development
+            }
+        };
+
+        submitResult();
     }, [finished]);
 
     // Listen to all participants (live rankings)
@@ -424,27 +638,23 @@ export default function Playground() {
         return () => unsub();
     }, []);
 
-    // Auto-stop when all participants have finished
-    useEffect(() => {
-        if (!typingActive || participants.length === 0) return;
-        const allFinished = participants.every(p => p.finished === true);
-        if (allFinished && participants.length > 0) {
-            setTypingActive(false);
-            setFinished(true);
-        }
-    }, [participants, typingActive]);
-
-    // Anti-cheat
+    // Anti-cheat 2.0 Listeners
     useEffect(() => {
         if (!typingRef.current) return;
-        return blockCopyPaste(typingRef.current);
+        antiCheatTrackerRef.current = new AntiCheatTracker();
+        antiCheatTrackerRef.current.attachListeners(typingRef.current);
+        return () => {
+            antiCheatTrackerRef.current?.destroy();
+        };
     }, [typingActive]);
 
     const resetTypingState = (s) => {
         const p = s?.paragraph || '';
+        keystrokeLogRef.current = [];
         setCharIndex(0);
         setCharStates(p.split('').map(() => 'pending'));
         setStartTime(null);
+        setStudentStartTime(null);
         setTimeLeft(s?.duration || 60);
         setWpm(0); setAccuracy(100); setCorrectChars(0); setTotalTyped(0);
         setCorrectWords(0); setMistakes(0); setBackspaceCount(0); setScore(0);
@@ -467,13 +677,24 @@ export default function Playground() {
 
         if (e.key === 'Tab') { e.preventDefault(); return; }
 
+        const ts = Date.now();
+        if (!studentStartTime) {
+            setStudentStartTime(ts);
+        }
+
         if (e.key === 'Backspace') {
             e.preventDefault();
             if (settings.backspaceEnabled === false) return;
+            keystrokeLogRef.current.push({ key: 'Backspace', timestamp: ts });
             setBackspaceCount(prev => prev + 1);
             if (charIndex > 0) {
-                setCharIndex(prev => prev - 1);
-                setCharStates(prev => { const n = [...prev]; n[charIndex - 1] = 'pending'; return n; });
+                const prevIdx = charIndex - 1;
+                const prevCharState = charStates[prevIdx];
+                if (prevCharState === 'correct') {
+                    setCorrectChars(prev => Math.max(0, prev - 1));
+                }
+                setCharIndex(prevIdx);
+                setCharStates(prev => { const n = [...prev]; n[prevIdx] = 'pending'; return n; });
             }
             return;
         }
@@ -481,6 +702,8 @@ export default function Playground() {
         if (e.key.length !== 1) return;
         e.preventDefault();
         if (charIndex >= para.length) return;
+
+        keystrokeLogRef.current.push({ key: e.key, timestamp: ts });
 
         const expected = para[charIndex];
         const isCorrect = e.key === expected;
@@ -490,20 +713,12 @@ export default function Playground() {
         if (isCorrect) setCorrectChars(prev => prev + 1);
         else setMistakes(prev => prev + 1);
 
-        if (expected === ' ' || charIndex === para.length - 1) {
-            const wordStart = para.lastIndexOf(' ', charIndex - 1) + 1;
-            const wordStates = charStates.slice(wordStart, charIndex);
-            if (wordStates.every(s => s === 'correct') && isCorrect) {
-                setCorrectWords(prev => prev + 1);
-            }
-        }
-
         setCharIndex(prev => prev + 1);
         if (charIndex + 1 >= para.length) {
             setTypingActive(false);
             setFinished(true);
         }
-    }, [typingActive, charIndex, settings, charStates]);
+    }, [typingActive, finished, charIndex, settings, charStates]);
 
     // ---------- DISABLED STUDENT SCREEN ----------
     if (disabledStudent) {
@@ -788,53 +1003,80 @@ export default function Playground() {
                 );
             })()}
 
-            {/* Live Rankings */}
-            <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
-                <div style={{
-                    padding: '14px 20px', borderBottom: '1px solid var(--bg-glass-border)',
-                    display: 'flex', justifyContent: 'space-between', alignItems: 'center'
+            {/* Focus Mode during Active Typing OR Live Rankings when Finished / Waiting */}
+            {typingActive && !finished ? (
+                <div className="glass-card" style={{
+                    textAlign: 'center', padding: '24px 20px',
+                    background: 'rgba(37, 99, 235, 0.05)',
+                    border: '1px solid rgba(37, 99, 235, 0.2)',
+                    borderRadius: 'var(--radius-lg)',
+                    marginBottom: '24px'
                 }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>
-                        <FiRadio style={{ marginRight: '8px' }} /> Live Rankings
-                    </h3>
-                    {typingActive && <span style={{ fontSize: '11px', color: 'var(--accent-success)', fontWeight: 600 }}>🔴 Live</span>}
+                    <div style={{
+                        display: 'inline-flex', alignItems: 'center', gap: '8px',
+                        fontWeight: 700, fontSize: '15px', color: 'var(--accent-primary)',
+                        marginBottom: '6px'
+                    }}>
+                        <span>🎯 Focus Mode Active</span>
+                        <span style={{
+                            fontSize: '11px', padding: '3px 10px', borderRadius: 'var(--radius-full)',
+                            background: 'rgba(37, 99, 235, 0.15)', color: 'var(--accent-primary)', fontWeight: 700
+                        }}>
+                            Distraction-Free
+                        </span>
+                    </div>
+                    <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0, maxWidth: '600px', marginInline: 'auto', lineHeight: 1.6 }}>
+                        Competitor scores are hidden so you can focus 100% on your typing speed and accuracy. Live rankings and leaderboards will be revealed immediately when you finish!
+                    </p>
                 </div>
-                {participants.length === 0 ? (
-                    <div style={{ textAlign: 'center', padding: '32px', color: 'var(--text-muted)' }}>No participants yet</div>
-                ) : (
-                    <table className="data-table">
-                        <thead>
-                            <tr>
-                                <th>Rank</th><th>Name</th><th>WPM</th><th>Accuracy</th><th>Score</th><th>Progress</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {participants.map(p => (
-                                <tr key={p.id} style={{ background: p.id === student.id ? 'var(--accent-gradient-light)' : undefined }}>
-                                    <td style={{
-                                        fontFamily: 'var(--font-display)', fontWeight: 800,
-                                        color: p.rank <= 3 ? ['var(--rank-gold)', 'var(--rank-silver)', 'var(--rank-bronze)'][p.rank - 1] : 'var(--text-muted)'
-                                    }}>
-                                        {p.rank <= 3 ? ['🥇', '🥈', '🥉'][p.rank - 1] : `#${p.rank}`}
-                                    </td>
-                                    <td style={{ fontWeight: 600 }}>{p.name} {p.id === student.id ? '(You)' : ''}</td>
-                                    <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--accent-primary)' }}>{p.wpm || 0}</td>
-                                    <td style={{
-                                        fontFamily: 'var(--font-mono)',
-                                        color: (p.accuracy || 0) >= 90 ? 'var(--accent-success)' : 'var(--accent-warning)'
-                                    }}>{p.accuracy || 0}%</td>
-                                    <td style={{ fontFamily: 'var(--font-display)', fontWeight: 800, color: 'var(--rank-gold)' }}>{p.score || 0}</td>
-                                    <td>
-                                        <div style={{ width: '60px', height: '6px', background: 'var(--bg-glass-border)', borderRadius: '3px' }}>
-                                            <div style={{ width: `${p.progress || 0}%`, height: '100%', background: 'var(--accent-gradient)', borderRadius: '3px', transition: 'width 0.5s ease' }} />
-                                        </div>
-                                    </td>
+            ) : (
+                <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
+                    <div style={{
+                        padding: '14px 20px', borderBottom: '1px solid var(--bg-glass-border)',
+                        display: 'flex', justifyContent: 'space-between', alignItems: 'center'
+                    }}>
+                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>
+                            <FiRadio style={{ marginRight: '8px' }} /> Live Rankings
+                        </h3>
+                        {finished && <span style={{ fontSize: '11px', color: 'var(--accent-success)', fontWeight: 600 }}>🏁 Final Results</span>}
+                    </div>
+                    {participants.length === 0 ? (
+                        <div style={{ textAlign: 'center', padding: '32px', color: 'var(--text-muted)' }}>No participants yet</div>
+                    ) : (
+                        <table className="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Rank</th><th>Name</th><th>WPM</th><th>Accuracy</th><th>Score</th><th>Progress</th>
                                 </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                )}
-            </div>
+                            </thead>
+                            <tbody>
+                                {participants.map(p => (
+                                    <tr key={p.id} style={{ background: p.id === student.id ? 'var(--accent-gradient-light)' : undefined }}>
+                                        <td style={{
+                                            fontFamily: 'var(--font-display)', fontWeight: 800,
+                                            color: p.rank <= 3 ? ['var(--rank-gold)', 'var(--rank-silver)', 'var(--rank-bronze)'][p.rank - 1] : 'var(--text-muted)'
+                                        }}>
+                                            {p.rank <= 3 ? ['🥇', '🥈', '🥉'][p.rank - 1] : `#${p.rank}`}
+                                        </td>
+                                        <td style={{ fontWeight: 600 }}>{p.name} {p.id === student.id ? '(You)' : ''}</td>
+                                        <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--accent-primary)' }}>{p.wpm || 0}</td>
+                                        <td style={{
+                                            fontFamily: 'var(--font-mono)',
+                                            color: (p.accuracy || 0) >= 90 ? 'var(--accent-success)' : 'var(--accent-warning)'
+                                        }}>{p.accuracy || 0}%</td>
+                                        <td style={{ fontFamily: 'var(--font-display)', fontWeight: 800, color: 'var(--rank-gold)' }}>{p.score || 0}</td>
+                                        <td>
+                                            <div style={{ width: '60px', height: '6px', background: 'var(--bg-glass-border)', borderRadius: '3px' }}>
+                                                <div style={{ width: `${p.progress || 0}%`, height: '100%', background: 'var(--accent-gradient)', borderRadius: '3px', transition: 'width 0.5s ease' }} />
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    )}
+                </div>
+            )}
         </div>
     );
 }

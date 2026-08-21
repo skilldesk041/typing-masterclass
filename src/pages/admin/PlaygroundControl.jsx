@@ -1,13 +1,17 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { doc, setDoc, onSnapshot, collection, getDocs, deleteDoc, addDoc, updateDoc } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
-import { getRandomParagraph, easyParagraphs, mediumParagraphs, hardParagraphs } from '../../constants/theme';
-import { FiArrowLeft, FiPlay, FiSquare, FiClock, FiDelete, FiFileText, FiUsers, FiRefreshCw, FiAward, FiRadio, FiDollarSign, FiCheck, FiX, FiLock, FiUnlock, FiPlus, FiMinus } from 'react-icons/fi';
+import { doc, setDoc, onSnapshot, collection, getDocs, deleteDoc, addDoc, updateDoc, writeBatch, query, where } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
+import { db, functions } from '../../lib/firebase';
+import { useAuth } from '../../context/AuthContext';
+import { getRandomParagraph, getShuffledParagraph, PARAGRAPH_CATEGORIES, PARAGRAPH_LENGTHS, countWords } from '../../constants/theme';
+import { calculateAuthoritativeTimer, isParticipantStale } from '../../lib/serverTimer';
+import { FiArrowLeft, FiPlay, FiSquare, FiClock, FiDelete, FiFileText, FiUsers, FiRefreshCw, FiAward, FiRadio, FiDollarSign, FiCheck, FiX, FiLock, FiUnlock, FiPlus, FiMinus, FiZap, FiShuffle } from 'react-icons/fi';
 
 export default function PlaygroundControl() {
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
+    const { userData } = useAuth();
     const [settings, setSettings] = useState(null);
     const [participants, setParticipants] = useState([]);
     const [batches, setBatches] = useState([]);
@@ -21,17 +25,56 @@ export default function PlaygroundControl() {
         prize: 0,
         batchId: searchParams.get('batch') || '',
     });
+    const [selectedLength, setSelectedLength] = useState('any');
+    const [selectedCategory, setSelectedCategory] = useState('all');
     const [selectedStudentIds, setSelectedStudentIds] = useState([]);
     const [showStudentPicker, setShowStudentPicker] = useState(false);
     const [frozenIds, setFrozenIds] = useState(new Set()); // frozen participants
     const [leaderboardFrozen, setLeaderboardFrozen] = useState(false);
+    const [adminTimeLeft, setAdminTimeLeft] = useState(0);
+    const [selectedAuditParticipant, setSelectedAuditParticipant] = useState(null);
+    const [reviewLoading, setReviewLoading] = useState(false);
+    const [studentPickerSearch, setStudentPickerSearch] = useState('');
+
+    const instituteId = userData?.instituteId || '';
 
     useEffect(() => {
         const unsub = onSnapshot(doc(db, 'settings', 'playground'), (snap) => {
-            if (snap.exists()) setSettings(snap.data());
+            if (snap.exists()) {
+                const data = snap.data();
+                setSettings(data);
+                // Keep form aligned with active competition if ongoing
+                if (data.status === 'active' || data.status === 'countdown') {
+                    setForm(prev => ({
+                        ...prev,
+                        paragraph: data.paragraph || prev.paragraph,
+                        duration: data.duration || prev.duration,
+                        difficulty: data.difficulty || prev.difficulty,
+                        prize: data.prize || prev.prize,
+                        batchId: data.batchId || prev.batchId,
+                    }));
+                }
+            }
         });
         return () => unsub();
     }, []);
+
+    // Authoritative competition timer for Admin (resilient to tab reload or closure)
+    useEffect(() => {
+        if (settings?.status !== 'active' || !settings?.startedAt) {
+            setAdminTimeLeft(0);
+            return;
+        }
+
+        const updateTime = () => {
+            const { timeLeft: rem } = calculateAuthoritativeTimer(settings.startedAt, settings.duration);
+            setAdminTimeLeft(rem);
+        };
+
+        updateTime();
+        const interval = setInterval(updateTime, 250);
+        return () => clearInterval(interval);
+    }, [settings?.status, settings?.startedAt, settings?.duration]);
 
     useEffect(() => {
         const unsub = onSnapshot(collection(db, 'playground_participants'), (snap) => {
@@ -44,14 +87,17 @@ export default function PlaygroundControl() {
     }, []);
 
     useEffect(() => {
-        const unsub1 = onSnapshot(collection(db, 'batches'), (snap) => {
+        if (!instituteId) return;
+        const q1 = query(collection(db, 'batches'), where('instituteId', '==', instituteId));
+        const unsub1 = onSnapshot(q1, (snap) => {
             setBatches(snap.docs.map(d => ({ id: d.id, ...d.data() })));
         });
-        const unsub2 = onSnapshot(collection(db, 'students'), (snap) => {
+        const q2 = query(collection(db, 'students'), where('instituteId', '==', instituteId));
+        const unsub2 = onSnapshot(q2, (snap) => {
             setStudents(snap.docs.map(d => ({ id: d.id, ...d.data() })));
         });
         return () => { unsub1(); unsub2(); };
-    }, []);
+    }, [instituteId]);
 
     // Auto-select students when batch changes
     useEffect(() => {
@@ -75,7 +121,7 @@ export default function PlaygroundControl() {
     };
 
     const setWaiting = async () => {
-        const para = form.paragraph || getRandomParagraph(form.difficulty);
+        const para = form.paragraph || getShuffledParagraph({ difficulty: form.difficulty, length: selectedLength, category: selectedCategory });
         await updateSettings({
             ...form,
             paragraph: para,
@@ -85,8 +131,22 @@ export default function PlaygroundControl() {
         });
     };
 
+    const clearPreviousParticipants = async () => {
+        try {
+            const snap = await getDocs(collection(db, 'playground_participants'));
+            if (snap.docs.length > 0) {
+                const batch = writeBatch(db);
+                snap.docs.forEach(d => batch.delete(d.ref));
+                await batch.commit();
+            }
+        } catch (e) {
+            console.warn('Error clearing previous participants:', e);
+        }
+    };
+
     const startCountdown = async () => {
-        const para = form.paragraph || getRandomParagraph(form.difficulty);
+        await clearPreviousParticipants();
+        const para = form.paragraph || getShuffledParagraph({ difficulty: form.difficulty, length: selectedLength, category: selectedCategory });
         await updateSettings({
             ...form,
             paragraph: para,
@@ -100,7 +160,8 @@ export default function PlaygroundControl() {
     };
 
     const startNow = async () => {
-        const para = form.paragraph || getRandomParagraph(form.difficulty);
+        await clearPreviousParticipants();
+        const para = form.paragraph || getShuffledParagraph({ difficulty: form.difficulty, length: selectedLength, category: selectedCategory });
         await updateSettings({
             ...form,
             paragraph: para,
@@ -122,6 +183,7 @@ export default function PlaygroundControl() {
                 duration: form.duration || 60,
                 difficulty: form.difficulty || 'medium',
                 prize: form.prize || 0,
+                instituteId,
                 participants: participants.map(p => ({
                     id: p.id,
                     studentId: p.studentId || p.id,
@@ -156,6 +218,7 @@ export default function PlaygroundControl() {
                     batchId: form.batchId || '',
                     batchName: batches.find(b => b.id === form.batchId)?.name || '',
                     totalParticipants: participants.length,
+                    instituteId,
                     date: new Date().toISOString(),
                     runnerUp: participants[1] ? { name: participants[1].name, wpm: participants[1].wpm, score: participants[1].score } : null,
                     thirdPlace: participants[2] ? { name: participants[2].name, wpm: participants[2].wpm, score: participants[2].score } : null,
@@ -168,8 +231,10 @@ export default function PlaygroundControl() {
 
     const resetPlayground = async () => {
         const snap = await getDocs(collection(db, 'playground_participants'));
-        for (const d of snap.docs) {
-            await deleteDoc(doc(db, 'playground_participants', d.id));
+        if (snap.docs.length > 0) {
+            const batch = writeBatch(db);
+            snap.docs.forEach(d => batch.delete(d.ref));
+            await batch.commit();
         }
         await updateSettings({
             status: 'waiting', paragraph: '', duration: 60, countdownSeconds: 10,
@@ -179,9 +244,20 @@ export default function PlaygroundControl() {
         setSelectedStudentIds([]);
     };
 
-    const randomParagraph = () => {
-        setForm(prev => ({ ...prev, paragraph: getRandomParagraph(prev.difficulty) }));
+    const shuffleParagraph = (customDiff, customLen, customCat) => {
+        const diff = customDiff || form.difficulty;
+        const len = customLen !== undefined ? customLen : selectedLength;
+        const cat = customCat !== undefined ? customCat : selectedCategory;
+        const newPara = getShuffledParagraph({
+            difficulty: diff,
+            length: len,
+            category: cat,
+            excludeText: form.paragraph,
+        });
+        setForm(prev => ({ ...prev, paragraph: newPara, difficulty: diff }));
     };
+
+    const randomParagraph = () => shuffleParagraph();
 
     const toggleStudentSelection = (sid) => {
         setSelectedStudentIds(prev =>
@@ -214,10 +290,35 @@ export default function PlaygroundControl() {
             catch (err) { console.error(err); }
         }
     };
+    const handleReviewAction = async (decision) => {
+        if (!selectedAuditParticipant) return;
+        setReviewLoading(true);
+        try {
+            const reviewFn = httpsCallable(functions, 'reviewParticipantAntiCheat');
+            await reviewFn({
+                participantId: selectedAuditParticipant.id,
+                decision,
+                reviewNote: `Admin ${userData?.email || 'admin'} marked ${decision}`,
+            });
+            setSelectedAuditParticipant(null);
+        } catch (err) {
+            console.error('Error reviewing participant:', err);
+            alert(`Review action failed: ${err.message}`);
+        } finally {
+            setReviewLoading(false);
+        }
+    };
 
     const isActive = settings?.status === 'active';
     const isCountdown = settings?.status === 'countdown';
     const batchStudents = form.batchId ? students.filter(s => (batches.find(b => b.id === form.batchId)?.studentIds || []).includes(s.id)) : students;
+    const filteredBatchStudents = batchStudents.filter(s => {
+        const q = (studentPickerSearch || '').toLowerCase().trim();
+        if (!q) return true;
+        return (s.name || '').toLowerCase().includes(q) ||
+               (s.studentId || s.id || '').toLowerCase().includes(q) ||
+               (s.phone || '').toLowerCase().includes(q);
+    });
     const visibleParticipants = leaderboardFrozen ? participants : participants.filter(p => !frozenIds.has(p.id));
 
     return (
@@ -236,72 +337,80 @@ export default function PlaygroundControl() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px', flexWrap: 'wrap' }}>
                     <span style={{
                         padding: '6px 16px', borderRadius: 'var(--radius-full)', fontWeight: 700, fontSize: '13px',
-                        background: isActive ? 'rgba(5,150,105,0.1)' : isCountdown ? 'rgba(245,158,11,0.1)' : 'rgba(107,114,128,0.1)',
+                        background: isActive ? 'rgba(5,150,105,0.15)' : isCountdown ? 'rgba(245,158,11,0.15)' : 'rgba(107,114,128,0.15)',
                         color: isActive ? 'var(--accent-success)' : isCountdown ? 'var(--accent-warning)' : 'var(--text-muted)',
                         border: `1px solid ${isActive ? 'rgba(5,150,105,0.3)' : isCountdown ? 'rgba(245,158,11,0.3)' : 'rgba(107,114,128,0.3)'}`,
                     }}>
-                        {isActive ? '🟢 LIVE' : isCountdown ? '🟡 COUNTDOWN' : settings?.status === 'ended' ? '🔴 ENDED' : '⚪ WAITING'}
+                        {isActive ? '🔴 LIVE' : isCountdown ? '⏳ COUNTDOWN' : '⏸ WAITING'}
                     </span>
-                    <span style={{ color: 'var(--text-muted)', fontSize: '13px' }}>
-                        <FiUsers size={14} style={{ marginRight: '4px' }} /> {participants.length} participants
-                    </span>
-                    {form.batchId && (
-                        <span style={{ padding: '4px 10px', borderRadius: 'var(--radius-full)', fontSize: '11px', fontWeight: 700, background: 'rgba(124,58,237,0.1)', color: '#7c3aed', border: '1px solid rgba(124,58,237,0.3)' }}>
-                            📦 {batches.find(b => b.id === form.batchId)?.name || 'Batch'}
+                    {isActive && (
+                        <span style={{ fontSize: '14px', fontWeight: 700, color: adminTimeLeft <= 10 ? '#ef4444' : 'var(--accent-primary)', fontFamily: 'var(--font-mono)' }}>
+                            ⏱ Remaining: {adminTimeLeft}s
                         </span>
                     )}
                 </div>
-                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+
+                <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
                     {!isActive && !isCountdown && (
                         <>
-                            <button onClick={setWaiting} className="btn btn-secondary">⏳ Set Waiting Mode</button>
-                            <button onClick={startCountdown} className="btn btn-primary btn-lg">
-                                <FiClock /> Start with Countdown ({form.countdownSeconds}s)
+                            <button onClick={startCountdown} className="btn btn-primary" style={{ padding: '10px 24px' }}>
+                                <FiPlay /> Start Countdown ({form.countdownSeconds || 10}s)
                             </button>
-                            <button onClick={startNow} className="btn btn-success">
-                                <FiPlay /> Start Now (3s)
+                            <button onClick={startNow} className="btn btn-secondary" style={{ padding: '10px 20px' }}>
+                                <FiZap /> Start Instantly
                             </button>
                         </>
                     )}
                     {(isActive || isCountdown) && (
-                        <button onClick={stopCompetition} className="btn btn-danger btn-lg">
+                        <button onClick={stopCompetition} className="btn btn-danger" style={{ padding: '10px 24px' }}>
                             <FiSquare /> Stop Competition
                         </button>
                     )}
-                    <button onClick={resetPlayground} className="btn btn-secondary"><FiRefreshCw /> Reset All</button>
+                    <button onClick={resetPlayground} className="btn btn-secondary">
+                        <FiRefreshCw /> Reset All
+                    </button>
                 </div>
             </div>
 
-            {/* Settings */}
-            <div className="grid-2" style={{ marginBottom: '24px' }}>
+            {/* Settings Form */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '24px', marginBottom: '24px' }}>
                 <div className="glass-card">
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '16px' }}>⚙️ Settings</h3>
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '16px' }}>⚙️ Competition Settings</h3>
 
-                    {/* Batch Selector */}
+                    {/* Batch filter */}
                     <div className="form-group">
-                        <label className="input-label">📦 Batch</label>
-                        <select className="input" value={form.batchId} onChange={e => setForm({ ...form, batchId: e.target.value })}>
-                            <option value="">All Students (No Batch Filter)</option>
+                        <label className="input-label">👥 Select Batch</label>
+                        <select className="input" value={form.batchId} onChange={e => {
+                            setForm({ ...form, batchId: e.target.value });
+                            setSelectedStudentIds([]);
+                        }}>
+                            <option value="">All Students (No batch filter)</option>
                             {batches.map(b => (
-                                <option key={b.id} value={b.id}>{b.name} ({(b.studentIds || []).length} students)</option>
+                                <option key={b.id} value={b.id}>{b.name} ({b.studentIds?.length || 0} students)</option>
                             ))}
                         </select>
                     </div>
 
-                    {/* Student Selector */}
+                    {/* Student picker */}
                     <div className="form-group">
-                        <label className="input-label">👥 Participants ({selectedStudentIds.length} selected)</label>
-                        <button onClick={() => setShowStudentPicker(!showStudentPicker)}
-                            className="btn btn-sm btn-secondary" style={{ marginBottom: '8px' }}>
-                            <FiUsers size={14} /> {showStudentPicker ? 'Hide' : 'Choose Students'}
+                        <button type="button" onClick={() => setShowStudentPicker(!showStudentPicker)} className="btn btn-sm btn-secondary" style={{ width: '100%', marginBottom: '8px' }}>
+                            <FiUsers /> {selectedStudentIds.length === 0 ? 'All Students in Batch' : `${selectedStudentIds.length} Students Selected`}
                         </button>
                         {showStudentPicker && (
-                            <div style={{ maxHeight: '200px', overflow: 'auto', borderRadius: 'var(--radius-md)', border: '1px solid var(--bg-glass-border)', padding: '8px' }}>
+                            <div style={{ maxHeight: '220px', overflow: 'auto', borderRadius: 'var(--radius-md)', border: '1px solid var(--bg-glass-border)', padding: '8px' }}>
+                                <input
+                                    type="text"
+                                    placeholder="Search by name or ID..."
+                                    value={studentPickerSearch}
+                                    onChange={e => setStudentPickerSearch(e.target.value)}
+                                    className="input"
+                                    style={{ padding: '5px 10px', fontSize: '12px', marginBottom: '8px' }}
+                                />
                                 <div style={{ display: 'flex', gap: '4px', marginBottom: '8px' }}>
-                                    <button onClick={() => setSelectedStudentIds(batchStudents.map(s => s.id))} className="btn btn-sm btn-primary" style={{ fontSize: '11px' }}>Select All</button>
+                                    <button onClick={() => setSelectedStudentIds(filteredBatchStudents.map(s => s.id))} className="btn btn-sm btn-primary" style={{ fontSize: '11px' }}>Select All</button>
                                     <button onClick={() => setSelectedStudentIds([])} className="btn btn-sm btn-secondary" style={{ fontSize: '11px' }}>Clear</button>
                                 </div>
-                                {batchStudents.map(s => (
+                                {filteredBatchStudents.map(s => (
                                     <label key={s.id} style={{
                                         display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 8px', cursor: 'pointer',
                                         borderRadius: '6px', fontSize: '13px',
@@ -373,17 +482,158 @@ export default function PlaygroundControl() {
                     </div>
                 </div>
 
-                <div className="glass-card">
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>📝 Paragraph</h3>
-                        <button onClick={randomParagraph} className="btn btn-sm btn-secondary">🎲 Random ({form.difficulty})</button>
+                <div className="glass-card" style={{ display: 'flex', flexDirection: 'column' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
+                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '17px', margin: 0 }}>
+                            📝 Match Paragraph
+                        </h3>
+                        <button
+                            type="button"
+                            onClick={() => shuffleParagraph()}
+                            className="btn btn-sm btn-primary"
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 14px', fontWeight: 800 }}
+                        >
+                            <FiShuffle /> 🎲 Shuffle New
+                        </button>
                     </div>
-                    <textarea className="input" value={form.paragraph}
+
+                    {/* Topic / Category Filter */}
+                    <div style={{ display: 'flex', gap: '10px', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap' }}>
+                        <label style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>Topic:</label>
+                        <select
+                            className="input"
+                            style={{ flex: 1, minWidth: '160px', padding: '6px 10px', fontSize: '12px' }}
+                            value={selectedCategory}
+                            onChange={e => {
+                                const newCat = e.target.value;
+                                setSelectedCategory(newCat);
+                                shuffleParagraph(undefined, undefined, newCat);
+                            }}
+                        >
+                            {PARAGRAPH_CATEGORIES.map(c => (
+                                <option key={c.id} value={c.id}>{c.label}</option>
+                            ))}
+                        </select>
+                    </div>
+
+                    {/* Length Range Selector */}
+                    <div style={{ marginBottom: '12px' }}>
+                        <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '6px' }}>LENGTH TARGET</div>
+                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                            {PARAGRAPH_LENGTHS.map(l => (
+                                <button
+                                    key={l.id}
+                                    type="button"
+                                    onClick={() => {
+                                        setSelectedLength(l.id);
+                                        shuffleParagraph(undefined, l.id, undefined);
+                                    }}
+                                    className={`btn btn-sm ${selectedLength === l.id ? 'btn-primary' : 'btn-secondary'}`}
+                                    style={{ fontSize: '11px', padding: '4px 10px' }}
+                                >
+                                    {l.label}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Paragraph Textarea */}
+                    <textarea
+                        className="input"
+                        value={form.paragraph}
                         onChange={e => setForm({ ...form, paragraph: e.target.value })}
-                        placeholder={`Click 🎲 Random to load a ${form.difficulty} paragraph...`}
-                        style={{ minHeight: '200px' }} />
+                        placeholder={`Click 🎲 Shuffle New or type a custom paragraph...`}
+                        style={{ minHeight: '160px', flex: 1, lineHeight: 1.6, fontSize: '14px', fontFamily: 'var(--font-mono)' }}
+                    />
+
+                    {/* Live Word & Character Counter Footer */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px', fontSize: '12px', color: 'var(--text-muted)' }}>
+                        <span>
+                            📝 <strong>{countWords(form.paragraph)}</strong> words • <strong>{form.paragraph ? form.paragraph.length : 0}</strong> characters
+                        </span>
+                        <span style={{ fontSize: '11px' }}>
+                            {form.paragraph ? `Est. ~${Math.ceil(countWords(form.paragraph) / 45)} min at 45 WPM` : 'Ready to start'}
+                        </span>
+                    </div>
                 </div>
             </div>
+
+            {/* Audit Modal */}
+            {selectedAuditParticipant && (
+                <div style={{
+                    position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '20px'
+                }}>
+                    <div className="glass-card" style={{ maxWidth: '560px', width: '100%', padding: '28px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+                            <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '20px' }}>
+                                🛡️ Anti-Cheat Security Audit
+                            </h3>
+                            <button onClick={() => setSelectedAuditParticipant(null)} className="btn btn-sm btn-secondary"><FiX /></button>
+                        </div>
+
+                        <div style={{ marginBottom: '16px', display: 'flex', gap: '16px' }}>
+                            <div>
+                                <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Student</div>
+                                <div style={{ fontWeight: 700 }}>{selectedAuditParticipant.name}</div>
+                            </div>
+                            <div>
+                                <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Risk Score</div>
+                                <div style={{
+                                    fontWeight: 800, fontFamily: 'var(--font-mono)', fontSize: '18px',
+                                    color: (selectedAuditParticipant.antiCheatRiskScore || 0) >= 50 ? '#ef4444' : '#10b981'
+                                }}>
+                                    {selectedAuditParticipant.antiCheatRiskScore || 0}/100 ({selectedAuditParticipant.antiCheatSeverity || 'LOW'})
+                                </div>
+                            </div>
+                            <div>
+                                <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Review Status</div>
+                                <div style={{ fontWeight: 700, textTransform: 'capitalize' }}>
+                                    {selectedAuditParticipant.reviewStatus || 'auto_cleared'}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style={{ marginBottom: '20px' }}>
+                            <h4 style={{ fontSize: '13px', fontWeight: 700, marginBottom: '8px' }}>Flagged Events:</h4>
+                            {(!selectedAuditParticipant.antiCheatFlags || selectedAuditParticipant.antiCheatFlags.length === 0) ? (
+                                <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>No behavioral anomalies or flags recorded.</p>
+                            ) : (
+                                <div style={{ maxHeight: '180px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                                    {selectedAuditParticipant.antiCheatFlags.map((flag, i) => (
+                                        <div key={i} style={{
+                                            padding: '8px 12px', borderRadius: '6px', fontSize: '12px',
+                                            background: flag.severity === 'CRITICAL' || flag.severity === 'HIGH' ? 'rgba(239,68,68,0.1)' : 'rgba(245,158,11,0.1)',
+                                            border: `1px solid ${flag.severity === 'CRITICAL' || flag.severity === 'HIGH' ? 'rgba(239,68,68,0.3)' : 'rgba(245,158,11,0.3)'}`
+                                        }}>
+                                            <div style={{ fontWeight: 700, display: 'flex', justifyContent: 'space-between' }}>
+                                                <span>🚩 {flag.type}</span>
+                                                <span style={{ fontSize: '10px' }}>{flag.severity}</span>
+                                            </div>
+                                            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>{flag.details}</div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+                            <button
+                                disabled={reviewLoading}
+                                onClick={() => handleReviewAction('verified')}
+                                className="btn btn-sm btn-primary" style={{ background: 'var(--accent-success)' }}>
+                                <FiCheck style={{ marginRight: '4px' }} /> Verify & Clear
+                            </button>
+                            <button
+                                disabled={reviewLoading}
+                                onClick={() => handleReviewAction('disqualified')}
+                                className="btn btn-sm" style={{ background: '#dc2626', color: '#fff' }}>
+                                <FiX style={{ marginRight: '4px' }} /> Disqualify
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* Active Students (connected to playground) */}
             <div className="glass-card" style={{ marginBottom: '24px' }}>
@@ -433,14 +683,14 @@ export default function PlaygroundControl() {
                 )}
             </div>
 
-            {/* Live Rankings */}
+            {/* Live Rankings & Anti-Cheat Audit */}
             <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
                 <div style={{
                     padding: '16px 24px', borderBottom: '1px solid var(--bg-glass-border)',
                     display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px'
                 }}>
                     <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>
-                        <FiRadio style={{ marginRight: '8px' }} /> Live Rankings
+                        <FiRadio style={{ marginRight: '8px' }} /> Live Rankings & Security Audit
                         {isActive && <span style={{ fontSize: '12px', color: 'var(--accent-success)', fontWeight: 600, marginLeft: '10px' }}>🔴 Live</span>}
                     </h3>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -464,41 +714,27 @@ export default function PlaygroundControl() {
                     <div style={{ overflowX: 'auto' }}>
                         <table className="data-table">
                             <thead>
-                                <tr><th>Rank</th><th>Name</th><th>ID</th><th>WPM</th><th>Accuracy</th><th>Score</th><th>Mistakes</th><th>Actions</th></tr>
+                                <tr><th>Rank</th><th>Name</th><th>WPM</th><th>Score</th><th>Security</th><th>Actions</th></tr>
                             </thead>
                             <tbody>
                                 {participants.map(p => (
-                                    <tr key={p.id} style={{ opacity: frozenIds.has(p.id) ? 0.5 : 1 }}>
-                                        <td style={{
-                                            fontFamily: 'var(--font-display)', fontWeight: 800,
-                                            color: p.rank <= 3 ? ['var(--rank-gold)', 'var(--rank-silver)', 'var(--rank-bronze)'][p.rank - 1] : 'var(--text-muted)'
-                                        }}>
-                                            {p.rank <= 3 ? ['🥇', '🥈', '🥉'][p.rank - 1] : `#${p.rank}`}
-                                            {frozenIds.has(p.id) && <span style={{ fontSize: '10px', color: '#ef4444', marginLeft: '4px' }}>🔒</span>}
-                                        </td>
-                                        <td style={{ fontWeight: 600 }}>{p.name}</td>
-                                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--text-muted)' }}>{p.studentId}</td>
-                                        <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--accent-primary)' }}>{p.wpm}</td>
-                                        <td style={{
-                                            fontFamily: 'var(--font-mono)',
-                                            color: p.accuracy >= 90 ? 'var(--accent-success)' : 'var(--accent-warning)'
-                                        }}>{p.accuracy}%</td>
-                                        <td style={{ fontFamily: 'var(--font-display)', fontWeight: 800, color: 'var(--rank-gold)' }}>{p.score}</td>
-                                        <td style={{ color: 'var(--accent-danger)' }}>{p.mistakes || 0}</td>
+                                    <tr key={p.id} style={{ opacity: p.disqualified ? 0.5 : 1 }}>
+                                        <td style={{ fontWeight: 800 }}>{p.rank}</td>
+                                        <td>{p.name} {p.disqualified && <span style={{ color: '#ef4444' }}>(DQ)</span>}</td>
+                                        <td style={{ fontFamily: 'var(--font-mono)' }}>{p.wpm}</td>
+                                        <td style={{ fontWeight: 700, color: 'var(--rank-gold)' }}>{p.score}</td>
                                         <td>
-                                            <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
-                                                <button onClick={() => adjustScore(p.id, 10)} className="btn btn-sm" title="+10 score"
-                                                    style={{ padding: '3px 8px', background: 'rgba(16,185,129,0.1)', color: '#10b981', border: '1px solid rgba(16,185,129,0.3)' }}>
-                                                    <FiPlus size={12} />
-                                                </button>
-                                                <button onClick={() => adjustScore(p.id, -10)} className="btn btn-sm" title="-10 score"
-                                                    style={{ padding: '3px 8px', background: 'rgba(239,68,68,0.1)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.3)' }}>
-                                                    <FiMinus size={12} />
-                                                </button>
-                                                <button onClick={() => toggleFreezeParticipant(p.id)} className="btn btn-sm btn-secondary" title={frozenIds.has(p.id) ? 'Unfreeze' : 'Freeze score'}>
-                                                    {frozenIds.has(p.id) ? <FiUnlock size={12} /> : <FiLock size={12} />}
-                                                </button>
-                                            </div>
+                                            <button onClick={() => setSelectedAuditParticipant(p)} className="btn btn-sm"
+                                                style={{ background: (p.antiCheatRiskScore || 0) > 40 ? 'rgba(239,68,68,0.1)' : 'rgba(16,185,129,0.1)', color: (p.antiCheatRiskScore || 0) > 40 ? '#ef4444' : '#10b981' }}>
+                                                {p.antiCheatSeverity || 'Low'} ({p.antiCheatRiskScore || 0})
+                                            </button>
+                                        </td>
+                                        <td>
+                                            <button onClick={() => adjustScore(p.id, 10)} className="btn btn-sm"><FiPlus /></button>
+                                            <button onClick={() => adjustScore(p.id, -10)} className="btn btn-sm"><FiMinus /></button>
+                                            <button onClick={() => toggleFreezeParticipant(p.id)} className="btn btn-sm">
+                                                {frozenIds.has(p.id) ? <FiLock /> : <FiUnlock />}
+                                            </button>
                                         </td>
                                     </tr>
                                 ))}

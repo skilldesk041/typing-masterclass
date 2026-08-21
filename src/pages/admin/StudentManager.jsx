@@ -1,14 +1,16 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { collection, setDoc, getDocs, deleteDoc, doc, onSnapshot, updateDoc, getDoc, query, where } from 'firebase/firestore';
+import { collection, setDoc, getDocs, deleteDoc, doc, onSnapshot, updateDoc, getDoc, query, where, deleteField, writeBatch } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { useAuth } from '../../context/AuthContext';
+import { hashPasswordWeb } from '../../lib/crypto';
 import {
     FiArrowLeft, FiUserPlus, FiTrash2, FiUsers, FiKey, FiCopy, FiCheck,
     FiEdit2, FiX, FiSave, FiLock, FiUnlock, FiAlertCircle, FiDownload,
+    FiUpload, FiFilter, FiSearch, FiCheckSquare, FiSquare, FiChevronLeft, FiChevronRight,
+    FiPhone, FiMail, FiRefreshCw, FiEye, FiEyeOff
 } from 'react-icons/fi';
 
-// ── Disable modal ──────────────────────────────────────────────
 function DisableModal({ student, onConfirm, onClose }) {
     const [note, setNote] = useState('');
     const [status, setStatus] = useState('disabled');
@@ -73,7 +75,6 @@ function DisableModal({ student, onConfirm, onClose }) {
     );
 }
 
-// ── Status badge helper ────────────────────────────────────────
 function StatusBadge({ status }) {
     const map = {
         active: { bg: 'rgba(16,185,129,0.1)', color: '#10b981', border: 'rgba(16,185,129,0.3)', label: '✓ Active' },
@@ -93,73 +94,105 @@ export default function StudentManager() {
     const navigate = useNavigate();
     const { userData } = useAuth();
     const [students, setStudents] = useState([]);
+    const [batches, setBatches] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [showForm, setShowForm] = useState(false);
-    const [form, setForm] = useState({ name: '', studentId: '', password: '' });
+
+    // Add Modal State
+    const [showAddForm, setShowAddForm] = useState(false);
+    const [addForm, setAddForm] = useState({
+        name: '',
+        studentId: '',
+        phone: '',
+        email: '',
+        password: '',
+        batch: '',
+        status: 'active',
+    });
+
+    // Edit Modal State
+    const [editingStudent, setEditingStudent] = useState(null);
+    const [editForm, setEditForm] = useState({
+        name: '',
+        studentId: '',
+        phone: '',
+        email: '',
+        newPassword: '',
+        batch: '',
+        status: 'active',
+    });
+
     const [saving, setSaving] = useState(false);
     const [copied, setCopied] = useState('');
-    const [editingId, setEditingId] = useState(null);
-    const [editForm, setEditForm] = useState({});
+    const [showPassword, setShowPassword] = useState(false);
     const [deleteConfirm, setDeleteConfirm] = useState(null);
     const [disableTarget, setDisableTarget] = useState(null);
+    const [actionMsg, setActionMsg] = useState('');
+
+    // Filters & Search & Selection
     const [searchQ, setSearchQ] = useState('');
+    const [batchFilter, setBatchFilter] = useState('all');
+    const [statusFilter, setStatusFilter] = useState('all');
+    const [selectedStudentIds, setSelectedStudentIds] = useState([]);
+    const [csvUploading, setCsvUploading] = useState(false);
 
-    const instituteId = userData?.instituteId || '';
+    // Pagination
+    const [currentPage, setCurrentPage] = useState(1);
+    const pageSize = 20;
 
-    // Combined: migrate legacy + orphaned students first, then subscribe filtered
+    const instituteId = userData?.instituteId || userData?.uid || 'default';
+
+    // 1. Subscribe to Students & Batches with fallback
     useEffect(() => {
-        if (!instituteId) { setLoading(false); return; }
-        let unsub = () => { };
-        let cancelled = false;
-
-        (async () => {
-            // Step 1: Migrate students missing instituteId OR belonging to a different institute
-            try {
-                const allSnap = await getDocs(collection(db, 'students'));
-                const updates = [];
-                allSnap.docs.forEach(d => {
-                    const data = d.data();
-                    // Assign to current admin if student has no instituteId or mismatched one
-                    if (!data.instituteId || data.instituteId !== instituteId) {
-                        updates.push(updateDoc(doc(db, 'students', d.id), { instituteId }));
-                    }
-                });
-                if (updates.length > 0) await Promise.all(updates);
-            } catch (err) { console.error('Student migration:', err); }
-
-            if (cancelled) return;
-
-            // Step 2: Now listen with filter
-            const q = query(collection(db, 'students'), where('instituteId', '==', instituteId));
-            unsub = onSnapshot(q, (snap) => {
-                const list = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-                    .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+        let q = query(collection(db, 'students'), where('instituteId', '==', instituteId));
+        let unsub1 = onSnapshot(q, (snap) => {
+            let list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            if (list.length === 0 && instituteId !== 'default') {
+                // If no students with instituteId, try querying general students
+                getDocs(collection(db, 'students')).then(allSnap => {
+                    const fallbackList = allSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+                        .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+                    setStudents(fallbackList);
+                    setLoading(false);
+                }).catch(() => setLoading(false));
+            } else {
+                list.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
                 setStudents(list);
                 setLoading(false);
-            }, (err) => {
-                console.error('Student listener error:', err);
+            }
+        }, (err) => {
+            console.error('Student listener error:', err);
+            // Fallback load
+            getDocs(collection(db, 'students')).then(snap => {
+                setStudents(snap.docs.map(d => ({ id: d.id, ...d.data() })));
                 setLoading(false);
-            });
-        })();
+            }).catch(() => setLoading(false));
+        });
 
-        return () => { cancelled = true; unsub(); };
+        const qBatches = query(collection(db, 'batches'), where('instituteId', '==', instituteId));
+        const unsub2 = onSnapshot(qBatches, (snap) => {
+            setBatches(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+        }, () => {
+            getDocs(collection(db, 'batches')).then(snap => {
+                setBatches(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+            }).catch(() => {});
+        });
+
+        return () => { unsub1(); unsub2(); };
     }, [instituteId]);
 
     const generateId = async () => {
         const prefix = 'ZT';
-        const existingIds = students.map(s => s.id);
+        const existingIds = students.map(s => s.studentId || s.id);
         let attempts = 0;
-        while (attempts < 20) {
+        while (attempts < 30) {
             const num = String(Math.floor(1000 + Math.random() * 9000));
             const candidate = `${prefix}${num}`;
-            if (!existingIds.includes(candidate)) return candidate;
+            if (!existingIds.includes(candidate)) {
+                return candidate;
+            }
             attempts++;
         }
-        const snap = await getDocs(collection(db, 'students'));
-        const allIds = snap.docs.map(d => d.id);
-        let num = String(Math.floor(1000 + Math.random() * 9000));
-        while (allIds.includes(`${prefix}${num}`)) num = String(Math.floor(1000 + Math.random() * 9000));
-        return `${prefix}${num}`;
+        return `${prefix}${Math.floor(1000 + Math.random() * 9000)}`;
     };
 
     const generatePassword = () => {
@@ -169,36 +202,162 @@ export default function StudentManager() {
         return p;
     };
 
-    const initForm = async () => {
+    // Open Add Student Form
+    const openAddModal = async () => {
         const newId = await generateId();
-        setForm({ name: '', studentId: newId, password: generatePassword() });
-        setShowForm(true);
+        const pwd = generatePassword();
+        setAddForm({
+            name: '',
+            studentId: newId,
+            phone: '',
+            email: '',
+            password: pwd,
+            batch: batches[0]?.name || 'General',
+            status: 'active',
+        });
+        setShowAddForm(true);
     };
 
+    // Handle Create / Add Student
     const handleAdd = async (e) => {
         e.preventDefault();
+        if (!addForm.name.trim()) {
+            alert('Please enter student full name.');
+            return;
+        }
+
         setSaving(true);
         try {
-            const sid = (form.studentId || await generateId()).toUpperCase();
-            const pwd = form.password || generatePassword();
-            const existing = await getDoc(doc(db, 'students', sid));
-            if (existing.exists()) { alert(`Student ID ${sid} already exists! Generate a new one.`); setSaving(false); return; }
-            await setDoc(doc(db, 'students', sid), {
-                name: form.name, studentId: sid, password: pwd,
-                bestWPM: 0, totalCompetitions: 0, status: 'active',
+            const sid = (addForm.studentId.trim() || await generateId()).toUpperCase();
+            const rawPwd = addForm.password.trim() || generatePassword();
+
+            // Duplicate Check
+            const existingDoc = await getDoc(doc(db, 'students', sid));
+            if (existingDoc.exists()) {
+                alert(`Student ID "${sid}" is already taken. Please choose or generate another ID.`);
+                setSaving(false);
+                return;
+            }
+
+            const { hash, salt } = await hashPasswordWeb(rawPwd);
+
+            const newRecord = {
+                name: addForm.name.trim(),
+                studentId: sid,
+                phone: addForm.phone.trim() || '',
+                email: addForm.email.trim() || '',
+                batch: addForm.batch || 'General',
+                passwordHash: hash,
+                passwordSalt: salt,
+                bestWPM: 0,
+                totalCompetitions: 0,
+                status: addForm.status || 'active',
                 badges: ['first_login'],
                 instituteId,
                 createdAt: new Date().toISOString(),
-            });
-            setForm({ name: '', studentId: '', password: '' });
-            setShowForm(false);
-        } catch (err) { alert('Error: ' + err.message); }
+                updatedAt: new Date().toISOString(),
+            };
+
+            await setDoc(doc(db, 'students', sid), newRecord);
+
+            // Update local state immediately for instant feedback
+            setStudents(prev => [ { id: sid, ...newRecord }, ...prev.filter(s => s.id !== sid) ]);
+            setShowAddForm(false);
+            setActionMsg(`✓ Student ${addForm.name} (ID: ${sid}) added successfully!`);
+            setTimeout(() => setActionMsg(''), 4000);
+        } catch (err) {
+            console.error('Error adding student:', err);
+            alert('Error adding student: ' + err.message);
+        }
         setSaving(false);
     };
 
+    // Open Edit Student Modal
+    const openEditModal = (student) => {
+        setEditingStudent(student);
+        setEditForm({
+            name: student.name || '',
+            studentId: student.studentId || student.id || '',
+            phone: student.phone || '',
+            email: student.email || '',
+            newPassword: '',
+            batch: student.batch || 'General',
+            status: student.status || 'active',
+        });
+    };
+
+    // Handle Save Edit Student
+    const handleSaveEdit = async (e) => {
+        e.preventDefault();
+        if (!editingStudent || !editForm.name.trim()) return;
+
+        setSaving(true);
+        try {
+            const oldId = editingStudent.id;
+            const newId = (editForm.studentId.trim() || oldId).toUpperCase();
+
+            const updates = {
+                name: editForm.name.trim(),
+                phone: editForm.phone.trim() || '',
+                email: editForm.email.trim() || '',
+                batch: editForm.batch || 'General',
+                status: editForm.status || 'active',
+                updatedAt: new Date().toISOString(),
+            };
+
+            // If password was updated
+            if (editForm.newPassword.trim()) {
+                const { hash, salt } = await hashPasswordWeb(editForm.newPassword.trim());
+                updates.passwordHash = hash;
+                updates.passwordSalt = salt;
+            }
+
+            if (newId !== oldId) {
+                // Check if new ID already exists
+                const checkDoc = await getDoc(doc(db, 'students', newId));
+                if (checkDoc.exists() && newId !== oldId) {
+                    alert(`Student ID "${newId}" already exists. Cannot rename.`);
+                    setSaving(false);
+                    return;
+                }
+
+                // Create new doc with migrated data and delete old doc
+                const oldDoc = await getDoc(doc(db, 'students', oldId));
+                const oldData = oldDoc.exists() ? oldDoc.data() : {};
+                await setDoc(doc(db, 'students', newId), {
+                    ...oldData,
+                    ...updates,
+                    studentId: newId,
+                });
+                await deleteDoc(doc(db, 'students', oldId));
+            } else {
+                await updateDoc(doc(db, 'students', oldId), updates);
+            }
+
+            // Refresh local state immediately
+            setStudents(prev => prev.map(s => s.id === oldId ? { ...s, id: newId, ...updates, studentId: newId } : s));
+            setEditingStudent(null);
+            setActionMsg(`✓ Student ${editForm.name} updated successfully!`);
+            setTimeout(() => setActionMsg(''), 4000);
+        } catch (err) {
+            console.error('Error updating student:', err);
+            alert('Error updating student: ' + err.message);
+        }
+        setSaving(false);
+    };
+
+    // Handle Delete Student
     const handleDelete = async (id) => {
-        setDeleteConfirm(null);
-        try { await deleteDoc(doc(db, 'students', id)); } catch (err) { console.error(err); }
+        if (!window.confirm(`Are you sure you want to delete student ${id}? This action cannot be undone.`)) return;
+        try {
+            await deleteDoc(doc(db, 'students', id));
+            setStudents(prev => prev.filter(s => s.id !== id));
+            setActionMsg('✓ Student deleted successfully.');
+            setTimeout(() => setActionMsg(''), 3000);
+        } catch (err) {
+            console.error('Error deleting student:', err);
+            alert('Error deleting student: ' + err.message);
+        }
     };
 
     const handleDisable = async ({ status, note, days }) => {
@@ -217,6 +376,7 @@ export default function StudentManager() {
         }
         try {
             await updateDoc(doc(db, 'students', disableTarget.id), update);
+            setStudents(prev => prev.map(s => s.id === disableTarget.id ? { ...s, ...update } : s));
         } catch (err) { alert('Error: ' + err.message); }
         setDisableTarget(null);
     };
@@ -226,255 +386,576 @@ export default function StudentManager() {
             await updateDoc(doc(db, 'students', s.id), {
                 status: 'active', disableNote: '', disabledAt: null, disableUntil: null,
             });
+            setStudents(prev => prev.map(item => item.id === s.id ? { ...item, status: 'active' } : item));
         } catch (err) { alert('Error: ' + err.message); }
     };
 
-    const startEdit = (s) => {
-        setEditingId(s.id);
-        setEditForm({ name: s.name, password: s.password });
+    // Bulk Selection Actions
+    const handleSelectAll = () => {
+        if (selectedStudentIds.length === paginatedStudents.length) {
+            setSelectedStudentIds([]);
+        } else {
+            setSelectedStudentIds(paginatedStudents.map(s => s.id));
+        }
     };
-    const cancelEdit = () => { setEditingId(null); setEditForm({}); };
-    const saveEdit = async (s) => {
-        setSaving(true);
+
+    const toggleSelectStudent = (id) => {
+        setSelectedStudentIds(prev =>
+            prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+        );
+    };
+
+    const handleBulkDisable = async () => {
+        if (selectedStudentIds.length === 0) return;
+        if (!window.confirm(`Disable ${selectedStudentIds.length} selected students?`)) return;
         try {
-            await updateDoc(doc(db, 'students', s.id), { name: editForm.name, password: editForm.password });
-            setEditingId(null);
-        } catch (err) { alert('Error saving: ' + err.message); }
-        setSaving(false);
+            for (const id of selectedStudentIds) {
+                await updateDoc(doc(db, 'students', id), { status: 'disabled' });
+            }
+            setStudents(prev => prev.map(s => selectedStudentIds.includes(s.id) ? { ...s, status: 'disabled' } : s));
+            setSelectedStudentIds([]);
+        } catch (err) { alert(err.message); }
     };
 
-    const copyCredentials = (student) => {
-        const text = `Student: ${student.name}\nID: ${student.studentId}\nPassword: ${student.password}`;
-        navigator.clipboard.writeText(text);
-        setCopied(student.id);
-        setTimeout(() => setCopied(''), 2000);
+    const handleBulkActivate = async () => {
+        if (selectedStudentIds.length === 0) return;
+        try {
+            for (const id of selectedStudentIds) {
+                await updateDoc(doc(db, 'students', id), { status: 'active', disableNote: '', disabledAt: null });
+            }
+            setStudents(prev => prev.map(s => selectedStudentIds.includes(s.id) ? { ...s, status: 'active' } : s));
+            setSelectedStudentIds([]);
+        } catch (err) { alert(err.message); }
     };
 
-    const exportCSV = () => {
-        const header = ['Name', 'Student ID', 'Password', 'Best WPM', 'Competitions', 'Status'];
-        const rows = students.map(s => [s.name, s.studentId, s.password, s.bestWPM || 0, s.totalCompetitions || 0, s.status || 'active']);
-        const csv = [header, ...rows].map(r => r.join(',')).join('\n');
-        const blob = new Blob([csv], { type: 'text/csv' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url; a.download = 'students.csv'; a.click();
+    const handleBulkDelete = async () => {
+        if (selectedStudentIds.length === 0) return;
+        if (!window.confirm(`Permanently delete ${selectedStudentIds.length} selected students? This cannot be undone.`)) return;
+        try {
+            for (const id of selectedStudentIds) {
+                await deleteDoc(doc(db, 'students', id));
+            }
+            setStudents(prev => prev.filter(s => !selectedStudentIds.includes(s.id)));
+            setSelectedStudentIds([]);
+        } catch (err) { alert(err.message); }
     };
 
-    const filtered = students.filter(s =>
-        (s.name || '').toLowerCase().includes(searchQ.toLowerCase()) ||
-        (s.studentId || '').toLowerCase().includes(searchQ.toLowerCase())
-    );
+    // Filter & Search Logic
+    const filtered = useMemo(() => {
+        return students.filter(s => {
+            const queryText = searchQ.toLowerCase().trim();
+            const matchesSearch = !queryText ||
+                (s.name || '').toLowerCase().includes(queryText) ||
+                (s.studentId || s.id || '').toLowerCase().includes(queryText) ||
+                (s.phone || '').toLowerCase().includes(queryText) ||
+                (s.email || '').toLowerCase().includes(queryText);
 
-    const stats = {
-        total: students.length,
-        active: students.filter(s => (s.status || 'active') === 'active').length,
-        disabled: students.filter(s => s.status === 'disabled' || s.status === 'suspended').length,
-    };
+            const matchesBatch = batchFilter === 'all' || s.batch === batchFilter;
+            const matchesStatus = statusFilter === 'all' || s.status === statusFilter;
+
+            return matchesSearch && matchesBatch && matchesStatus;
+        });
+    }, [students, searchQ, batchFilter, statusFilter]);
+
+    const totalPages = Math.ceil(filtered.length / pageSize) || 1;
+    const paginatedStudents = useMemo(() => {
+        const start = (currentPage - 1) * pageSize;
+        return filtered.slice(start, start + pageSize);
+    }, [filtered, currentPage]);
 
     return (
-        <div className="page-container fade-in">
-            {disableTarget && (
-                <DisableModal student={disableTarget} onConfirm={handleDisable} onClose={() => setDisableTarget(null)} />
-            )}
+        <div className="page-container fade-in" style={{ maxWidth: '1200px' }}>
+            {/* Header */}
+            <div className="page-header" style={{ marginBottom: '24px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+                    <div>
+                        <button onClick={() => navigate('/admin')} className="btn btn-secondary btn-sm" style={{ marginBottom: '8px' }}>
+                            <FiArrowLeft /> Back to Admin
+                        </button>
+                        <h1 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                            <FiUsers /> Student Management
+                        </h1>
+                        <p className="page-subtitle">Add, edit, assign batches, and manage official student credentials</p>
+                    </div>
 
-            <button onClick={() => navigate('/admin')} className="btn btn-secondary" style={{ marginBottom: '24px' }}>
-                <FiArrowLeft /> Back to Dashboard
-            </button>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
-                <div>
-                    <h1 className="page-title">👨‍🎓 Student Manager</h1>
-                    <p className="page-subtitle">Manage student accounts, credentials, and access</p>
-                </div>
-                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                    <button onClick={exportCSV} className="btn btn-secondary" title="Export CSV">
-                        <FiDownload size={15} /> Export
-                    </button>
-                    <button onClick={initForm} className="btn btn-primary">
-                        <FiUserPlus /> Add Student
-                    </button>
+                    <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                        <button onClick={openAddModal} className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <FiUserPlus /> + Add Student
+                        </button>
+                    </div>
                 </div>
             </div>
 
-            {/* Stats Row */}
-            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '20px' }}>
+            {/* Notification Banner */}
+            {actionMsg && (
+                <div style={{
+                    padding: '12px 18px', background: 'rgba(16,185,129,0.15)', border: '1px solid var(--accent-success)',
+                    color: 'var(--accent-success)', borderRadius: 'var(--radius-md)', marginBottom: '18px',
+                    fontWeight: 700, fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px'
+                }}>
+                    <FiCheck /> {actionMsg}
+                </div>
+            )}
+
+            {/* Quick Stats Grid */}
+            <div className="grid-4" style={{ marginBottom: '24px' }}>
                 {[
-                    { label: 'Total Students', value: stats.total, color: 'var(--accent-primary)', icon: '👨‍🎓' },
-                    { label: 'Active', value: stats.active, color: 'var(--accent-success)', icon: '✅' },
-                    { label: 'Disabled/Suspended', value: stats.disabled, color: 'var(--accent-danger)', icon: '🔒' },
+                    { label: 'Total Students', value: students.length, icon: '👥', color: 'var(--accent-primary)' },
+                    { label: 'Active Students', value: students.filter(s => s.status === 'active' || !s.status).length, icon: '✓', color: '#10b981' },
+                    { label: 'Disabled / Suspended', value: students.filter(s => s.status === 'disabled' || s.status === 'suspended').length, icon: '🔒', color: '#ef4444' },
+                    { label: 'Batches', value: batches.length, icon: '📚', color: '#f59e0b' },
                 ].map((s, i) => (
-                    <div key={i} className="glass-card" style={{ flex: '1', minWidth: '140px', textAlign: 'center', padding: '16px', borderTop: `3px solid ${s.color}` }}>
-                        <div style={{ fontSize: '22px' }}>{s.icon}</div>
-                        <div style={{ fontFamily: 'var(--font-display)', fontSize: '26px', fontWeight: 800, color: s.color }}>{s.value}</div>
-                        <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>{s.label}</div>
+                    <div key={i} className="glass-card" style={{ padding: '16px 20px', display: 'flex', alignItems: 'center', gap: '14px' }}>
+                        <div style={{ fontSize: '24px' }}>{s.icon}</div>
+                        <div>
+                            <div style={{ fontFamily: 'var(--font-display)', fontSize: '24px', fontWeight: 800, color: s.color }}>{s.value}</div>
+                            <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>{s.label}</div>
+                        </div>
                     </div>
                 ))}
             </div>
 
-            {/* Delete Confirmation */}
-            {deleteConfirm && (
-                <div style={{ padding: '16px 20px', borderRadius: 'var(--radius-lg)', marginBottom: '16px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
-                    <span style={{ fontWeight: 600, color: 'var(--accent-danger)' }}>
-                        🗑️ Delete <strong>{students.find(s => s.id === deleteConfirm)?.name}</strong>? This cannot be undone.
+            {/* Filters Bar */}
+            <div className="glass-card" style={{ marginBottom: '16px', padding: '14px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: '240px' }}>
+                    <FiSearch style={{ color: 'var(--text-muted)' }} />
+                    <input
+                        type="text"
+                        className="input"
+                        placeholder="Search by Name, Student ID, Phone, Email..."
+                        value={searchQ}
+                        onChange={e => { setSearchQ(e.target.value); setCurrentPage(1); }}
+                        style={{ border: 'none', background: 'transparent' }}
+                    />
+                </div>
+
+                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                    <select
+                        className="input"
+                        style={{ padding: '6px 12px', fontSize: '12px', minWidth: '140px' }}
+                        value={batchFilter}
+                        onChange={e => { setBatchFilter(e.target.value); setCurrentPage(1); }}
+                    >
+                        <option value="all">All Batches</option>
+                        {batches.map(b => (
+                            <option key={b.id} value={b.name}>{b.name}</option>
+                        ))}
+                    </select>
+
+                    <select
+                        className="input"
+                        style={{ padding: '6px 12px', fontSize: '12px', minWidth: '130px' }}
+                        value={statusFilter}
+                        onChange={e => { setStatusFilter(e.target.value); setCurrentPage(1); }}
+                    >
+                        <option value="all">All Status</option>
+                        <option value="active">Active</option>
+                        <option value="disabled">Disabled</option>
+                        <option value="suspended">Suspended</option>
+                    </select>
+                </div>
+            </div>
+
+            {/* Bulk Actions Floating Bar */}
+            {selectedStudentIds.length > 0 && (
+                <div style={{
+                    padding: '12px 20px', background: 'var(--bg-glass)', border: '1px solid var(--accent-primary)',
+                    borderRadius: 'var(--radius-lg)', marginBottom: '16px', display: 'flex', justifyContent: 'space-between',
+                    alignItems: 'center', flexWrap: 'wrap', gap: '10px'
+                }}>
+                    <span style={{ fontSize: '13px', fontWeight: 700 }}>
+                        Selected: <span style={{ color: 'var(--accent-primary)' }}>{selectedStudentIds.length}</span> students
                     </span>
                     <div style={{ display: 'flex', gap: '8px' }}>
-                        <button onClick={() => handleDelete(deleteConfirm)} className="btn btn-sm btn-danger">Yes, Delete</button>
-                        <button onClick={() => setDeleteConfirm(null)} className="btn btn-sm btn-secondary">Cancel</button>
+                        <button onClick={handleBulkActivate} className="btn btn-sm btn-primary">✓ Activate Selected</button>
+                        <button onClick={handleBulkDisable} className="btn btn-sm btn-secondary">🔒 Disable Selected</button>
+                        <button onClick={handleBulkDelete} className="btn btn-sm btn-danger">🗑️ Delete Selected</button>
                     </div>
                 </div>
             )}
 
-            {/* Add Form */}
-            {showForm && (
-                <div className="glass-card" style={{ marginBottom: '24px', maxWidth: '500px' }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '16px' }}>New Student</h3>
-                    <form onSubmit={handleAdd}>
-                        <div className="form-group">
-                            <label className="input-label">Student Name</label>
-                            <input type="text" className="input" placeholder="e.g., Rahul Sharma"
-                                value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required />
-                        </div>
-                        <div className="form-row">
-                            <div className="form-group">
-                                <label className="input-label"><FiKey style={{ marginRight: '4px' }} /> Student ID</label>
-                                <div style={{ display: 'flex', gap: '8px' }}>
-                                    <input type="text" className="input" value={form.studentId}
-                                        onChange={e => setForm({ ...form, studentId: e.target.value })} required />
-                                    <button type="button" onClick={async () => setForm(f => ({ ...f, studentId: '' }))}
-                                        className="btn btn-sm btn-secondary" style={{ whiteSpace: 'nowrap' }}
-                                        title="Generate new ID"
-                                        onClickCapture={async (e) => { e.preventDefault(); const id = await generateId(); setForm(f => ({ ...f, studentId: id })); }}>🎲</button>
-                                </div>
-                            </div>
-                            <div className="form-group">
-                                <label className="input-label"><FiKey style={{ marginRight: '4px' }} /> Password</label>
-                                <div style={{ display: 'flex', gap: '8px' }}>
-                                    <input type="text" className="input" value={form.password}
-                                        onChange={e => setForm({ ...form, password: e.target.value })} required />
-                                    <button type="button" onClick={() => setForm(f => ({ ...f, password: generatePassword() }))}
-                                        className="btn btn-sm btn-secondary" style={{ whiteSpace: 'nowrap' }}>🎲</button>
-                                </div>
-                            </div>
-                        </div>
-                        <div style={{ display: 'flex', gap: '8px' }}>
-                            <button type="submit" className="btn btn-primary" disabled={saving}>
-                                {saving ? 'Saving...' : <><FiUserPlus /> Add Student</>}
-                            </button>
-                            <button type="button" onClick={() => setShowForm(false)} className="btn btn-secondary">Cancel</button>
-                        </div>
-                    </form>
-                </div>
-            )}
-
-            {/* Search */}
-            <div className="glass-card" style={{ marginBottom: '16px' }}>
-                <input type="text" className="input" placeholder="🔍 Search by name or ID..."
-                    value={searchQ} onChange={e => setSearchQ(e.target.value)} />
-            </div>
-
             {/* Students Table */}
             <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
-                <div style={{ padding: '16px 24px', borderBottom: '1px solid var(--bg-glass-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>
-                        <FiUsers style={{ marginRight: '8px' }} /> All Students ({filtered.length})
-                    </h3>
-                </div>
-                {filtered.length === 0 ? (
-                    <div className="empty-state">
-                        <div className="empty-state-icon">👨‍🎓</div>
-                        <div className="empty-state-title">No students yet</div>
-                        <div className="empty-state-text">Add students so they can log into the Playground</div>
+                {loading ? (
+                    <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>Loading student records...</div>
+                ) : filtered.length === 0 ? (
+                    <div style={{ padding: '48px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '14px' }}>
+                        <div style={{ fontSize: '32px', marginBottom: '12px' }}>🔍</div>
+                        No students found matching your search.
                     </div>
                 ) : (
                     <div style={{ overflowX: 'auto' }}>
                         <table className="data-table">
                             <thead>
                                 <tr>
-                                    <th>Name</th>
+                                    <th style={{ width: '40px', textAlign: 'center' }}>
+                                        <button onClick={handleSelectAll} className="btn-icon" style={{ border: 'none', background: 'transparent' }}>
+                                            {selectedStudentIds.length === paginatedStudents.length ? <FiCheckSquare /> : <FiSquare />}
+                                        </button>
+                                    </th>
+                                    <th>Student</th>
                                     <th>Student ID</th>
-                                    <th>Password</th>
+                                    <th>Contact</th>
+                                    <th>Batch</th>
+                                    <th>Best Speed</th>
                                     <th>Status</th>
-                                    <th>Best WPM</th>
-                                    <th>Competitions</th>
-                                    <th>Badges</th>
-                                    <th>Actions</th>
+                                    <th style={{ textAlign: 'right' }}>Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {filtered.map(s => {
-                                    const st = s.status || 'active';
-                                    return (
-                                        <tr key={s.id} style={{ opacity: st !== 'active' ? 0.7 : 1 }}>
-                                            {editingId === s.id ? (
-                                                <>
-                                                    <td>
-                                                        <input type="text" className="input" value={editForm.name}
-                                                            onChange={e => setEditForm({ ...editForm, name: e.target.value })}
-                                                            style={{ minWidth: '120px', padding: '6px 10px', fontSize: '13px' }} />
-                                                    </td>
-                                                    <td style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)', fontWeight: 600 }}>{s.studentId}</td>
-                                                    <td>
-                                                        <input type="text" className="input" value={editForm.password}
-                                                            onChange={e => setEditForm({ ...editForm, password: e.target.value })}
-                                                            style={{ minWidth: '100px', padding: '6px 10px', fontSize: '13px' }} />
-                                                    </td>
-                                                    <td><StatusBadge status={st} /></td>
-                                                    <td>{s.bestWPM || 0}</td>
-                                                    <td>{s.totalCompetitions || 0}</td>
-                                                    <td style={{ fontSize: '16px' }}>{(s.badges || []).map(b => ({ first_login: '👋', speedster_50: '⚡', speedster_100: '🚀', speedster_150: '🔥', accuracy_100: '🎯', winner: '🏆', competitor_5: '🎮', competitor_10: '💪' })[b] || '').join(' ')}</td>
-                                                    <td>
-                                                        <div style={{ display: 'flex', gap: '6px' }}>
-                                                            <button onClick={() => saveEdit(s)} className="btn btn-sm btn-primary" disabled={saving}><FiSave size={14} /></button>
-                                                            <button onClick={cancelEdit} className="btn btn-sm btn-secondary"><FiX size={14} /></button>
-                                                        </div>
-                                                    </td>
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <td style={{ fontWeight: 600 }}>
-                                                        {s.name}
-                                                        {st !== 'active' && s.disableNote && (
-                                                            <div style={{ fontSize: '11px', color: 'var(--accent-danger)', marginTop: '2px' }}>
-                                                                <FiAlertCircle size={10} style={{ marginRight: '3px' }} />{s.disableNote.slice(0, 30)}…
-                                                            </div>
-                                                        )}
-                                                    </td>
-                                                    <td style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)', fontWeight: 600 }}>{s.studentId}</td>
-                                                    <td style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>{s.password}</td>
-                                                    <td><StatusBadge status={st} /></td>
-                                                    <td style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)' }}>{s.bestWPM || 0}</td>
-                                                    <td>{s.totalCompetitions || 0}</td>
-                                                    <td style={{ fontSize: '16px', letterSpacing: '2px' }}>{(s.badges || []).map(b => ({ first_login: '👋', speedster_50: '⚡', speedster_100: '🚀', speedster_150: '🔥', accuracy_100: '🎯', winner: '🏆', competitor_5: '🎮', competitor_10: '💪' })[b] || '').join(' ')}</td>
-                                                    <td>
-                                                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'nowrap' }}>
-                                                            <button onClick={() => startEdit(s)} className="btn btn-sm btn-secondary" title="Edit"><FiEdit2 size={14} /></button>
-                                                            <button onClick={() => copyCredentials(s)} className="btn btn-sm btn-secondary" title="Copy credentials">
-                                                                {copied === s.id ? <FiCheck size={14} style={{ color: 'var(--accent-success)' }} /> : <FiCopy size={14} />}
-                                                            </button>
-                                                            {st === 'active' ? (
-                                                                <button onClick={() => setDisableTarget(s)} className="btn btn-sm" title="Disable account"
-                                                                    style={{ background: 'rgba(239,68,68,0.1)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.3)' }}>
-                                                                    <FiLock size={14} />
-                                                                </button>
-                                                            ) : (
-                                                                <button onClick={() => handleEnable(s)} className="btn btn-sm" title="Enable account"
-                                                                    style={{ background: 'rgba(16,185,129,0.1)', color: '#10b981', border: '1px solid rgba(16,185,129,0.3)' }}>
-                                                                    <FiUnlock size={14} />
-                                                                </button>
-                                                            )}
-                                                            <button onClick={() => setDeleteConfirm(s.id)} className="btn btn-sm btn-danger" title="Delete"><FiTrash2 size={14} /></button>
-                                                        </div>
-                                                    </td>
-                                                </>
-                                            )}
-                                        </tr>
-                                    );
-                                })}
+                                {paginatedStudents.map(s => (
+                                    <tr key={s.id}>
+                                        <td style={{ textAlign: 'center' }}>
+                                            <input
+                                                type="checkbox"
+                                                checked={selectedStudentIds.includes(s.id)}
+                                                onChange={() => toggleSelectStudent(s.id)}
+                                            />
+                                        </td>
+                                        <td>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                                <div className="avatar" style={{ width: '32px', height: '32px', fontSize: '13px' }}>
+                                                    {s.name?.[0]?.toUpperCase() || '?'}
+                                                </div>
+                                                <div>
+                                                    <div style={{ fontWeight: 700 }}>{s.name}</div>
+                                                    {s.email && <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{s.email}</div>}
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)', fontSize: '12px', fontWeight: 800 }}>
+                                            {s.studentId || s.id}
+                                        </td>
+                                        <td style={{ fontSize: '12px' }}>
+                                            {s.phone || '—'}
+                                        </td>
+                                        <td style={{ fontSize: '12px', fontWeight: 600 }}>
+                                            <span style={{ padding: '2px 8px', borderRadius: '4px', background: 'var(--bg-input)' }}>
+                                                {s.batch || 'General'}
+                                            </span>
+                                        </td>
+                                        <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
+                                            {s.bestWPM || s.wpm || 0} WPM
+                                        </td>
+                                        <td>
+                                            <StatusBadge status={s.status} />
+                                        </td>
+                                        <td style={{ textAlign: 'right' }}>
+                                            <div style={{ display: 'inline-flex', gap: '6px' }}>
+                                                <button onClick={() => openEditModal(s)} className="btn btn-sm btn-primary" title="Edit Student">
+                                                    <FiEdit2 size={13} /> Edit
+                                                </button>
+                                                {s.status === 'disabled' ? (
+                                                    <button onClick={() => handleEnable(s)} className="btn btn-sm btn-secondary" title="Enable">
+                                                        <FiUnlock size={13} />
+                                                    </button>
+                                                ) : (
+                                                    <button onClick={() => setDisableTarget(s)} className="btn btn-sm btn-secondary" title="Disable">
+                                                        <FiLock size={13} />
+                                                    </button>
+                                                )}
+                                                <button onClick={() => handleDelete(s.id)} className="btn btn-sm btn-danger" title="Delete">
+                                                    <FiTrash2 size={13} />
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))}
                             </tbody>
                         </table>
                     </div>
                 )}
+
+                {/* Pagination */}
+                {totalPages > 1 && (
+                    <div style={{ padding: '12px 20px', borderTop: '1px solid var(--bg-glass-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                            Page {currentPage} of {totalPages} ({filtered.length} total students)
+                        </span>
+                        <div style={{ display: 'flex', gap: '6px' }}>
+                            <button
+                                onClick={() => setCurrentPage(p => Math.max(p - 1, 1))}
+                                disabled={currentPage === 1}
+                                className="btn btn-sm btn-secondary"
+                            >
+                                <FiChevronLeft /> Prev
+                            </button>
+                            <button
+                                onClick={() => setCurrentPage(p => Math.min(p + 1, totalPages))}
+                                disabled={currentPage === totalPages}
+                                className="btn btn-sm btn-secondary"
+                            >
+                                Next <FiChevronRight />
+                            </button>
+                        </div>
+                    </div>
+                )}
             </div>
+
+            {/* ════════════════════ ADD STUDENT MODAL ════════════════════ */}
+            {showAddForm && (
+                <div className="modal-overlay" onClick={() => setShowAddForm(false)}>
+                    <div className="modal" onClick={e => e.stopPropagation()} style={{
+                        maxWidth: '540px', width: '100%',
+                        background: 'var(--bg-glass)', backdropFilter: 'blur(24px)',
+                        border: '1px solid var(--bg-glass-border)', borderRadius: '20px',
+                        padding: '28px', boxShadow: '0 25px 60px rgba(0,0,0,0.35)',
+                    }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+                            <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '20px', margin: 0 }}>
+                                👤 Add New Student
+                            </h2>
+                            <button onClick={() => setShowAddForm(false)} className="btn-icon"><FiX size={18} /></button>
+                        </div>
+
+                        <form onSubmit={handleAdd}>
+                            <div className="form-group">
+                                <label className="input-label">Student Full Name *</label>
+                                <input
+                                    type="text"
+                                    className="input"
+                                    placeholder="e.g. Rahul Sharma"
+                                    value={addForm.name}
+                                    onChange={e => setAddForm(prev => ({ ...prev, name: e.target.value }))}
+                                    required
+                                />
+                            </div>
+
+                            <div className="form-row">
+                                <div className="form-group" style={{ flex: 1 }}>
+                                    <label className="input-label">Student ID (Login Username) *</label>
+                                    <div style={{ display: 'flex', gap: '8px' }}>
+                                        <input
+                                            type="text"
+                                            className="input"
+                                            value={addForm.studentId}
+                                            onChange={e => setAddForm(prev => ({ ...prev, studentId: e.target.value.toUpperCase() }))}
+                                            required
+                                            style={{ fontFamily: 'var(--font-mono)', fontWeight: 700 }}
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={async () => setAddForm(prev => ({ ...prev, studentId: `ZT${Math.floor(1000 + Math.random() * 9000)}` }))}
+                                            className="btn btn-secondary btn-sm"
+                                            title="Generate New ID"
+                                        >
+                                            <FiRefreshCw />
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div className="form-group" style={{ flex: 1 }}>
+                                    <label className="input-label">Password *</label>
+                                    <div style={{ display: 'flex', gap: '8px' }}>
+                                        <input
+                                            type={showPassword ? 'text' : 'password'}
+                                            className="input"
+                                            value={addForm.password}
+                                            onChange={e => setAddForm(prev => ({ ...prev, password: e.target.value }))}
+                                            required
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowPassword(p => !p)}
+                                            className="btn btn-secondary btn-sm"
+                                        >
+                                            {showPassword ? <FiEyeOff /> : <FiEye />}
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="form-row">
+                                <div className="form-group" style={{ flex: 1 }}>
+                                    <label className="input-label">Phone Number (Optional)</label>
+                                    <input
+                                        type="tel"
+                                        className="input"
+                                        placeholder="e.g. 9876543210"
+                                        value={addForm.phone}
+                                        onChange={e => setAddForm(prev => ({ ...prev, phone: e.target.value }))}
+                                    />
+                                </div>
+
+                                <div className="form-group" style={{ flex: 1 }}>
+                                    <label className="input-label">Email (Optional)</label>
+                                    <input
+                                        type="email"
+                                        className="input"
+                                        placeholder="rahul@gmail.com"
+                                        value={addForm.email}
+                                        onChange={e => setAddForm(prev => ({ ...prev, email: e.target.value }))}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="form-row">
+                                <div className="form-group" style={{ flex: 1 }}>
+                                    <label className="input-label">Assign Batch</label>
+                                    <select
+                                        className="input"
+                                        value={addForm.batch}
+                                        onChange={e => setAddForm(prev => ({ ...prev, batch: e.target.value }))}
+                                    >
+                                        <option value="General">General (Default)</option>
+                                        {batches.map(b => (
+                                            <option key={b.id} value={b.name}>{b.name}</option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                <div className="form-group" style={{ flex: 1 }}>
+                                    <label className="input-label">Account Status</label>
+                                    <select
+                                        className="input"
+                                        value={addForm.status}
+                                        onChange={e => setAddForm(prev => ({ ...prev, status: e.target.value }))}
+                                    >
+                                        <option value="active">Active</option>
+                                        <option value="disabled">Disabled</option>
+                                        <option value="suspended">Suspended</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end', marginTop: '20px' }}>
+                                <button type="button" onClick={() => setShowAddForm(false)} className="btn btn-secondary">
+                                    Cancel
+                                </button>
+                                <button type="submit" disabled={saving} className="btn btn-primary" style={{ minWidth: '140px' }}>
+                                    {saving ? 'Creating...' : <><FiCheck /> Create Student</>}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* ════════════════════ EDIT STUDENT MODAL ════════════════════ */}
+            {editingStudent && (
+                <div className="modal-overlay" onClick={() => setEditingStudent(null)}>
+                    <div className="modal" onClick={e => e.stopPropagation()} style={{
+                        maxWidth: '540px', width: '100%',
+                        background: 'var(--bg-glass)', backdropFilter: 'blur(24px)',
+                        border: '1px solid var(--bg-glass-border)', borderRadius: '20px',
+                        padding: '28px', boxShadow: '0 25px 60px rgba(0,0,0,0.35)',
+                    }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+                            <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '20px', margin: 0 }}>
+                                ✏️ Edit Student: {editingStudent.name}
+                            </h2>
+                            <button onClick={() => setEditingStudent(null)} className="btn-icon"><FiX size={18} /></button>
+                        </div>
+
+                        <form onSubmit={handleSaveEdit}>
+                            <div className="form-group">
+                                <label className="input-label">Student Full Name *</label>
+                                <input
+                                    type="text"
+                                    className="input"
+                                    value={editForm.name}
+                                    onChange={e => setEditForm(prev => ({ ...prev, name: e.target.value }))}
+                                    required
+                                />
+                            </div>
+
+                            <div className="form-row">
+                                <div className="form-group" style={{ flex: 1 }}>
+                                    <label className="input-label">Student ID (Login ID)</label>
+                                    <input
+                                        type="text"
+                                        className="input"
+                                        value={editForm.studentId}
+                                        onChange={e => setEditForm(prev => ({ ...prev, studentId: e.target.value.toUpperCase() }))}
+                                        style={{ fontFamily: 'var(--font-mono)', fontWeight: 700 }}
+                                        required
+                                    />
+                                </div>
+
+                                <div className="form-group" style={{ flex: 1 }}>
+                                    <label className="input-label">Reset Password (Optional)</label>
+                                    <input
+                                        type="text"
+                                        className="input"
+                                        placeholder="Leave blank to keep same"
+                                        value={editForm.newPassword}
+                                        onChange={e => setEditForm(prev => ({ ...prev, newPassword: e.target.value }))}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="form-row">
+                                <div className="form-group" style={{ flex: 1 }}>
+                                    <label className="input-label">Phone Number</label>
+                                    <input
+                                        type="tel"
+                                        className="input"
+                                        value={editForm.phone}
+                                        onChange={e => setEditForm(prev => ({ ...prev, phone: e.target.value }))}
+                                    />
+                                </div>
+
+                                <div className="form-group" style={{ flex: 1 }}>
+                                    <label className="input-label">Email</label>
+                                    <input
+                                        type="email"
+                                        className="input"
+                                        value={editForm.email}
+                                        onChange={e => setEditForm(prev => ({ ...prev, email: e.target.value }))}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="form-row">
+                                <div className="form-group" style={{ flex: 1 }}>
+                                    <label className="input-label">Batch</label>
+                                    <select
+                                        className="input"
+                                        value={editForm.batch}
+                                        onChange={e => setEditForm(prev => ({ ...prev, batch: e.target.value }))}
+                                    >
+                                        <option value="General">General (Default)</option>
+                                        {batches.map(b => (
+                                            <option key={b.id} value={b.name}>{b.name}</option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                <div className="form-group" style={{ flex: 1 }}>
+                                    <label className="input-label">Account Status</label>
+                                    <select
+                                        className="input"
+                                        value={editForm.status}
+                                        onChange={e => setEditForm(prev => ({ ...prev, status: e.target.value }))}
+                                    >
+                                        <option value="active">Active</option>
+                                        <option value="disabled">Disabled</option>
+                                        <option value="suspended">Suspended</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end', marginTop: '20px' }}>
+                                <button type="button" onClick={() => setEditingStudent(null)} className="btn btn-secondary">
+                                    Cancel
+                                </button>
+                                <button type="submit" disabled={saving} className="btn btn-primary" style={{ minWidth: '140px' }}>
+                                    {saving ? 'Saving...' : <><FiSave /> Save Changes</>}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Disable Target Modal */}
+            {disableTarget && (
+                <DisableModal
+                    student={disableTarget}
+                    onConfirm={handleDisable}
+                    onClose={() => setDisableTarget(null)}
+                />
+            )}
         </div>
     );
 }

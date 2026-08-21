@@ -103,14 +103,14 @@ export default function Compete() {
     // Live stats calculation
     useEffect(() => {
         if (status !== 'active' || !startTime) return;
-        const elapsed = (Date.now() - startTime) / 1000;
-        const currentWPM = calculateWPM(correctWords, elapsed);
+        const elapsed = Math.max(0.1, (Date.now() - startTime) / 1000);
+        const currentWPM = calculateWPM(correctChars, elapsed);
         const currentAccuracy = calculateAccuracy(correctChars, totalTyped);
         const currentScore = calculateFinalScore(currentWPM, currentAccuracy);
         setWpm(currentWPM);
         setAccuracy(currentAccuracy);
         setScore(currentScore);
-    }, [charIndex, correctChars, totalTyped, correctWords]);
+    }, [charIndex, correctChars, totalTyped, startTime, status]);
 
     // Push data to Firebase every 3 seconds
     useEffect(() => {
@@ -142,8 +142,8 @@ export default function Compete() {
 
     const submitResults = async () => {
         if (!user || !compId) return;
-        const elapsed = startTime ? (Date.now() - startTime) / 1000 : duration;
-        const finalWPM = calculateWPM(correctWords, elapsed);
+        const elapsed = startTime ? Math.max(0.1, (Date.now() - startTime) / 1000) : duration;
+        const finalWPM = calculateWPM(correctChars, elapsed);
         const finalAccuracy = calculateAccuracy(correctChars, totalTyped);
         const finalScore = calculateFinalScore(finalWPM, finalAccuracy);
 
@@ -179,32 +179,38 @@ export default function Compete() {
                 clearInterval(interval);
                 setStatus('active');
                 setStartTime(Date.now());
-                inputRef.current?.focus();
+                setTimeLeft(duration);
+                setTimeout(() => inputRef.current?.focus(), 100);
             }
         }, 1000);
     };
 
     const handleKeyDown = useCallback((e) => {
         if (status !== 'active') return;
-
-        const timestamp = Date.now();
         const key = e.key;
+        const timestamp = Date.now();
 
-        // Prevent default for tab
-        if (key === 'Tab') { e.preventDefault(); return; }
+        if (key === 'Tab') {
+            e.preventDefault();
+            return;
+        }
 
         if (key === 'Backspace') {
             e.preventDefault();
-            // Check if admin disabled backspace
             if (competition?.backspaceEnabled === false) {
                 return; // Backspace disabled by admin
             }
             setBackspaceCount(prev => prev + 1);
             if (charIndex > 0) {
-                setCharIndex(prev => prev - 1);
+                const prevIdx = charIndex - 1;
+                const prevCharState = charStates[prevIdx];
+                if (prevCharState === 'correct') {
+                    setCorrectChars(prev => Math.max(0, prev - 1));
+                }
+                setCharIndex(prevIdx);
                 setCharStates(prev => {
                     const newStates = [...prev];
-                    newStates[charIndex - 1] = 'pending';
+                    newStates[prevIdx] = 'pending';
                     return newStates;
                 });
             }
@@ -254,7 +260,7 @@ export default function Compete() {
             setStatus('finished');
             submitResults();
         }
-    }, [status, charIndex, paragraph, charStates]);
+    }, [status, charIndex, paragraph, charStates, competition]);
 
     const timerClass = timeLeft <= 10 ? 'danger' : timeLeft <= 30 ? 'warning' : '';
 
@@ -404,7 +410,7 @@ export default function Compete() {
                         <button onClick={() => navigate(`/leaderboard/${compId}`)} className="btn btn-primary">
                             <FiAward /> View Leaderboard
                         </button>
-                        <button onClick={() => navigate('/home')} className="btn btn-secondary">
+                        <button onClick={() => navigate('/')} className="btn btn-secondary">
                             Back to Home
                         </button>
                     </div>

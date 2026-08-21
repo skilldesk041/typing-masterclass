@@ -1,23 +1,33 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { collection, onSnapshot, query, orderBy, deleteDoc, doc } from 'firebase/firestore';
+import { collection, onSnapshot, query, where, deleteDoc, doc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
+import { useAuth } from '../../context/AuthContext';
 import { FiArrowLeft, FiClock, FiMapPin, FiUser, FiTrash2, FiRefreshCw } from 'react-icons/fi';
 
 export default function SessionHistory() {
     const navigate = useNavigate();
+    const { userData } = useAuth();
     const [logs, setLogs] = useState([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
 
+    const instituteId = userData?.instituteId || '';
+
     useEffect(() => {
-        const q = query(collection(db, 'session_logs'), orderBy('loginAt', 'desc'));
+        if (!instituteId) { setLoading(false); return; }
+        const q = query(collection(db, 'session_logs'), where('instituteId', '==', instituteId));
         const unsub = onSnapshot(q, (snap) => {
-            setLogs(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+            const data = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            data.sort((a, b) => (b.loginAt || '').localeCompare(a.loginAt || ''));
+            setLogs(data);
+            setLoading(false);
+        }, (err) => {
+            console.error('SessionHistory error:', err);
             setLoading(false);
         });
         return () => unsub();
-    }, []);
+    }, [instituteId]);
 
     const handleDeleteLog = async (id) => {
         try {

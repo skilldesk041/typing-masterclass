@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useStudentAuth } from '../context/StudentAuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { FiHome, FiAward, FiBarChart2, FiLogOut, FiSettings, FiType, FiRadio, FiSun, FiMoon, FiLogIn, FiMenu, FiX, FiUsers, FiPlay, FiUserPlus, FiPackage, FiClipboard, FiClock, FiActivity, FiCalendar, FiUser } from 'react-icons/fi';
+import { FiHome, FiAward, FiBarChart2, FiLogOut, FiSettings, FiType, FiRadio, FiSun, FiMoon, FiLogIn, FiMenu, FiX, FiUsers, FiPlay, FiUserPlus, FiPackage, FiClipboard, FiClock, FiActivity, FiCalendar, FiUser, FiFileText, FiShield } from 'react-icons/fi';
 
 export default function Navbar() {
     const { user, isAdmin, logout } = useAuth();
+    const { student } = useStudentAuth();
     const { isDark, toggleTheme } = useTheme();
     const navigate = useNavigate();
     const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -32,14 +34,16 @@ export default function Navbar() {
 
     const adminLinks = [
         { to: '/admin', icon: <FiSettings size={18} />, label: 'Dashboard' },
-        { to: '/admin/analytics', icon: <FiBarChart2 size={18} />, label: 'Analytics' },
         { to: '/admin/students', icon: <FiUsers size={18} />, label: 'Students' },
         { to: '/admin/batches', icon: <FiPackage size={18} />, label: 'Batches' },
         { to: '/admin/playground', icon: <FiPlay size={18} />, label: 'Playground Control' },
         { to: '/admin/events', icon: <FiCalendar size={18} />, label: 'Event Manager' },
         { to: '/admin/enrollments', icon: <FiClipboard size={18} />, label: 'Enrollments' },
-        { to: '/admin/batch-history', icon: <FiClock size={18} />, label: 'Batch History' },
-        { to: '/admin/session-history', icon: <FiActivity size={18} />, label: 'Session History' },
+        { to: '/admin/analytics', icon: <FiBarChart2 size={18} />, label: 'Analytics' },
+        { to: '/admin/competition-reports', icon: <FiFileText size={18} />, label: 'Reports' },
+        { to: '/admin/finance', icon: <FiAward size={18} />, label: 'Finance' },
+        { to: '/admin/audit-logs', icon: <FiShield size={18} />, label: 'Audit Logs' },
+        { to: '/admin/session-history', icon: <FiActivity size={18} />, label: 'Sessions' },
         { to: '/admin/profile', icon: <FiUser size={18} />, label: 'Profile' },
     ];
     const adminMode = user && isAdmin();
@@ -61,6 +65,14 @@ export default function Navbar() {
                             <span className="nav-text">{l.label}</span>
                         </NavLink>
                     ))}
+
+                    {student && (
+                        <NavLink to="/student/dashboard" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+                            style={{ background: 'rgba(37,99,235,0.1)', color: 'var(--accent-primary)', borderRadius: 'var(--radius-full)', padding: '6px 14px', fontWeight: 700, fontSize: '12px' }}>
+                            <FiUser size={15} />
+                            <span className="nav-text">Portal ({student.name?.split(' ')[0]})</span>
+                        </NavLink>
+                    )}
 
                     {user && isAdmin() && (
                         <NavLink to="/admin" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}

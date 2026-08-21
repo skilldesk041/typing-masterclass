@@ -39,8 +39,20 @@ import EventManager from './pages/admin/EventManager';
 import EventAnalytics from './pages/admin/EventAnalytics';
 import SuperAdminLogin from './pages/admin/SuperAdminLogin';
 import SuperAdminDashboard from './pages/admin/SuperAdminDashboard';
+import { StudentAuthProvider } from './context/StudentAuthContext';
+import StudentDashboard from './pages/student/StudentDashboard';
+import PracticeHistory from './pages/student/PracticeHistory';
+import CompetitionHistory from './pages/student/CompetitionHistory';
+import StudentAnalytics from './pages/student/StudentAnalytics';
+import StudentAchievements from './pages/student/StudentAchievements';
+import StudentProfile from './pages/student/StudentProfile';
 import PrizeCalculator from './pages/admin/PrizeCalculator';
-import MaintenancePage from './pages/MaintenancePage';
+import AuditLogs from './pages/admin/AuditLogs';
+import CompetitionReports from './pages/admin/CompetitionReports';
+import FinanceManager from './pages/admin/FinanceManager';
+import WinnerManager from './pages/admin/WinnerManager';
+import CompetitionDetail from './pages/admin/CompetitionDetail';
+import PublicCertificateVerification from './pages/PublicCertificateVerification';
 
 function AdminRoute({ children }) {
   const { user, isAdmin, loading } = useAuth();
@@ -77,7 +89,7 @@ export default function App() {
   }
 
   return (
-    <>
+    <StudentAuthProvider>
       <ScrollToTop />
       <Navbar />
       <Routes>
@@ -90,12 +102,22 @@ export default function App() {
         <Route path="/leaderboard" element={<Leaderboard />} />
         <Route path="/leaderboard/:compId" element={<Leaderboard />} />
         <Route path="/results/:compId" element={<Results />} />
+        <Route path="/competition/:compId/results" element={<Results />} />
         <Route path="/compare" element={<Compare />} />
         <Route path="/winners" element={<Winners />} />
+        <Route path="/verify/:certificateId" element={<PublicCertificateVerification />} />
         <Route path="/about" element={<About />} />
         <Route path="/enroll" element={<Enroll />} />
         <Route path="/events" element={<UpcomingEvents />} />
         <Route path="/payment/:eventId" element={<PaymentPage />} />
+
+        {/* Student Portal Routes */}
+        <Route path="/student/dashboard" element={<StudentDashboard />} />
+        <Route path="/student/practice-history" element={<PracticeHistory />} />
+        <Route path="/student/competition-history" element={<CompetitionHistory />} />
+        <Route path="/student/analytics" element={<StudentAnalytics />} />
+        <Route path="/student/achievements" element={<StudentAchievements />} />
+        <Route path="/student/profile" element={<StudentProfile />} />
 
         {/* Admin auth */}
         <Route path="/login" element={user && isAdmin() ? <Navigate to="/admin" /> : <Login />} />
@@ -109,6 +131,7 @@ export default function App() {
         <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
         <Route path="/admin/create" element={<AdminRoute><AdminCreate /></AdminRoute>} />
         <Route path="/admin/manage/:compId" element={<AdminRoute><AdminManage /></AdminRoute>} />
+        <Route path="/admin/competition/:compId" element={<AdminRoute><CompetitionDetail /></AdminRoute>} />
         <Route path="/admin/performance/:compId" element={<AdminRoute><AdminPerformance /></AdminRoute>} />
         <Route path="/admin/disputes/:compId" element={<AdminRoute><AdminDisputes /></AdminRoute>} />
         <Route path="/admin/students" element={<AdminRoute><StudentManager /></AdminRoute>} />
@@ -123,11 +146,15 @@ export default function App() {
         <Route path="/admin/event-analytics/:eventId" element={<AdminRoute><EventAnalytics /></AdminRoute>} />
         <Route path="/admin/prize-calculator" element={<AdminRoute><PrizeCalculator /></AdminRoute>} />
         <Route path="/admin/prize-calculator/:compId" element={<AdminRoute><PrizeCalculator /></AdminRoute>} />
+        <Route path="/admin/winners" element={<AdminRoute><WinnerManager /></AdminRoute>} />
+        <Route path="/admin/audit-logs" element={<AdminRoute><AuditLogs /></AdminRoute>} />
+        <Route path="/admin/competition-reports" element={<AdminRoute><CompetitionReports /></AdminRoute>} />
+        <Route path="/admin/finance" element={<AdminRoute><FinanceManager /></AdminRoute>} />
 
         {/* Super Admin (Supabase Auth) */}
         <Route path="/SU" element={<SuperAdminLogin />} />
         <Route path="/SU/dashboard" element={<SuperAdminRoute><SuperAdminDashboard /></SuperAdminRoute>} />
       </Routes>
-    </>
+    </StudentAuthProvider>
   );
 }

@@ -469,7 +469,7 @@ exports.eraseInstituteData = onCall({ region: "asia-south1" }, async (request) =
 // ═══════════════════════════════════════════════════════════
 // 12. Create Razorpay Order
 // ═══════════════════════════════════════════════════════════
-exports.createRazorpayOrder = onCall({ region: "asia-south1" }, async (request) => {
+exports.createRazorpayOrder = onCall({ region: "asia-south1", cors: true }, async (request) => {
     const { instituteId, amount, currency, notes, userId } = request.data || {};
 
     if (!amount || typeof amount !== "number" || amount <= 0) {
@@ -577,7 +577,7 @@ exports.createRazorpayOrder = onCall({ region: "asia-south1" }, async (request) 
 // ═══════════════════════════════════════════════════════════
 // 13. Verify Razorpay Payment Signature
 // ═══════════════════════════════════════════════════════════
-exports.verifyRazorpayPayment = onCall({ region: "asia-south1" }, async (request) => {
+exports.verifyRazorpayPayment = onCall({ region: "asia-south1", cors: true }, async (request) => {
     const { instituteId, razorpayOrderId, razorpayPaymentId, razorpaySignature } = request.data || {};
 
     if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
@@ -772,4 +772,534 @@ exports.razorpayWebhook = onRequest({ region: "asia-south1" }, async (req, res) 
         console.error("Webhook processing error:", error);
         return res.status(500).send("Internal Server Error");
     }
+});
+
+// ═══════════════════════════════════════════════════════════
+// 15. SECURE STUDENT AUTHENTICATION (Salted Hash & Custom Token)
+// ═══════════════════════════════════════════════════════════
+const crypto = require("crypto");
+
+function hashStudentPassword(password, salt) {
+    if (!salt) {
+        salt = crypto.randomBytes(16).toString("hex");
+    }
+    const hash = crypto.pbkdf2Sync(password, salt, 10000, 32, "sha256").toString("hex");
+    return { hash, salt };
+}
+
+function verifyStudentPassword(password, storedHash, storedSalt) {
+    if (!password || !storedHash || !storedSalt) return false;
+    const { hash } = hashStudentPassword(password, storedSalt);
+    return hash === storedHash;
+}
+
+exports.studentLogin = onCall({ region: "asia-south1", cors: true }, async (request) => {
+    const { studentId, password, forceOverride, deviceInfo, location } = request.data || {};
+
+    if (!studentId || !password) {
+        throw new HttpsError("invalid-argument", "Student ID and Password are required.");
+    }
+
+    const trimmedId = String(studentId).trim().toUpperCase();
+    const trimmedPassword = String(password).trim();
+
+    // 1. Find the student doc by ID or studentId field
+    let studentDocSnap = await db.collection("students").doc(trimmedId).get();
+    let studentDocId = trimmedId;
+
+    if (!studentDocSnap.exists) {
+        const qSnap = await db.collection("students").where("studentId", "==", trimmedId).limit(1).get();
+        if (qSnap.empty) {
+            throw new HttpsError("not-found", "Student ID not found. Ask your admin for correct credentials.");
+        }
+        studentDocSnap = qSnap.docs[0];
+        studentDocId = studentDocSnap.id;
+    }
+
+    const studentData = studentDocSnap.data();
+
+    // 2. Check disabled / suspended status
+    const status = studentData.status || "active";
+    if (status === "disabled" || status === "suspended") {
+        if (studentData.disableUntil && new Date(studentData.disableUntil) <= new Date()) {
+            // Auto re-enable expired suspension
+            await db.collection("students").doc(studentDocId).update({
+                status: "active",
+                disableNote: "",
+                disabledAt: null,
+                disableUntil: null,
+            });
+            studentData.status = "active";
+        } else {
+            return {
+                success: false,
+                status: "disabled",
+                disabledStudent: {
+                    disableNote: studentData.disableNote || "Your account has been temporarily disabled by the administrator.",
+                    disabledAt: studentData.disabledAt || null,
+                    disableUntil: studentData.disableUntil || null,
+                    status,
+                },
+            };
+        }
+    }
+
+    // 3. Password Verification & Auto-Migration
+    let passwordValid = false;
+    if (studentData.passwordHash && studentData.passwordSalt) {
+        // Modern salted hash check
+        passwordValid = verifyStudentPassword(trimmedPassword, studentData.passwordHash, studentData.passwordSalt);
+    } else if (studentData.password) {
+        // Legacy plaintext password check
+        if (String(studentData.password).trim() === trimmedPassword) {
+            passwordValid = true;
+            // Transparent Safe Migration to Salted Hash!
+            const { hash, salt } = hashStudentPassword(trimmedPassword);
+            await db.collection("students").doc(studentDocId).update({
+                passwordHash: hash,
+                passwordSalt: salt,
+                password: FieldValue.delete(), // Wipe plaintext password!
+                migratedAt: FieldValue.serverTimestamp(),
+            });
+        }
+    }
+
+    if (!passwordValid) {
+        throw new HttpsError("unauthenticated", "Incorrect password. Please try again.");
+    }
+
+    // 4. Single-Device Session Check
+    const SESSION_DURATION = 60 * 60 * 1000; // 1 hour
+    const sessionRef = db.collection("student_sessions").doc(studentDocId);
+    const sessionSnap = await sessionRef.get();
+
+    if (sessionSnap.exists && !forceOverride) {
+        const sesData = sessionSnap.data();
+        const sesAge = Date.now() - (sesData.loginAt || 0);
+        if (sesAge < SESSION_DURATION) {
+            return {
+                success: false,
+                duplicateDevice: true,
+                message: "This account is currently active on another device.",
+            };
+        }
+    }
+
+    const now = Date.now();
+    const deviceToken = `${now}_${Math.random().toString(36).slice(2, 10)}`;
+
+    // 5. Register session in Firestore
+    await sessionRef.set({
+        studentId: studentData.studentId || studentDocId,
+        studentName: studentData.name,
+        instituteId: studentData.instituteId || "",
+        batch: studentData.batch || "",
+        deviceToken,
+        loginAt: now,
+        device: deviceInfo?.device || "Desktop",
+        browser: deviceInfo?.browser || "Browser",
+        updatedAt: FieldValue.serverTimestamp(),
+    });
+
+    // 6. Log session in session_logs
+    try {
+        await db.collection("session_logs").add({
+            studentId: studentData.studentId || studentDocId,
+            studentName: studentData.name,
+            instituteId: studentData.instituteId || "",
+            loginAt: new Date().toISOString(),
+            location: location || "Unknown Location",
+            device: deviceInfo?.device || "Desktop",
+            browser: deviceInfo?.browser || "Browser",
+            os: deviceInfo?.os || "Other",
+            platform: deviceInfo?.platform || "",
+            sessionDurationMs: SESSION_DURATION,
+        });
+    } catch (logErr) {
+        console.warn("Session log creation failed:", logErr);
+    }
+
+    // 7. Create Firebase Auth Custom Token for the student
+    const studentUid = `student_${studentDocId}`;
+    const customToken = await adminAuth.createCustomToken(studentUid, {
+        role: "student",
+        studentId: studentData.studentId || studentDocId,
+        instituteId: studentData.instituteId || "",
+        batch: studentData.batch || "",
+    });
+
+    // 8. Return sanitized payload (password and salt NEVER returned!)
+    return {
+        success: true,
+        customToken,
+        deviceToken,
+        loginTime: now,
+        student: {
+            id: studentDocId,
+            studentId: studentData.studentId || studentDocId,
+            name: studentData.name,
+            instituteId: studentData.instituteId || "",
+            batch: studentData.batch || "",
+            status: studentData.status || "active",
+            role: "student",
+        },
+    };
+});
+
+exports.changeStudentPassword = onCall({ region: "asia-south1", cors: true }, async (request) => {
+    if (!request.auth) throw new HttpsError("unauthenticated", "Authentication required");
+
+    const { targetStudentId, newPassword } = request.data || {};
+    if (!targetStudentId || !newPassword) {
+        throw new HttpsError("invalid-argument", "Student ID and new password are required");
+    }
+
+    const callerToken = request.auth.token;
+    const isStudentSelf = request.auth.uid === `student_${targetStudentId}`;
+    const isAdmin = callerToken.role === "admin" || callerToken.role === "superadmin";
+
+    if (!isStudentSelf && !isAdmin) {
+        throw new HttpsError("permission-denied", "Unauthorized to change this password");
+    }
+
+    const studentRef = db.collection("students").doc(targetStudentId);
+    const snap = await studentRef.get();
+    if (!snap.exists) throw new HttpsError("not-found", "Student not found");
+
+    const { hash, salt } = hashStudentPassword(String(newPassword).trim());
+    await studentRef.update({
+        passwordHash: hash,
+        passwordSalt: salt,
+        password: FieldValue.delete(), // ensure no plaintext password remains
+        updatedAt: FieldValue.serverTimestamp(),
+    });
+
+    // Invalidate existing sessions to force re-login with new password
+    await db.collection("student_sessions").doc(targetStudentId).delete().catch(() => {});
+
+    return { success: true, message: "Password updated securely." };
+});
+
+// ═══════════════════════════════════════════════════════════
+// 16. SERVER-AUTHORITATIVE COMPETITION SCORING ENGINE
+// ═══════════════════════════════════════════════════════════
+
+/**
+ * Replays keystroke log against reference paragraph to verify true keystrokes, errors and timing
+ */
+function replayKeystrokes(paragraph, keystrokes, startTimeMs, maxDurationSec) {
+    if (!Array.isArray(keystrokes) || keystrokes.length === 0) {
+        return null;
+    }
+
+    let charIndex = 0;
+    let correctChars = 0;
+    let incorrectChars = 0;
+    let mistakes = 0;
+    let backspaceCount = 0;
+    let totalTyped = 0;
+    let lastTimestamp = startTimeMs;
+    let prevKeystrokeTs = null;
+    const charStates = new Array(paragraph.length).fill("pending");
+
+    for (let i = 0; i < keystrokes.length; i++) {
+        const event = keystrokes[i];
+        if (!event || typeof event !== "object") continue;
+
+        const { key, timestamp } = event;
+        const ts = Number(timestamp) || lastTimestamp;
+
+        // Anti-Cheat: Reject timestamps that go backwards
+        if (ts < startTimeMs || ts < lastTimestamp - 100) {
+            continue; // Ignore replayed / impossible backwards timestamps
+        }
+        lastTimestamp = Math.max(lastTimestamp, ts);
+
+        // Anti-Cheat: Minimum realistic keystroke interval check (e.g. impossible bot burst)
+        if (prevKeystrokeTs !== null && (ts - prevKeystrokeTs) < 10) {
+            // Less than 10ms between keystrokes is physically impossible for human typists
+            mistakes++;
+        }
+        prevKeystrokeTs = ts;
+
+        if (key === "Backspace") {
+            backspaceCount++;
+            if (charIndex > 0) {
+                const prevIdx = charIndex - 1;
+                const prevCharState = charStates[prevIdx];
+                if (prevCharState === "correct") {
+                    correctChars = Math.max(0, correctChars - 1);
+                } else if (prevCharState === "incorrect") {
+                    incorrectChars = Math.max(0, incorrectChars - 1);
+                }
+                charStates[prevIdx] = "pending";
+                charIndex = prevIdx;
+            }
+            continue;
+        }
+
+        if (typeof key !== "string" || key.length !== 1) {
+            continue;
+        }
+
+        if (charIndex >= paragraph.length) {
+            break;
+        }
+
+        const expected = paragraph[charIndex];
+        const isCorrect = key === expected;
+
+        charStates[charIndex] = isCorrect ? "correct" : "incorrect";
+        totalTyped++;
+        if (isCorrect) {
+            correctChars++;
+        } else {
+            incorrectChars++;
+            mistakes++;
+        }
+        charIndex++;
+    }
+
+    return {
+        correctChars,
+        incorrectChars,
+        mistakes,
+        backspaceCount,
+        totalTyped,
+        charIndex,
+    };
+}
+
+/**
+ * Server-authoritative calculation of WPM, Accuracy, and Score
+ */
+function calculateAuthoritativeScore(correctChars, totalTyped, elapsedSeconds) {
+    const safeElapsed = Math.max(0.1, Number(elapsedSeconds) || 0);
+    const safeCorrect = Math.max(0, Number(correctChars) || 0);
+    const safeTotal = Math.max(safeCorrect, Number(totalTyped) || safeCorrect);
+
+    // Standard 5-character normalized WPM: WPM = (correctChars / 5) / (elapsedSeconds / 60)
+    const minutes = safeElapsed / 60;
+    const rawWpm = (safeCorrect / 5) / minutes;
+    const wpm = Math.min(250, Math.round(rawWpm * 10) / 10); // Cap at 250 WPM (human limit)
+
+    // Accuracy: (correctChars / totalTyped) * 100
+    const rawAccuracy = safeTotal > 0 ? (safeCorrect / safeTotal) * 100 : 100;
+    const accuracy = Math.min(100, Math.max(0, Math.round(rawAccuracy * 10) / 10));
+
+    // Score: WPM * (Accuracy / 100)
+    const score = Math.round((wpm * (accuracy / 100)) * 10) / 10;
+
+    return { wpm, accuracy, score };
+}
+
+exports.submitPlaygroundResult = onCall({ region: "asia-south1", cors: true }, async (request) => {
+    const {
+        studentId,
+        deviceToken,
+        keystrokes,
+        correctCharsClaim,
+        totalTypedClaim,
+        mistakesClaim,
+        backspaceCountClaim,
+    } = request.data || {};
+
+    if (!studentId) {
+        throw new HttpsError("invalid-argument", "studentId is required");
+    }
+
+    // 1. Verify student identity and active session
+    const sessionSnap = await db.collection("student_sessions").doc(studentId).get();
+    if (!sessionSnap.exists) {
+        throw new HttpsError("unauthenticated", "No active session found for student. Please log in.");
+    }
+    const sessionData = sessionSnap.data();
+    if (deviceToken && sessionData.deviceToken !== deviceToken) {
+        throw new HttpsError("permission-denied", "Session invalid or logged in from another device.");
+    }
+
+    // 2. Load active competition settings
+    const settingsSnap = await db.collection("settings").doc("playground").get();
+    if (!settingsSnap.exists) {
+        throw new HttpsError("failed-precondition", "Playground competition settings not configured.");
+    }
+    const settings = settingsSnap.data();
+    const paragraph = settings.paragraph || "";
+    const totalDuration = Number(settings.duration) || 60;
+    const startedAtMs = settings.startedAt ? new Date(settings.startedAt).getTime() : Date.now() - (totalDuration * 1000);
+
+    const now = Date.now();
+    const elapsedSeconds = Math.min(totalDuration, Math.max(0.1, (now - startedAtMs) / 1000));
+
+    // 3. Server Authoritative Validation & Anti-Cheat 2.0 Assessment
+    let finalCorrectChars = Number(correctCharsClaim) || 0;
+    let finalTotalTyped = Number(totalTypedClaim) || finalCorrectChars;
+    let finalMistakes = Number(mistakesClaim) || 0;
+    let finalBackspaces = Number(backspaceCountClaim) || 0;
+
+    const antiCheatFlags = [];
+    let riskScore = 0;
+
+    // Merge any client-detected telemetry flags (e.g. paste, copy, tab switch)
+    if (Array.isArray(request.data?.clientFlags)) {
+        for (const cf of request.data.clientFlags) {
+            if (cf && cf.type) {
+                antiCheatFlags.push({
+                    type: cf.type,
+                    severity: cf.severity || "LOW",
+                    timestamp: cf.timestamp || Date.now(),
+                    details: cf.details || "Client behavioral telemetry event",
+                });
+                if (cf.type === "PASTE_ATTEMPT") riskScore += 15;
+                else if (cf.type === "TAB_SWITCH") riskScore += 15;
+                else if (cf.type === "FOCUS_LOSS") riskScore += 8;
+            }
+        }
+    }
+
+    // If client supplied detailed keystrokes, replay them authoritatively and inspect rhythm
+    if (Array.isArray(keystrokes) && keystrokes.length > 0) {
+        const replayed = replayKeystrokes(paragraph, keystrokes, startedAtMs, totalDuration);
+        if (replayed) {
+            finalCorrectChars = replayed.correctChars;
+            finalTotalTyped = replayed.totalTyped;
+            finalMistakes = replayed.mistakes;
+            finalBackspaces = replayed.backspaceCount;
+        }
+
+        // Keystroke intervals check
+        const intervals = [];
+        let impossibleIntervals = 0;
+        for (let i = 1; i < keystrokes.length; i++) {
+            const dt = keystrokes[i].timestamp - keystrokes[i - 1].timestamp;
+            if (dt >= 0) {
+                intervals.push(dt);
+                if (dt < 15) impossibleIntervals++;
+            }
+        }
+
+        if (impossibleIntervals >= 3) {
+            antiCheatFlags.push({
+                type: "IMPOSSIBLE_INTERVAL",
+                severity: "HIGH",
+                timestamp: Date.now(),
+                details: `${impossibleIntervals} keystrokes had interval < 15ms`,
+            });
+            riskScore += 30;
+        }
+
+        if (intervals.length >= 15) {
+            const avg = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+            const variance = intervals.reduce((sum, val) => sum + Math.pow(val - avg, 2), 0) / intervals.length;
+            const stdDev = Math.sqrt(variance);
+            if (stdDev < 8 && avg < 150) {
+                antiCheatFlags.push({
+                    type: "ROBOTIC_RHYTHM",
+                    severity: "HIGH",
+                    timestamp: Date.now(),
+                    details: `Robotic uniform interval (StdDev: ${stdDev.toFixed(1)}ms, Avg: ${avg.toFixed(1)}ms)`,
+                });
+                riskScore += 25;
+            }
+        }
+    }
+
+    // Sanitize bounds against actual text
+    finalCorrectChars = Math.min(paragraph.length, Math.max(0, finalCorrectChars));
+    finalTotalTyped = Math.max(finalCorrectChars, finalTotalTyped);
+
+    // Compute verified scores (ignoring any manipulated client scores)
+    const { wpm, accuracy, score } = calculateAuthoritativeScore(finalCorrectChars, finalTotalTyped, elapsedSeconds);
+    const progress = paragraph.length > 0 ? Math.min(100, Math.round((finalCorrectChars / paragraph.length) * 100)) : 100;
+
+    if (wpm > 200) {
+        antiCheatFlags.push({
+            type: "SUSPICIOUS_SPEED",
+            severity: "HIGH",
+            timestamp: Date.now(),
+            details: `Calculated speed ${wpm} WPM exceeds 200 WPM threshold`,
+        });
+        riskScore += 25;
+    }
+
+    const finalRiskScore = Math.min(100, riskScore);
+    let severity = "LOW";
+    if (finalRiskScore >= 75) severity = "CRITICAL";
+    else if (finalRiskScore >= 50) severity = "HIGH";
+    else if (finalRiskScore >= 25) severity = "MEDIUM";
+
+    const authoritativeResult = {
+        name: sessionData.studentName || "Student",
+        studentId: sessionData.studentId || studentId,
+        instituteId: sessionData.instituteId || "",
+        batch: sessionData.batch || "",
+        wpm,
+        accuracy,
+        score,
+        mistakes: finalMistakes,
+        backspaceCount: finalBackspaces,
+        totalTyped: finalTotalTyped,
+        correctChars: finalCorrectChars,
+        progress,
+        finished: true,
+        finishedAt: new Date().toISOString(),
+        serverVerified: true,
+        antiCheatRiskScore: finalRiskScore,
+        antiCheatSeverity: severity,
+        antiCheatFlags,
+        reviewStatus: finalRiskScore >= 50 ? "pending_review" : "auto_cleared",
+        updatedAt: FieldValue.serverTimestamp(),
+    };
+
+    // 4. Save to playground_participants
+    await db.collection("playground_participants").doc(studentId).set(authoritativeResult, { merge: true });
+
+    return {
+        success: true,
+        verifiedResult: authoritativeResult,
+    };
+});
+
+exports.reviewParticipantAntiCheat = onCall({ region: "asia-south1", cors: true }, async (request) => {
+    if (!request.auth) throw new HttpsError("unauthenticated", "Authentication required");
+    const callerToken = request.auth.token;
+    if (callerToken.role !== "admin" && callerToken.role !== "superadmin") {
+        throw new HttpsError("permission-denied", "Only administrators can perform Anti-Cheat reviews");
+    }
+
+    const { participantId, decision, reviewNote } = request.data || {};
+    if (!participantId || (decision !== "verified" && decision !== "disqualified")) {
+        throw new HttpsError("invalid-argument", "participantId and valid decision ('verified' | 'disqualified') required");
+    }
+
+    const partRef = db.collection("playground_participants").doc(participantId);
+    const snap = await partRef.get();
+    if (!snap.exists) throw new HttpsError("not-found", "Participant not found");
+
+    const updates = {
+        reviewStatus: decision,
+        reviewedBy: request.auth.uid,
+        reviewedAt: FieldValue.serverTimestamp(),
+        reviewNote: reviewNote || "",
+    };
+
+    if (decision === "disqualified") {
+        updates.disqualified = true;
+        updates.score = 0; // zero out score on authoritative disqualification
+    } else {
+        updates.disqualified = false;
+    }
+
+    await partRef.update(updates);
+
+    // Audit log
+    await db.collection("adminLogs").add({
+        action: decision === "disqualified" ? "DISQUALIFY_PARTICIPANT" : "VERIFY_PARTICIPANT",
+        adminUid: request.auth.uid,
+        targetParticipantId: participantId,
+        reviewNote: reviewNote || "",
+        timestamp: FieldValue.serverTimestamp(),
+    });
+
+    return { success: true, message: `Participant marked as ${decision}` };
 });

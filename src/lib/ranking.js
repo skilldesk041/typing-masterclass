@@ -1,34 +1,42 @@
-// Ranking calculation utilities for Z Typers
-
 /**
- * Calculate WPM (Words Per Minute)
- * @param {number} correctWords - Number of correctly typed words
+ * Calculate WPM (Words Per Minute) using standard 5-character normalization:
+ * WPM = (correctCharacters / 5) / elapsedMinutes
+ * @param {number} correctChars - Number of correctly typed characters
  * @param {number} elapsedSeconds - Time elapsed in seconds
  * @returns {number} WPM rounded to 1 decimal
  */
-export function calculateWPM(correctWords, elapsedSeconds) {
-    if (elapsedSeconds <= 0) return 0;
+export function calculateWPM(correctChars, elapsedSeconds) {
+    if (!correctChars || correctChars <= 0 || !elapsedSeconds || elapsedSeconds <= 0) return 0;
     const minutes = elapsedSeconds / 60;
-    return Math.round((correctWords / minutes) * 10) / 10;
+    const normalizedWords = correctChars / 5;
+    return Math.round((normalizedWords / minutes) * 10) / 10;
 }
 
 /**
- * Calculate Accuracy percentage
+ * Calculate Accuracy percentage:
+ * Accuracy = (correctCharacters / totalTypedCharacters) × 100
  * @param {number} correctChars - Number of correctly typed characters
  * @param {number} totalChars - Total characters typed (including mistakes)
- * @returns {number} Accuracy percentage rounded to 1 decimal
+ * @returns {number} Accuracy percentage rounded to 1 decimal (0 - 100)
  */
 export function calculateAccuracy(correctChars, totalChars) {
-    if (totalChars <= 0) return 100;
-    return Math.round((correctChars / totalChars) * 1000) / 10;
+    if (!totalChars || totalChars <= 0) return 100;
+    const acc = (Number(correctChars) || 0) / Number(totalChars);
+    const clamped = Math.min(1, Math.max(0, acc));
+    return Math.round(clamped * 1000) / 10;
 }
 
 /**
- * Calculate Final Score
- * Formula: WPM × (Accuracy / 100)
+ * Calculate Final Score:
+ * Score = WPM × (Accuracy / 100)
+ * @param {number} wpm - Words per minute
+ * @param {number} accuracy - Accuracy percentage (0-100)
+ * @returns {number} Final score rounded to 1 decimal
  */
 export function calculateFinalScore(wpm, accuracy) {
-    return Math.round(wpm * (accuracy / 100) * 10) / 10;
+    if (!wpm || wpm <= 0) return 0;
+    const acc = typeof accuracy === 'number' ? accuracy : 100;
+    return Math.round((wpm * (acc / 100)) * 10) / 10;
 }
 
 /**
