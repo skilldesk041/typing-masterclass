@@ -1,13 +1,13 @@
 import { useState, useEffect } from 'react';
 import { collection, query, where, onSnapshot, addDoc, updateDoc, doc, getDoc, getDocs } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useStudentAuth } from '../context/StudentAuthContext';
 import { EVENT_STATES, ENROLLMENT_STATES, validateEnrollmentEligibility } from '../lib/eventLifecycle';
 import {
     FiCalendar, FiClock, FiDollarSign, FiUsers, FiZap, FiAward, FiCheckCircle,
     FiSearch, FiFilter, FiCreditCard, FiDownload, FiPlay, FiAlertCircle, FiX,
-    FiCopy, FiCheck, FiUpload, FiSmartphone, FiImage
+    FiCopy, FiCheck, FiUpload, FiSmartphone, FiImage, FiUserPlus
 } from 'react-icons/fi';
 
 const downloadReceipt = ({ eventTitle, amount, paymentId, name, email, phone }) => {
@@ -67,6 +67,8 @@ function getCountdown(dateStr, timeStr) {
 
 export default function UpcomingEvents() {
     const { student } = useStudentAuth();
+    const [searchParams] = useSearchParams();
+    const registerParam = searchParams.get('register');
     const [events, setEvents] = useState([]);
     const [existingEnrollments, setExistingEnrollments] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -106,6 +108,18 @@ export default function UpcomingEvents() {
         });
         return () => unsub();
     }, []);
+
+    // Auto-open modal if URL search query contains ?register=
+    useEffect(() => {
+        if (!registerParam || events.length === 0 || enrollTarget) return;
+        let target = events.find(e => e.id === registerParam);
+        if (!target && (registerParam === 'true' || registerParam === 'open')) {
+            target = events.find(e => e.status !== 'completed' && e.status !== 'cancelled') || events[0];
+        }
+        if (target) {
+            openEnrollModal(target);
+        }
+    }, [registerParam, events]);
 
     // 2. Subscribe to student's enrollments
     useEffect(() => {
@@ -433,9 +447,9 @@ export default function UpcomingEvents() {
                                         <button
                                             onClick={() => openEnrollModal(ev)}
                                             className="btn btn-primary"
-                                            style={{ width: '100%', justifyContent: 'center' }}
+                                            style={{ width: '100%', justifyContent: 'center', background: 'linear-gradient(135deg, #10b981, #059669)', border: 'none' }}
                                         >
-                                            <FiCheckCircle /> {isLive ? 'Join Live Championship' : 'Register Now'} ({fee > 0 ? `₹${fee}` : 'Free'})
+                                            <FiUserPlus /> {isLive ? 'Join Live Championship' : 'Enroll Now / Register'} ({fee > 0 ? `₹${fee}` : 'Free'})
                                         </button>
                                     )}
                                 </div>

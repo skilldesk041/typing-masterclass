@@ -16,10 +16,13 @@ import { checkNewBadges, getBadge } from '../lib/achievements';
 const SESSION_DURATION = 60 * 60 * 1000; // 1 hour in ms
 const SESSION_KEY = 'ztypers_student_session';
 
-// ---------- Utility: get user's approximate location ----------
+// ---------- Utility: get user's approximate location (with fast 1.5s timeout) ----------
 async function getLocation() {
     try {
-        const res = await fetch('https://ipapi.co/json/');
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 1500);
+        const res = await fetch('https://ipapi.co/json/', { signal: controller.signal });
+        clearTimeout(timeoutId);
         const data = await res.json();
         return `${data.city || '?'}, ${data.region || '?'}, ${data.country_name || '?'} (${data.ip || '?'})`;
     } catch {
@@ -84,10 +87,10 @@ export default function Playground() {
     // Live rankings
     const [participants, setParticipants] = useState([]);
 
-    // Initialize telemetry broadcaster for student
+    // Initialize telemetry broadcaster for student (500ms real-time sync for live spectator arena)
     useEffect(() => {
         if (!student?.id) return;
-        broadcasterRef.current = new RealtimeTelemetryBroadcaster(student.id, 3500);
+        broadcasterRef.current = new RealtimeTelemetryBroadcaster(student.id, 500);
         return () => broadcasterRef.current?.destroy();
     }, [student?.id]);
 
@@ -203,11 +206,15 @@ export default function Playground() {
             }
 
             const devInfo = getDeviceInfo();
-            const location = await getLocation();
+            const locationPromise = getLocation();
 
             // ── Primary Path: Secure Cloud Function authentication ──
             let loginSuccessful = false;
             try {
+                const location = await Promise.race([
+                    locationPromise,
+                    new Promise(resolve => setTimeout(() => resolve('Unknown Location'), 1200))
+                ]);
                 const loginFn = httpsCallable(functions, 'studentLogin');
                 const res = await loginFn({
                     studentId: trimmedId,
@@ -503,8 +510,9 @@ export default function Playground() {
     }, [typingActive, settings?.startedAt, settings?.duration]);
 
     const keystrokeLogRef = useRef([]);
+    const wpmHistoryRef = useRef([]);
 
-    // Live stats update & Adaptive Telemetry Broadcaster
+    // Live stats update & Adaptive Telemetry Broadcaster (500ms high-frequency stream)
     useEffect(() => {
         if (!typingActive || !student) return;
         const interval = setInterval(() => {
@@ -517,7 +525,16 @@ export default function Playground() {
             setAccuracy(liveAcc);
             setScore(liveScore);
 
-            // Adaptively throttled broadcast to Firestore (every 3.5s)
+            // Record WPM velocity sample point
+            const sec = Math.round(elapsed);
+            if (!wpmHistoryRef.current.some(p => p.time === sec)) {
+                wpmHistoryRef.current.push({ time: sec, wpm: liveWpm });
+                if (wpmHistoryRef.current.length > 60) wpmHistoryRef.current.shift();
+            }
+
+            const acReport = antiCheatTrackerRef.current?.getReport(keystrokeLogRef.current, liveWpm);
+
+            // Adaptively throttled broadcast to Firestore (every 500ms for live viewer spotlight)
             broadcasterRef.current?.queue({
                 name: student.name,
                 studentId: student.id,
@@ -529,12 +546,18 @@ export default function Playground() {
                 backspaceCount,
                 totalTyped,
                 correctChars,
+                charIndex,
+                charStates: charStates || [],
+                wpmHistory: wpmHistoryRef.current,
                 progress: settings?.paragraph ? Math.min(100, Math.round((correctChars / settings.paragraph.length) * 100)) : 0,
                 finished: false,
+                antiCheatRiskScore: acReport?.antiCheatRiskScore || 0,
+                antiCheatSeverity: acReport?.antiCheatSeverity || 'LOW',
+                antiCheatFlags: acReport?.antiCheatFlags || [],
             });
-        }, 1000);
+        }, 500);
         return () => clearInterval(interval);
-    }, [typingActive, studentStartTime, startTime, correctChars, totalTyped, mistakes, backspaceCount, student, settings?.paragraph]);
+    }, [typingActive, studentStartTime, startTime, correctChars, totalTyped, mistakes, backspaceCount, charIndex, charStates, student, settings?.paragraph]);
 
     const antiCheatTrackerRef = useRef(null);
 

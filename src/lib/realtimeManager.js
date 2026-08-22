@@ -8,7 +8,7 @@ import { doc, setDoc } from 'firebase/firestore';
 import { db } from './firebase';
 
 export class RealtimeTelemetryBroadcaster {
-    constructor(studentId, throttleIntervalMs = 3500) {
+    constructor(studentId, throttleIntervalMs = 500) {
         this.studentId = studentId;
         this.throttleIntervalMs = throttleIntervalMs;
         this.lastWriteTime = 0;
@@ -27,6 +27,12 @@ export class RealtimeTelemetryBroadcaster {
 
             window.addEventListener('online', this.handleOnline);
             window.addEventListener('offline', this.handleOffline);
+        }
+    }
+
+    setThrottleInterval(ms) {
+        if (typeof ms === 'number' && ms > 0) {
+            this.throttleIntervalMs = ms;
         }
     }
 

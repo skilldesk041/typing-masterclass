@@ -1,7 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { doc, onSnapshot, collection, addDoc } from 'firebase/firestore';
+import { db } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
-import { FiZap, FiAward, FiShield, FiRadio, FiBarChart2, FiUsers, FiType, FiArrowRight, FiUserPlus, FiActivity } from 'react-icons/fi';
+import { FiZap, FiAward, FiShield, FiRadio, FiBarChart2, FiUsers, FiType, FiArrowRight, FiUserPlus, FiActivity, FiCalendar, FiX, FiCheckCircle, FiUser, FiPhone, FiMail } from 'react-icons/fi';
 
 // Animated counter hook
 function useCounter(target, duration = 1800) {
@@ -31,6 +33,64 @@ import Seo from '../components/Seo';
 export default function Landing() {
     const { user, isAdmin } = useAuth();
     const adminMode = user && isAdmin && isAdmin();
+    const [isLiveNow, setIsLiveNow] = useState(false);
+    const [nextEvent, setNextEvent] = useState(null);
+    const [showEnrollModal, setShowEnrollModal] = useState(false);
+    const [enrollForm, setEnrollForm] = useState({ name: '', phone: '', email: '', city: '', currentSpeed: '', preferredLevel: 'beginner' });
+    const [submitting, setSubmitting] = useState(false);
+    const [submitted, setSubmitted] = useState(false);
+
+    const handleEnrollSubmit = async (e) => {
+        e.preventDefault();
+        if (!enrollForm.name || !enrollForm.phone) {
+            alert('Please fill in your Name and Phone Number.');
+            return;
+        }
+        setSubmitting(true);
+        try {
+            await addDoc(collection(db, 'enrollments'), {
+                name: enrollForm.name.trim(),
+                phone: enrollForm.phone.trim(),
+                email: enrollForm.email.trim(),
+                city: enrollForm.city.trim(),
+                currentSpeed: parseInt(enrollForm.currentSpeed) || 0,
+                preferredLevel: enrollForm.preferredLevel,
+                status: 'new',
+                createdAt: new Date().toISOString(),
+            });
+            setSubmitted(true);
+        } catch (err) {
+            alert('Enrollment error: ' + err.message);
+        }
+        setSubmitting(false);
+    };
+
+    // Check for live match
+    useEffect(() => {
+        const unsub = onSnapshot(doc(db, 'settings', 'playground'), snap => {
+            if (snap.exists()) {
+                const s = snap.data();
+                setIsLiveNow(s.status === 'active' || s.status === 'countdown');
+            }
+        });
+        return () => unsub();
+    }, []);
+
+    // Get next upcoming event
+    useEffect(() => {
+        const unsub = onSnapshot(collection(db, 'events'), snap => {
+            const now = Date.now();
+            const upcoming = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                .filter(e => {
+                    if (e.published === false || e.status === 'completed' || e.status === 'cancelled' || !e.eventDate) return false;
+                    const eventMs = new Date(`${e.eventDate}T${e.eventTime || '00:00'}`).getTime();
+                    return !isNaN(eventMs) && eventMs >= now - 30 * 60 * 1000;
+                })
+                .sort((a, b) => new Date(`${a.eventDate}T${a.eventTime || '00:00'}`).getTime() - new Date(`${b.eventDate}T${b.eventTime || '00:00'}`).getTime());
+            setNextEvent(upcoming[0] || null);
+        });
+        return () => unsub();
+    }, []);
 
     return (
         <div style={{ minHeight: '100vh' }}>
@@ -70,23 +130,40 @@ export default function Landing() {
                     India's most trusted institute management platform.
                 </p>
 
-                {/* CTA Buttons */}
-                <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', justifyContent: 'center' }}>
-                    <Link to="/practice" className="btn btn-primary btn-lg" style={{ fontSize: '16px' }}>
-                        <FiType /> Start Practicing
+                {/* Live Match Indicator */}
+                {isLiveNow && (
+                    <Link to="/live" style={{
+                        display: 'inline-flex', alignItems: 'center', gap: '8px',
+                        padding: '10px 24px', borderRadius: 'var(--radius-full)',
+                        background: 'rgba(239,68,68,0.1)', border: '2px solid rgba(239,68,68,0.4)',
+                        color: '#ef4444', fontWeight: 800, fontSize: '14px', textDecoration: 'none',
+                        marginBottom: '20px', animation: 'pulse 2s infinite',
+                    }}>
+                        <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#ef4444', animation: 'pulse 1.5s infinite' }} />
+                        🔴 LIVE NOW — Watch Competition
                     </Link>
-                    {!adminMode && (
-                        <Link to="/enroll" className="btn btn-lg" style={{
+                )}
+
+                {/* CTA Buttons */}
+                <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center' }}>
+                    <button
+                        onClick={() => setShowEnrollModal(true)}
+                        className="btn btn-lg"
+                        style={{
                             fontSize: '16px', background: 'linear-gradient(135deg, #10b981, #059669)',
-                            color: '#fff', border: 'none', padding: '14px 28px',
-                            borderRadius: 'var(--radius-full)', fontWeight: 700,
-                            display: 'inline-flex', alignItems: 'center', gap: '8px', textDecoration: 'none',
-                        }}>
-                            <FiUserPlus /> Enroll Now
-                        </Link>
-                    )}
-                    <Link to="/live" className="btn btn-secondary btn-lg" style={{ fontSize: '16px' }}>
-                        <FiRadio /> Watch Live
+                            color: '#fff', border: 'none', padding: '14px 32px',
+                            borderRadius: 'var(--radius-full)', fontWeight: 800,
+                            display: 'inline-flex', alignItems: 'center', gap: '8px',
+                            boxShadow: '0 4px 20px rgba(16,185,129,0.35)', cursor: 'pointer'
+                        }}
+                    >
+                        <FiUserPlus size={20} /> Enroll Now
+                    </button>
+                    <Link to="/live" className="btn btn-secondary btn-lg" style={{ fontSize: '16px', display: 'inline-flex', alignItems: 'center', gap: '8px', borderRadius: 'var(--radius-full)' }}>
+                        <FiRadio size={18} style={{ color: isLiveNow ? '#ef4444' : 'inherit' }} /> Watch Live
+                    </Link>
+                    <Link to="/practice" className="btn btn-primary btn-lg" style={{ fontSize: '16px', borderRadius: 'var(--radius-full)' }}>
+                        <FiType size={18} /> Start Practicing
                     </Link>
                     {adminMode && (
                         <Link to="/admin" className="btn btn-lg" style={{
@@ -95,7 +172,7 @@ export default function Landing() {
                             borderRadius: 'var(--radius-full)', fontWeight: 700,
                             display: 'inline-flex', alignItems: 'center', gap: '8px', textDecoration: 'none',
                         }}>
-                            <FiActivity /> Admin Dashboard
+                            <FiActivity size={18} /> Admin Dashboard
                         </Link>
                     )}
                 </div>
@@ -118,6 +195,34 @@ export default function Landing() {
                         </div>
                     ))}
                 </div>
+
+                {/* Next Event Card */}
+                {nextEvent && !adminMode && (
+                    <div className="glass-card" style={{
+                        marginTop: '32px', maxWidth: '600px', marginLeft: 'auto', marginRight: 'auto',
+                        display: 'flex', alignItems: 'center', gap: '16px', padding: '18px 24px',
+                        border: '1px solid rgba(251,191,36,0.3)',
+                        background: 'linear-gradient(135deg, rgba(251,191,36,0.05), transparent)',
+                    }}>
+                        <div style={{
+                            width: '48px', height: '48px', borderRadius: 'var(--radius-md)',
+                            background: 'rgba(251,191,36,0.15)', color: '#f59e0b',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                        }}>
+                            <FiCalendar size={22} />
+                        </div>
+                        <div style={{ flex: 1, textAlign: 'left' }}>
+                            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--rank-gold)', textTransform: 'uppercase', marginBottom: '2px' }}>⏳ Next Competition</div>
+                            <div style={{ fontWeight: 800, fontSize: '15px' }}>{nextEvent.title}</div>
+                            <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                                {nextEvent.eventDate} {nextEvent.eventTime ? `at ${nextEvent.eventTime}` : ''} • ₹{nextEvent.prize || 0} Prize
+                            </div>
+                        </div>
+                        <Link to={`/events?register=${nextEvent.id}`} className="btn btn-sm btn-primary" style={{ flexShrink: 0, background: 'linear-gradient(135deg, #10b981, #059669)', border: 'none', padding: '8px 16px', color: '#fff', fontWeight: 700 }}>
+                            <FiUserPlus style={{ marginRight: '4px' }} /> Enroll Now <FiArrowRight style={{ marginLeft: '4px' }} />
+                        </Link>
+                    </div>
+                )}
             </section>
 
             {/* ── Features ── */}
@@ -169,23 +274,149 @@ export default function Landing() {
             </section>
 
             {/* ── CTA ── */}
-            {!adminMode && (
-                <section style={{ padding: '60px 24px', textAlign: 'center' }}>
-                    <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '28px', fontWeight: 800, marginBottom: '16px' }}>
-                        Ready to test your typing speed?
-                    </h2>
-                    <p style={{ color: 'var(--text-secondary)', marginBottom: '24px' }}>
-                        No registration needed! Start practicing right now, or enroll for competitions.
-                    </p>
-                    <div style={{ display: 'flex', gap: '16px', justifyContent: 'center', flexWrap: 'wrap' }}>
-                        <Link to="/enroll" className="btn btn-lg" style={{ fontSize: '16px', padding: '16px 40px', background: 'linear-gradient(135deg, #10b981, #059669)', color: '#fff', border: 'none', borderRadius: 'var(--radius-full)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '8px', textDecoration: 'none' }}>
-                            <FiUserPlus /> Enroll Now
-                        </Link>
-                        <Link to="/practice" className="btn btn-primary btn-lg" style={{ fontSize: '16px', padding: '16px 40px' }}>
-                            Start Typing Now <FiArrowRight />
-                        </Link>
+            <section style={{ padding: '60px 24px', textAlign: 'center' }}>
+                <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '28px', fontWeight: 800, marginBottom: '16px' }}>
+                    Ready to test your typing speed?
+                </h2>
+                <p style={{ color: 'var(--text-secondary)', marginBottom: '24px' }}>
+                    No registration needed! Start practicing right now, or enroll for competitions.
+                </p>
+                <div style={{ display: 'flex', gap: '16px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                    <button onClick={() => setShowEnrollModal(true)} className="btn btn-lg" style={{ fontSize: '16px', padding: '16px 40px', background: 'linear-gradient(135deg, #10b981, #059669)', color: '#fff', border: 'none', borderRadius: 'var(--radius-full)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                        <FiUserPlus /> Enroll Now
+                    </button>
+                    <Link to="/practice" className="btn btn-primary btn-lg" style={{ fontSize: '16px', padding: '16px 40px' }}>
+                        Start Typing Now <FiArrowRight />
+                    </Link>
+                </div>
+            </section>
+
+            {/* ════════════════════ STUDENT ENROLLMENT MODAL ════════════════════ */}
+            {showEnrollModal && (
+                <div className="modal-overlay" onClick={() => setShowEnrollModal(false)}>
+                    <div className="modal" onClick={e => e.stopPropagation()} style={{
+                        maxWidth: '540px', width: '100%', maxHeight: '90vh', overflowY: 'auto',
+                        background: 'var(--bg-glass)', backdropFilter: 'blur(24px)',
+                        border: '1px solid var(--bg-glass-border)', borderRadius: '24px',
+                        padding: '32px', boxShadow: '0 25px 60px rgba(0,0,0,0.35)'
+                    }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+                            <div>
+                                <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: '22px', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    📝 Student Enrollment
+                                </h2>
+                                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: '4px 0 0 0' }}>
+                                    Submit your details to join competitions & get your Student Login ID
+                                </p>
+                            </div>
+                            <button onClick={() => setShowEnrollModal(false)} className="btn-icon"><FiX size={20} /></button>
+                        </div>
+
+                        {submitted ? (
+                            <div style={{ textAlign: 'center', padding: '24px 12px' }}>
+                                <div style={{ fontSize: '64px', marginBottom: '12px' }}>🎉</div>
+                                <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '24px', fontWeight: 800, color: 'var(--accent-success)', marginBottom: '8px' }}>
+                                    Enrollment Submitted Successfully!
+                                </h3>
+                                <p style={{ color: 'var(--text-secondary)', fontSize: '14px', lineHeight: 1.6, marginBottom: '20px' }}>
+                                    Thank you, <strong>{enrollForm.name}</strong>! Your application has been sent directly to the Admin.
+                                    Admin will review your application in the <strong>Enrollment Manager</strong> and assign your official Student ID & Password.
+                                </p>
+                                <button onClick={() => { setSubmitted(false); setShowEnrollModal(false); }} className="btn btn-primary" style={{ width: '100%' }}>
+                                    Done / Close
+                                </button>
+                            </div>
+                        ) : (
+                            <form onSubmit={handleEnrollSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                                <div className="form-group">
+                                    <label className="input-label" style={{ fontWeight: 700 }}>Full Name *</label>
+                                    <input
+                                        type="text"
+                                        required
+                                        className="input"
+                                        placeholder="e.g. Rahul Sharma"
+                                        value={enrollForm.name}
+                                        onChange={e => setEnrollForm(p => ({ ...p, name: e.target.value }))}
+                                    />
+                                </div>
+
+                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+                                    <div className="form-group">
+                                        <label className="input-label" style={{ fontWeight: 700 }}>Phone Number *</label>
+                                        <input
+                                            type="tel"
+                                            required
+                                            className="input"
+                                            placeholder="10-digit mobile number"
+                                            value={enrollForm.phone}
+                                            onChange={e => setEnrollForm(p => ({ ...p, phone: e.target.value }))}
+                                        />
+                                    </div>
+
+                                    <div className="form-group">
+                                        <label className="input-label" style={{ fontWeight: 700 }}>Email Address</label>
+                                        <input
+                                            type="email"
+                                            className="input"
+                                            placeholder="yourname@gmail.com"
+                                            value={enrollForm.email}
+                                            onChange={e => setEnrollForm(p => ({ ...p, email: e.target.value }))}
+                                        />
+                                    </div>
+                                </div>
+
+                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+                                    <div className="form-group">
+                                        <label className="input-label" style={{ fontWeight: 700 }}>City / Institute</label>
+                                        <input
+                                            type="text"
+                                            className="input"
+                                            placeholder="e.g. Delhi / Apex Academy"
+                                            value={enrollForm.city}
+                                            onChange={e => setEnrollForm(p => ({ ...p, city: e.target.value }))}
+                                        />
+                                    </div>
+
+                                    <div className="form-group">
+                                        <label className="input-label" style={{ fontWeight: 700 }}>Current Speed (WPM)</label>
+                                        <input
+                                            type="number"
+                                            className="input"
+                                            placeholder="e.g. 35"
+                                            value={enrollForm.currentSpeed}
+                                            onChange={e => setEnrollForm(p => ({ ...p, currentSpeed: e.target.value }))}
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="form-group">
+                                    <label className="input-label" style={{ fontWeight: 700 }}>Preferred Level / Goal</label>
+                                    <select
+                                        className="input"
+                                        value={enrollForm.preferredLevel}
+                                        onChange={e => setEnrollForm(p => ({ ...p, preferredLevel: e.target.value }))}
+                                    >
+                                        <option value="beginner">Beginner (&lt; 30 WPM)</option>
+                                        <option value="intermediate">Intermediate (30 - 60 WPM)</option>
+                                        <option value="advanced">Advanced (60+ WPM)</option>
+                                        <option value="competition">Championship Competitor</option>
+                                    </select>
+                                </div>
+
+                                <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end', marginTop: '12px' }}>
+                                    <button type="button" onClick={() => setShowEnrollModal(false)} className="btn btn-secondary">
+                                        Cancel
+                                    </button>
+                                    <button type="submit" disabled={submitting} className="btn btn-primary" style={{
+                                        background: 'linear-gradient(135deg, #10b981, #059669)', border: 'none', padding: '12px 28px', fontWeight: 800
+                                    }}>
+                                        {submitting ? 'Submitting...' : 'Submit Enrollment Application'}
+                                    </button>
+                                </div>
+                            </form>
+                        )}
                     </div>
-                </section>
+                </div>
             )}
 
             {/* ── Footer ── */}

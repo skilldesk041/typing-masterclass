@@ -35,6 +35,10 @@ export default function PlaygroundControl() {
     const [selectedAuditParticipant, setSelectedAuditParticipant] = useState(null);
     const [reviewLoading, setReviewLoading] = useState(false);
     const [studentPickerSearch, setStudentPickerSearch] = useState('');
+    const [winnerDeclareMode, setWinnerDeclareMode] = useState(false);
+    const [payoutDate, setPayoutDate] = useState(new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10));
+    const [declareProcessing, setDeclareProcessing] = useState(false);
+    const [declareMsg, setDeclareMsg] = useState('');
 
     const instituteId = userData?.instituteId || '';
 
@@ -196,37 +200,85 @@ export default function PlaygroundControl() {
                     finished: p.finished || false,
                 })),
                 endedAt: new Date().toISOString(),
+                winnerDeclared: false,
             });
         } catch (err) {
             console.error('Error saving competition history:', err);
         }
+        // Show winner declaration panel
+        setWinnerDeclareMode(true);
+    };
 
-        // Save winner to winners collection
-        if (participants.length > 0) {
-            const winner = participants[0];
-            try {
+    // Declare Winners with certificates, payout date, and publish to Hall of Fame
+    const declareWinners = async () => {
+        if (participants.length === 0) {
+            setDeclareMsg('❌ No participants to declare winners from.');
+            return;
+        }
+        setDeclareProcessing(true);
+        setDeclareMsg('');
+        try {
+            const sorted = [...participants].sort((a, b) => (b.score || 0) - (a.score || 0));
+            const allContendersSnapshot = sorted.map((p, i) => ({
+                rank: i + 1,
+                name: p.name,
+                studentId: p.studentId || p.id,
+                wpm: p.wpm || 0,
+                accuracy: p.accuracy || 0,
+                score: p.score || 0,
+                mistakes: p.mistakes || 0,
+                backspaceCount: p.backspaceCount || 0,
+                finished: p.finished || false,
+                prize: i < 3 ? Math.round((form.prize || 0) * [0.5, 0.3, 0.2][i]) : 0,
+            }));
+
+            const selectedBatch = batches.find(b => b.id === form.batchId);
+            const compTitle = `Live Competition – ${selectedBatch?.name || 'Open'} – ${new Date().toLocaleDateString('en-IN')}`;
+
+            // Create winner docs for top 3 (or fewer)
+            const podiumCount = Math.min(3, sorted.length);
+            for (let i = 0; i < podiumCount; i++) {
+                const p = sorted[i];
+                const prizeAmount = allContendersSnapshot[i]?.prize || 0;
+                const certId = `ZT-${new Date().getFullYear()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+
                 await addDoc(collection(db, 'winners'), {
-                    name: winner.name,
-                    studentId: winner.studentId || winner.id,
-                    wpm: winner.wpm || 0,
-                    accuracy: winner.accuracy || 0,
-                    score: winner.score || 0,
-                    mistakes: winner.mistakes || 0,
-                    prize: form.prize || 0,
+                    competitionTitle: compTitle,
+                    name: p.name,
+                    studentId: p.studentId || p.id,
+                    studentNameSnapshot: p.name,
+                    rank: i + 1,
+                    wpm: p.wpm || 0,
+                    accuracy: p.accuracy || 0,
+                    score: p.score || 0,
+                    mistakes: p.mistakes || 0,
+                    prize: prizeAmount,
+                    paymentStatus: 'pending',
+                    certificateId: certId,
+                    certificateStatus: 'issued',
+                    winnerStatus: 'published',
+                    winnerPublished: true,
+                    payoutDate: payoutDate,
                     difficulty: form.difficulty || 'medium',
                     duration: form.duration || 60,
                     batchId: form.batchId || '',
-                    batchName: batches.find(b => b.id === form.batchId)?.name || '',
+                    batchName: selectedBatch?.name || '',
                     totalParticipants: participants.length,
                     instituteId,
                     date: new Date().toISOString(),
-                    runnerUp: participants[1] ? { name: participants[1].name, wpm: participants[1].wpm, score: participants[1].score } : null,
-                    thirdPlace: participants[2] ? { name: participants[2].name, wpm: participants[2].wpm, score: participants[2].score } : null,
+                    publishedAt: new Date().toISOString(),
+                    allContendersSnapshot,
+                    runnerUp: sorted[1] ? { name: sorted[1].name, wpm: sorted[1].wpm, score: sorted[1].score } : null,
+                    thirdPlace: sorted[2] ? { name: sorted[2].name, wpm: sorted[2].wpm, score: sorted[2].score } : null,
                 });
-            } catch (err) {
-                console.error('Error saving winner:', err);
             }
+
+            setDeclareMsg(`✅ Winners declared! Top ${podiumCount} champions published to Hall of Fame.`);
+        } catch (err) {
+            console.error('Error declaring winners:', err);
+            setDeclareMsg('❌ Error declaring winners: ' + err.message);
         }
+        setDeclareProcessing(false);
     };
 
     const resetPlayground = async () => {
@@ -323,9 +375,14 @@ export default function PlaygroundControl() {
 
     return (
         <div className="page-container fade-in">
-            <button onClick={() => navigate('/admin')} className="btn btn-secondary" style={{ marginBottom: '24px' }}>
-                <FiArrowLeft /> Back
-            </button>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
+                <button onClick={() => navigate('/admin')} className="btn btn-secondary">
+                    <FiArrowLeft /> Back
+                </button>
+                <button onClick={() => navigate('/admin/winners')} className="btn btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <FiAward /> Winner Manager
+                </button>
+            </div>
 
             <div className="page-header">
                 <h1 className="page-title">🎮 Playground Control</h1>
@@ -743,6 +800,114 @@ export default function PlaygroundControl() {
                     </div>
                 )}
             </div>
+
+            {/* ══════ Winner Declaration Panel (shown after competition ends) ══════ */}
+            {(settings?.status === 'ended' || winnerDeclareMode) && participants.length > 0 && (
+                <div className="glass-card" style={{ marginTop: '24px', border: '2px solid rgba(251,191,36,0.3)', background: 'linear-gradient(180deg, rgba(251,191,36,0.04) 0%, transparent 100%)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '18px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                            🏆 Winner Declaration Panel
+                            <span style={{ padding: '4px 12px', borderRadius: 'var(--radius-full)', fontSize: '11px', fontWeight: 700, background: 'rgba(245,158,11,0.15)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.3)' }}>
+                                Competition Ended
+                            </span>
+                        </h3>
+                        <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                            <label style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-secondary)' }}>📅 Payout Date:</label>
+                            <input
+                                type="date"
+                                value={payoutDate}
+                                onChange={e => setPayoutDate(e.target.value)}
+                                className="glass-input"
+                                style={{ padding: '8px 14px', fontSize: '13px', width: '170px' }}
+                            />
+                        </div>
+                    </div>
+
+                    {declareMsg && (
+                        <div style={{
+                            padding: '12px 18px', borderRadius: 'var(--radius-md)', marginBottom: '16px', fontSize: '14px', fontWeight: 700,
+                            background: declareMsg.startsWith('✅') ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)',
+                            color: declareMsg.startsWith('✅') ? '#10b981' : '#ef4444',
+                            border: `1px solid ${declareMsg.startsWith('✅') ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'}`,
+                        }}>
+                            {declareMsg}
+                        </div>
+                    )}
+
+                    {/* Final Standings Table */}
+                    <div style={{ overflowX: 'auto', marginBottom: '20px' }}>
+                        <table className="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Rank</th>
+                                    <th>Student</th>
+                                    <th>WPM</th>
+                                    <th>Accuracy</th>
+                                    <th>Score</th>
+                                    <th>Mistakes</th>
+                                    <th>Prize (₹)</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {[...participants].sort((a, b) => (b.score || 0) - (a.score || 0)).map((p, i) => {
+                                    const prizeAmount = i < 3 ? Math.round((form.prize || 0) * [0.5, 0.3, 0.2][i]) : 0;
+                                    return (
+                                        <tr key={p.id} style={{ background: i < 3 ? `rgba(251,191,36,${0.08 - i * 0.02})` : 'transparent' }}>
+                                            <td style={{ fontWeight: 800, fontSize: '16px' }}>
+                                                {i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`}
+                                            </td>
+                                            <td>
+                                                <div style={{ fontWeight: 700 }}>{p.name}</div>
+                                                <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>{p.studentId || p.id}</div>
+                                            </td>
+                                            <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--accent-primary)' }}>{p.wpm || 0}</td>
+                                            <td style={{ fontFamily: 'var(--font-mono)' }}>{p.accuracy || 0}%</td>
+                                            <td style={{ fontWeight: 800, color: 'var(--rank-gold)' }}>{p.score || 0}</td>
+                                            <td style={{ fontFamily: 'var(--font-mono)', color: '#ef4444' }}>{p.mistakes || 0}</td>
+                                            <td style={{ fontWeight: 800, color: prizeAmount > 0 ? 'var(--accent-success)' : 'var(--text-muted)' }}>
+                                                {prizeAmount > 0 ? `₹${prizeAmount}` : '—'}
+                                            </td>
+                                            <td>
+                                                <span style={{
+                                                    padding: '3px 10px', borderRadius: 'var(--radius-full)', fontSize: '11px', fontWeight: 700,
+                                                    background: p.finished ? 'rgba(16,185,129,0.1)' : 'rgba(245,158,11,0.1)',
+                                                    color: p.finished ? '#10b981' : '#f59e0b',
+                                                }}>
+                                                    {p.finished ? '✅ Done' : '⏳ Pending'}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {/* Action Buttons */}
+                    <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', justifyContent: 'center' }}>
+                        <button
+                            onClick={declareWinners}
+                            disabled={declareProcessing || declareMsg.startsWith('✅')}
+                            className="btn btn-primary"
+                            style={{
+                                padding: '12px 32px', fontSize: '15px', fontWeight: 800,
+                                background: declareMsg.startsWith('✅') ? 'var(--accent-success)' : 'var(--accent-gradient)',
+                                opacity: declareProcessing ? 0.6 : 1,
+                            }}
+                        >
+                            {declareProcessing ? '⏳ Publishing...' : declareMsg.startsWith('✅') ? '✅ Published!' : '🏆 Declare Winners & Publish to Hall of Fame'}
+                        </button>
+                        <button
+                            onClick={() => { setWinnerDeclareMode(false); setDeclareMsg(''); resetPlayground(); }}
+                            className="btn btn-secondary"
+                            style={{ padding: '12px 24px' }}
+                        >
+                            <FiRefreshCw /> Reset & New Match
+                        </button>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

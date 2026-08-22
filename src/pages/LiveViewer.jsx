@@ -5,11 +5,123 @@ import { db } from '../lib/firebase';
 import {
     FiRadio, FiUsers, FiZap, FiTarget, FiAward, FiX, FiHash, FiClock,
     FiCalendar, FiDollarSign, FiArrowRight, FiPlay, FiCheckCircle, FiShield,
-    FiList, FiEye, FiAlertCircle
+    FiList, FiEye, FiAlertCircle, FiVolume2, FiVolumeX, FiActivity, FiTrendingUp
 } from 'react-icons/fi';
 import { isParticipantStale, calculateAuthoritativeTimer } from '../lib/serverTimer';
 import { formatINR, paiseToRupees } from '../lib/prizeEngine';
-import Seo from '../components/Seo';
+// ---------- Helper Component: WPM Velocity Sparkline Chart ----------
+function WpmSparkline({ history = [] }) {
+    if (!history || history.length < 2) {
+        return (
+            <div style={{ height: '60px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: '12px' }}>
+                Collecting speed velocity telemetry...
+            </div>
+        );
+    }
+    const maxWpm = Math.max(60, ...history.map(h => h.wpm || 0)) + 10;
+    const width = 480;
+    const height = 70;
+    const padding = 10;
+
+    const points = history.map((h, i) => {
+        const x = padding + (i / (history.length - 1)) * (width - 2 * padding);
+        const y = height - padding - ((h.wpm || 0) / maxWpm) * (height - 2 * padding);
+        return `${x},${y}`;
+    }).join(' ');
+
+    return (
+        <svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`} style={{ overflow: 'visible' }}>
+            <defs>
+                <linearGradient id="wpmGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="var(--accent-primary)" stopOpacity="0.4" />
+                    <stop offset="100%" stopColor="var(--accent-primary)" stopOpacity="0.0" />
+                </linearGradient>
+            </defs>
+            <polyline
+                fill="none"
+                stroke="var(--accent-primary)"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                points={points}
+            />
+            <polygon
+                fill="url(#wpmGrad)"
+                points={`${padding},${height - padding} ${points} ${width - padding},${height - padding}`}
+            />
+        </svg>
+    );
+}
+
+// ---------- Helper Component: Live Target Character Visualizer ----------
+function LiveCharacterVisualizer({ paragraph = '', charIndex = 0, charStates = [], progress = 0 }) {
+    if (!paragraph) {
+        return (
+            <div style={{ padding: '16px', background: 'var(--bg-input)', borderRadius: 'var(--radius-md)', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
+                Target paragraph telemetry unavailable
+            </div>
+        );
+    }
+    const chars = paragraph.split('');
+
+    return (
+        <div style={{ background: 'var(--bg-input)', padding: '16px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', marginBottom: '16px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <FiTarget style={{ color: 'var(--accent-primary)' }} /> REAL-TIME TYPING TEXT STREAM
+                </span>
+                <span style={{ color: 'var(--accent-primary)', fontFamily: 'var(--font-mono)', fontWeight: 800 }}>{progress}% COMPLETED</span>
+            </div>
+
+            {/* Visual Progress Bar */}
+            <div style={{ height: '6px', background: 'rgba(255,255,255,0.08)', borderRadius: '3px', overflow: 'hidden', marginBottom: '14px' }}>
+                <div style={{ height: '100%', width: `${progress}%`, background: 'linear-gradient(90deg, #6366f1, #10b981)', transition: 'width 0.3s ease' }} />
+            </div>
+
+            {/* Character Stream Display */}
+            <div style={{
+                fontFamily: 'var(--font-mono)', fontSize: '15px', lineHeight: '1.8', maxHeight: '160px', overflowY: 'auto',
+                whiteSpace: 'pre-wrap', wordBreak: 'break-word', padding: '12px', background: 'rgba(0,0,0,0.25)', borderRadius: '8px',
+                border: '1px solid rgba(255,255,255,0.05)'
+            }}>
+                {chars.map((ch, idx) => {
+                    let bg = 'transparent';
+                    let color = 'var(--text-muted)';
+                    let borderBottom = 'none';
+
+                    if (idx < charIndex) {
+                        const state = charStates[idx];
+                        if (state === 'incorrect') {
+                            color = '#ef4444';
+                            bg = 'rgba(239, 68, 68, 0.2)';
+                            borderBottom = '2px solid #ef4444';
+                        } else {
+                            color = '#10b981';
+                            bg = 'rgba(16, 185, 129, 0.15)';
+                        }
+                    } else if (idx === charIndex) {
+                        bg = 'var(--accent-primary)';
+                        color = '#ffffff';
+                    }
+
+                    return (
+                        <span key={idx} style={{
+                            backgroundColor: bg,
+                            color: color,
+                            borderBottom: borderBottom,
+                            padding: '1px 2px',
+                            borderRadius: idx === charIndex ? '2px' : '0px',
+                            boxShadow: idx === charIndex ? '0 0 10px rgba(99, 102, 241, 0.9)' : 'none',
+                            transition: 'all 0.1s ease',
+                        }}>
+                            {ch}
+                        </span>
+                    );
+                })}
+            </div>
+        </div>
+    );
+}
 
 export default function LiveViewer() {
     const { compId: routeCompId } = useParams();
@@ -50,9 +162,11 @@ export default function LiveViewer() {
     const isCountdown = settings?.status === 'countdown';
     const isMatchRunning = isLive || isCountdown;
 
-    // 2. Real-time Live Participants (STRICT: ONLY subscribed when match is actively running)
+    // 2. Real-time Live Participants
     useEffect(() => {
-        if (!isMatchRunning) {
+        const isEnded = settings?.status === 'ended';
+
+        if (!isMatchRunning && !isEnded) {
             setParticipants([]);
             setSelectedStudent(null);
             return;
@@ -71,7 +185,7 @@ export default function LiveViewer() {
         });
 
         return () => unsub();
-    }, [isMatchRunning, selectedStudent?.id]);
+    }, [isMatchRunning, selectedStudent?.id, settings?.status]);
 
     // 3. Load Next Eligible Upcoming Event (for empty live state)
     useEffect(() => {
@@ -122,45 +236,65 @@ export default function LiveViewer() {
         return () => clearInterval(timer);
     }, [nextEvent]);
 
-    // 5. Load Completed Prize Competitions for History Tab
+    // 5. Load Completed Competitions for History Tab (both competitions + competition_history)
     useEffect(() => {
         setLoadingHistory(true);
-        const q = query(
-            collection(db, 'competitions'),
-            where('isPrizeCompetition', '==', true),
-            where('status', '==', 'completed'),
-            limit(50)
-        );
 
-        const unsub = onSnapshot(q, (snap) => {
-            const list = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-                .sort((a, b) => (b.date || b.createdAt || '').localeCompare(a.date || a.createdAt || ''));
-            setCompletedPrizeComps(list);
-            setLoadingHistory(false);
-        }, (err) => {
-            console.error('Error fetching prize history:', err);
-            const fallbackQ = query(collection(db, 'competitions'), where('isPrizeCompetition', '==', true), limit(50));
-            getDocs(fallbackQ).then(snap => {
-                const list = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-                    .filter(c => c.status === 'completed' || c.status === 'ended')
-                    .sort((a, b) => (b.date || b.createdAt || '').localeCompare(a.date || a.createdAt || ''));
-                setCompletedPrizeComps(list);
+        // Listen to competition_history (playground sessions)
+        const unsub1 = onSnapshot(collection(db, 'competition_history'), (snap) => {
+            const historyList = snap.docs.map(d => ({
+                id: d.id,
+                ...d.data(),
+                _source: 'playground',
+                title: `Live Session – ${d.data().batchName || 'Open'} – ${d.data().difficulty || 'medium'}`,
+                status: 'completed',
+                date: d.data().endedAt || d.data().createdAt || '',
+                totalParticipants: d.data().participants?.length || 0,
+            }));
+
+            // Also fetch formal competitions
+            getDocs(collection(db, 'competitions')).then(compSnap => {
+                const compList = compSnap.docs.map(d => ({
+                    id: d.id,
+                    ...d.data(),
+                    _source: 'competition',
+                    totalParticipants: d.data().allContendersSnapshot?.length || d.data().participantCount || 0,
+                })).filter(c => c.status === 'completed' || c.status === 'ended');
+
+                const merged = [...compList, ...historyList]
+                    .sort((a, b) => (b.date || b.endedAt || '').localeCompare(a.date || a.endedAt || ''));
+                setCompletedPrizeComps(merged);
                 setLoadingHistory(false);
-            }).catch(() => setLoadingHistory(false));
+            }).catch(() => {
+                setCompletedPrizeComps(historyList);
+                setLoadingHistory(false);
+            });
         });
 
-        return () => unsub();
+        return () => unsub1();
     }, []);
 
     // Load specific competition results modal
     const handleOpenResults = async (comp) => {
         setViewingCompResults(comp);
         try {
-            const partSnap = await getDocs(collection(db, 'competitions', comp.id, 'participants'));
-            const parts = partSnap.docs.map(d => ({ id: d.id, ...d.data() }))
-                .sort((a, b) => (b.score || 0) - (a.score || 0))
-                .map((p, idx) => ({ ...p, rank: idx + 1 }));
-            setCompResultParticipants(parts);
+            if (comp._source === 'playground' && comp.participants) {
+                // Playground session – participants are embedded in the document
+                const parts = (comp.participants || [])
+                    .sort((a, b) => (b.score || 0) - (a.score || 0))
+                    .map((p, idx) => ({ ...p, id: p.id || p.studentId || `p-${idx}`, rank: idx + 1 }));
+                setCompResultParticipants(parts);
+            } else if (comp.allContendersSnapshot) {
+                // Competition with embedded snapshot
+                setCompResultParticipants(comp.allContendersSnapshot.map((p, idx) => ({ ...p, id: p.studentId || `p-${idx}`, rank: idx + 1 })));
+            } else {
+                // Formal competition with sub-collection
+                const partSnap = await getDocs(collection(db, 'competitions', comp.id, 'participants'));
+                const parts = partSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+                    .sort((a, b) => (b.score || 0) - (a.score || 0))
+                    .map((p, idx) => ({ ...p, rank: idx + 1 }));
+                setCompResultParticipants(parts);
+            }
         } catch (err) {
             console.error('Error loading comp participants:', err);
         }
@@ -319,6 +453,118 @@ export default function LiveViewer() {
                                 </table>
                             </div>
                         </>
+                    ) : settings?.status === 'ended' && participants.length > 0 ? (
+                        /* 🏁 COMPETITION JUST ENDED → SHOW FINAL FROZEN RESULTS */
+                        <>
+                            {/* Ended Banner */}
+                            <div className="glass-card" style={{
+                                marginBottom: '24px', textAlign: 'center',
+                                border: '2px solid rgba(245,158,11,0.3)',
+                                background: 'linear-gradient(180deg, rgba(245,158,11,0.06) 0%, transparent 100%)',
+                                padding: '28px 24px',
+                            }}>
+                                <div style={{ fontSize: '40px', marginBottom: '8px' }}>🏁</div>
+                                <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '24px', fontWeight: 900, marginBottom: '8px' }}>
+                                    Competition Just Ended!
+                                </h2>
+                                <p style={{ color: 'var(--text-secondary)', fontSize: '14px', maxWidth: '500px', margin: '0 auto' }}>
+                                    Final results are below. Admin will declare official winners shortly.
+                                </p>
+                            </div>
+
+                            {/* Final Stats Cards */}
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '16px', marginBottom: '24px' }}>
+                                {[
+                                    { icon: <FiUsers size={20} />, value: participants.length, label: 'Total Contenders', color: '#7c3aed' },
+                                    { icon: <FiCheckCircle size={20} />, value: participants.filter(p => p.finished).length, label: 'Completed', color: '#10b981' },
+                                    { icon: <FiZap size={20} />, value: `${topWpm} WPM`, label: 'Top Velocity', color: '#2563eb' },
+                                    { icon: <FiTarget size={20} />, value: `${avgAcc}%`, label: 'Avg Accuracy', color: '#059669' },
+                                    { icon: <FiAward size={20} />, value: `${avgWpm} WPM`, label: 'Average Speed', color: '#d97706' },
+                                ].map((s, i) => (
+                                    <div key={i} className="glass-card" style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 18px' }}>
+                                        <div style={{
+                                            width: '40px', height: '40px', borderRadius: 'var(--radius-md)',
+                                            background: `${s.color}15`, color: s.color, display: 'flex', alignItems: 'center', justifyContent: 'center'
+                                        }}>{s.icon}</div>
+                                        <div>
+                                            <div className="stat-value" style={{ fontSize: '20px', fontWeight: 800 }}>{s.value}</div>
+                                            <div className="stat-label" style={{ fontSize: '11px', fontWeight: 600 }}>{s.label}</div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+
+                            {/* Final Podium */}
+                            {participants.length >= 3 && (
+                                <div className="podium" style={{ marginBottom: '28px' }}>
+                                    {[1, 0, 2].map(idx => {
+                                        const p = participants[idx];
+                                        if (!p) return null;
+                                        const places = ['first', 'second', 'third'];
+                                        const emojis = ['🥇', '🥈', '🥉'];
+                                        return (
+                                            <div key={idx} className="podium-place" onClick={() => setSelectedStudent(p)} style={{ cursor: 'pointer' }}>
+                                                <div className="avatar" style={{ fontSize: '16px' }}>{p.name?.charAt(0)?.toUpperCase() || '?'}</div>
+                                                <div style={{ fontWeight: 700, fontSize: '14px', textAlign: 'center' }}>{p.name}</div>
+                                                <div className={`podium-block ${places[idx]}`}>
+                                                    <div style={{ fontSize: '28px' }}>{emojis[idx]}</div>
+                                                    <div style={{ fontFamily: 'var(--font-display)', fontSize: '20px', fontWeight: 800, marginTop: '4px' }}>{p.wpm || 0}</div>
+                                                    <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>WPM</div>
+                                                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', fontWeight: 700, color: 'var(--rank-gold)' }}>{p.score || 0} pts</div>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+
+                            {/* Final Frozen Leaderboard Table */}
+                            <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
+                                <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--bg-glass-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '15px' }}>🏁 Final Standings</h3>
+                                    <span style={{ padding: '4px 12px', borderRadius: 'var(--radius-full)', fontSize: '11px', fontWeight: 700, background: 'rgba(245,158,11,0.15)', color: '#f59e0b' }}>FROZEN</span>
+                                </div>
+                                <table className="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Rank</th>
+                                            <th>Student</th>
+                                            <th>WPM</th>
+                                            <th>Accuracy</th>
+                                            <th>Score</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {participants.map(p => (
+                                            <tr key={p.id} onClick={() => setSelectedStudent(p)} style={{ cursor: 'pointer' }}>
+                                                <td style={{ fontWeight: 800 }}>
+                                                    {p.rank === 1 ? '🥇' : p.rank === 2 ? '🥈' : p.rank === 3 ? '🥉' : `#${p.rank}`}
+                                                </td>
+                                                <td>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                        <div className="avatar" style={{ width: '28px', height: '28px', fontSize: '11px' }}>{p.name?.[0]}</div>
+                                                        <span style={{ fontWeight: 700 }}>{p.name}</span>
+                                                    </div>
+                                                </td>
+                                                <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--accent-primary)' }}>{p.wpm || 0}</td>
+                                                <td style={{ fontFamily: 'var(--font-mono)' }}>{p.accuracy || 0}%</td>
+                                                <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, color: 'var(--rank-gold)' }}>{p.score || 0}</td>
+                                                <td>
+                                                    <span style={{
+                                                        padding: '3px 10px', borderRadius: 'var(--radius-full)', fontSize: '11px', fontWeight: 700,
+                                                        background: p.finished ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)',
+                                                        color: p.finished ? '#10b981' : '#ef4444',
+                                                    }}>
+                                                        {p.finished ? '✅ Done' : '❌ DNF'}
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </>
                     ) : (
                         /* 🔴 NO ACTIVE COMPETITION → NO LEADERBOARD / PODIUM / PARTICIPANTS → SHOW NEXT ELIGIBLE EVENT */
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
@@ -413,7 +659,7 @@ export default function LiveViewer() {
 
                                     {/* Action Buttons */}
                                     <div style={{ display: 'flex', gap: '14px', justifyContent: 'center', flexWrap: 'wrap' }}>
-                                        <Link to="/events" className="btn btn-primary btn-lg" style={{ padding: '12px 28px', fontSize: '15px' }}>
+                                        <Link to={nextEvent ? `/events?register=${nextEvent.id}` : "/events?register=open"} className="btn btn-primary btn-lg" style={{ padding: '12px 28px', fontSize: '15px' }}>
                                             <FiPlay /> Join / Register for Championship
                                         </Link>
                                         <Link to="/playground" className="btn btn-secondary btn-lg" style={{ padding: '12px 28px', fontSize: '15px' }}>
@@ -582,56 +828,108 @@ export default function LiveViewer() {
                 </div>
             )}
 
-            {/* ════════════════════ STUDENT DETAIL MODAL ════════════════════ */}
+            {/* ════════════════════ COMPETITOR SPOTLIGHT & LIVE REPLAY OVERLAY ════════════════════ */}
             {selectedStudent && (
                 <div style={{
-                    position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', zIndex: 1100,
+                    position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(10px)', zIndex: 1100,
                     display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px'
                 }}>
-                    <div className="glass-card" style={{ maxWidth: '440px', width: '100%', padding: '24px', position: 'relative' }}>
-                        <button onClick={() => setSelectedStudent(null)} className="btn-icon" style={{ position: 'absolute', right: '14px', top: '14px' }}>
-                            <FiX size={18} />
+                    <div className="glass-card fade-in" style={{ maxWidth: '680px', width: '100%', padding: '24px', position: 'relative', maxHeight: '90vh', overflowY: 'auto' }}>
+                        <button onClick={() => setSelectedStudent(null)} className="btn-icon" style={{ position: 'absolute', right: '16px', top: '16px' }}>
+                            <FiX size={20} />
                         </button>
 
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '18px' }}>
-                            <div className="avatar avatar-lg" style={{ fontSize: '20px' }}>
-                                {selectedStudent.name?.[0]?.toUpperCase()}
-                            </div>
-                            <div>
-                                <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '18px', margin: 0 }}>
-                                    {selectedStudent.name}
-                                </h3>
-                                <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                    <span>Rank #{selectedStudent.rank || 1}</span>
-                                    <span>•</span>
-                                    <span style={{ color: 'var(--accent-success)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                                        <FiShield /> Verified
-                                    </span>
+                        {/* Modal Header */}
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginBottom: '20px', paddingBottom: '14px', borderBottom: '1px solid var(--border-color)' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                                <div className="avatar avatar-lg" style={{ fontSize: '22px', background: 'linear-gradient(135deg, #6366f1, #a855f7)', fontWeight: 800 }}>
+                                    {selectedStudent.name?.[0]?.toUpperCase()}
+                                </div>
+                                <div>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '20px', margin: 0 }}>
+                                            {selectedStudent.name}
+                                        </h3>
+                                        <span className="badge badge-primary" style={{ fontSize: '11px' }}>
+                                            Rank #{selectedStudent.rank || 1}
+                                        </span>
+                                    </div>
+                                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                        <span>ID: {selectedStudent.studentId || selectedStudent.id}</span>
+                                        <span>•</span>
+                                        <span style={{ color: selectedStudent.finished ? 'var(--accent-success)' : '#ef4444', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                            {selectedStudent.finished ? <FiCheckCircle /> : <FiRadio className="pulse" />}
+                                            {selectedStudent.finished ? 'FINISHED MATCH' : 'LIVE TYPING STREAM'}
+                                        </span>
+                                    </div>
                                 </div>
                             </div>
                         </div>
 
-                        <div className="grid-3" style={{ gap: '10px', marginBottom: '16px' }}>
-                            <div style={{ textAlign: 'center', padding: '12px', background: 'var(--bg-input)', borderRadius: 'var(--radius-md)' }}>
-                                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>SPEED</div>
-                                <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--accent-primary)', fontFamily: 'var(--font-mono)' }}>{selectedStudent.wpm || 0}</div>
+                        {/* PANE 1: TARGET TEXT CHARACTER STREAM VISUALIZER */}
+                        <LiveCharacterVisualizer
+                            paragraph={settings?.paragraph || ''}
+                            charIndex={selectedStudent.charIndex || 0}
+                            charStates={selectedStudent.charStates || []}
+                            progress={selectedStudent.progress || 0}
+                        />
+
+                        {/* PANE 2: REAL-TIME TELEMETRY DASHBOARD */}
+                        <div style={{ marginBottom: '16px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                                <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                    <FiActivity style={{ color: 'var(--accent-primary)' }} /> WPM VELOCITY CURVE
+                                </span>
+                                <span style={{ fontSize: '14px', fontWeight: 800, color: 'var(--accent-primary)', fontFamily: 'var(--font-mono)' }}>
+                                    {selectedStudent.wpm || 0} WPM
+                                </span>
                             </div>
-                            <div style={{ textAlign: 'center', padding: '12px', background: 'var(--bg-input)', borderRadius: 'var(--radius-md)' }}>
+                            <div style={{ background: 'var(--bg-input)', padding: '12px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
+                                <WpmSparkline history={selectedStudent.wpmHistory || []} />
+                            </div>
+                        </div>
+
+                        {/* Key Stats Grid */}
+                        <div className="grid-3" style={{ gap: '12px', marginBottom: '16px' }}>
+                            <div style={{ textAlign: 'center', padding: '12px', background: 'var(--bg-input)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
                                 <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>ACCURACY</div>
-                                <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--accent-success)', fontFamily: 'var(--font-mono)' }}>{selectedStudent.accuracy || 0}%</div>
+                                <div style={{ fontSize: '22px', fontWeight: 800, color: (selectedStudent.accuracy || 0) >= 95 ? 'var(--accent-success)' : 'var(--accent-warning)', fontFamily: 'var(--font-mono)', marginTop: '2px' }}>
+                                    {selectedStudent.accuracy || 0}%
+                                </div>
                             </div>
-                            <div style={{ textAlign: 'center', padding: '12px', background: 'var(--bg-input)', borderRadius: 'var(--radius-md)' }}>
-                                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>PRIZE</div>
-                                <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--rank-gold)', fontFamily: 'var(--font-mono)' }}>
-                                    {selectedStudent.prize ? `₹${selectedStudent.prize}` : '₹0'}
+                            <div style={{ textAlign: 'center', padding: '12px', background: 'var(--bg-input)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
+                                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>MISTAKES</div>
+                                <div style={{ fontSize: '22px', fontWeight: 800, color: '#ef4444', fontFamily: 'var(--font-mono)', marginTop: '2px' }}>
+                                    {selectedStudent.mistakes || 0}
+                                </div>
+                            </div>
+                            <div style={{ textAlign: 'center', padding: '12px', background: 'var(--bg-input)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
+                                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>BACKSPACES</div>
+                                <div style={{ fontSize: '22px', fontWeight: 800, color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', marginTop: '2px' }}>
+                                    {selectedStudent.backspaceCount || 0}
                                 </div>
                             </div>
                         </div>
 
-                        <div style={{ fontSize: '12px', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '6px', padding: '12px', background: 'var(--bg-input)', borderRadius: 'var(--radius-md)' }}>
-                            <div>Mistakes: <strong>{selectedStudent.mistakes || 0}</strong></div>
-                            <div>Backspaces: <strong>{selectedStudent.backspaceCount || 0}</strong></div>
-                            <div>Status: <strong style={{ color: 'var(--accent-success)' }}>Run Verified</strong></div>
+                        {/* Anti-Cheat & Telemetry Health */}
+                        <div style={{
+                            padding: '12px 16px', background: 'var(--bg-input)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)',
+                            display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px'
+                        }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <FiShield style={{ color: (selectedStudent.antiCheatRiskScore || 0) > 50 ? '#ef4444' : 'var(--accent-success)', fontSize: '18px' }} />
+                                <div>
+                                    <div style={{ fontSize: '12px', fontWeight: 700 }}>ANTI-CHEAT VERIFICATION</div>
+                                    <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                                        {(selectedStudent.antiCheatRiskScore || 0) > 50 ? 'Suspicious Keystroke Pattern Detected' : 'Clean & Verified Keystroke Stream'}
+                                    </div>
+                                </div>
+                            </div>
+                            <div style={{ textAlign: 'right' }}>
+                                <span className={`badge ${selectedStudent.antiCheatSeverity === 'HIGH' ? 'badge-danger' : selectedStudent.antiCheatSeverity === 'MEDIUM' ? 'badge-warning' : 'badge-success'}`} style={{ fontSize: '11px' }}>
+                                    Risk Score: {selectedStudent.antiCheatRiskScore || 0}% ({selectedStudent.antiCheatSeverity || 'LOW'})
+                                </span>
+                            </div>
                         </div>
                     </div>
                 </div>

@@ -38,6 +38,7 @@ export default function Navbar() {
         { to: '/admin/batches', icon: <FiPackage size={18} />, label: 'Batches' },
         { to: '/admin/playground', icon: <FiPlay size={18} />, label: 'Playground Control' },
         { to: '/admin/events', icon: <FiCalendar size={18} />, label: 'Event Manager' },
+        { to: '/admin/winners', icon: <FiAward size={18} />, label: 'Winner Manager' },
         { to: '/admin/enrollments', icon: <FiClipboard size={18} />, label: 'Enrollments' },
         { to: '/admin/analytics', icon: <FiBarChart2 size={18} />, label: 'Analytics' },
         { to: '/admin/competition-reports', icon: <FiFileText size={18} />, label: 'Reports' },

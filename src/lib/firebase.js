@@ -5,13 +5,13 @@ import { getAnalytics, isSupported } from 'firebase/analytics';
 import { getFunctions, connectFunctionsEmulator } from 'firebase/functions';
 
 const firebaseConfig = {
-    apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "AIzaSyAJL_-EmG7DoGrcMHXMAxTTm-EhYTlDILk",
-    authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "z-typers.firebaseapp.com",
-    projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "z-typers",
-    storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || "z-typers.firebasestorage.app",
-    messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "396185675685",
-    appId: import.meta.env.VITE_FIREBASE_APP_ID || "1:396185675685:web:c4d482554df28f1478aa4c",
-    measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || "G-475SHT0G4W",
+    apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "AIzaSyC5WVfLTx8LgF0HS2bTjqN85XREVMstNjU",
+    authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "ztypers-testing.firebaseapp.com",
+    projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "ztypers-testing",
+    storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || "ztypers-testing.firebasestorage.app",
+    messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "756104828958",
+    appId: import.meta.env.VITE_FIREBASE_APP_ID || "1:756104828958:web:4601fd8a7b5ff645dd760f",
+    measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || "G-GFJHYNDJHG",
 };
 
 const app = initializeApp(firebaseConfig);
