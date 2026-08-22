@@ -9,6 +9,7 @@ import {
 } from 'react-icons/fi';
 import { isParticipantStale, calculateAuthoritativeTimer } from '../lib/serverTimer';
 import { formatINR, paiseToRupees } from '../lib/prizeEngine';
+import Seo from '../components/Seo';
 // ---------- Helper Component: WPM Velocity Sparkline Chart ----------
 function WpmSparkline({ history = [] }) {
     if (!history || history.length < 2) {
