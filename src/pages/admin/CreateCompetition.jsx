@@ -102,38 +102,106 @@ export default function CreateCompetition() {
     };
 
     return (
-        <div className="page-container fade-in">
-            <button onClick={() => navigate('/admin')} className="btn btn-secondary" style={{ marginBottom: '24px' }}>
+        <div className="page-container fade-in" style={{ maxWidth: '960px', margin: '0 auto' }}>
+            <button onClick={() => navigate('/admin')} className="btn btn-secondary" style={{
+                marginBottom: '24px', background: '#ffffff', border: '1.5px solid #cbd5e1',
+                color: '#334155', borderRadius: '12px', padding: '10px 18px', fontWeight: 600
+            }}>
                 <FiArrowLeft /> Back to Dashboard
             </button>
 
-            <div className="page-header">
-                <h1 className="page-title">🆕 Create Competition</h1>
-                <p className="page-subtitle">Set up a new typing challenge — when you start it, all students will compete simultaneously</p>
-            </div>
-
-            {error && (
+            <div style={{
+                background: '#ffffff',
+                border: '1px solid #e2e8f0',
+                borderRadius: '24px',
+                boxShadow: '0 20px 40px -15px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(15, 23, 42, 0.04)',
+                overflow: 'hidden',
+            }}>
+                {/* Header */}
                 <div style={{
-                    padding: '14px 18px', borderRadius: 'var(--radius-md)', marginBottom: '20px',
-                    background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)',
-                    color: 'var(--accent-danger)', fontSize: '13px', fontWeight: 500, lineHeight: 1.6,
+                    padding: '24px 32px',
+                    borderBottom: '1px solid #f1f5f9',
+                    background: '#ffffff',
+                    display: 'flex', alignItems: 'center', gap: '16px',
                 }}>
-                    {error}
+                    <div style={{
+                        width: '46px', height: '46px', borderRadius: '14px',
+                        background: 'linear-gradient(135deg, rgba(37, 99, 235, 0.1) 0%, rgba(79, 70, 229, 0.15) 100%)',
+                        border: '1px solid rgba(79, 70, 229, 0.2)',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        color: '#2563eb', flexShrink: 0,
+                    }}>
+                        <FiClock size={24} />
+                    </div>
+                    <div>
+                        <h1 style={{
+                            fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '22px',
+                            color: '#0f172a', margin: 0, letterSpacing: '-0.02em',
+                        }}>
+                            Create Competition Challenge
+                        </h1>
+                        <p style={{ fontSize: '13.5px', color: '#64748b', margin: '3px 0 0 0', fontWeight: 500 }}>
+                            Set up a new typing challenge — when you start it, all students will compete simultaneously
+                        </p>
+                    </div>
                 </div>
-            )}
 
-            <div className="glass-card" style={{ maxWidth: '700px' }}>
-                <form onSubmit={handleSubmit}>
-                    <div className="form-group">
-                        <label className="input-label"><FiType style={{ marginRight: '6px' }} />Competition Title</label>
-                        <input type="text" className="input" placeholder="e.g., February Speed Challenge 2026"
-                            value={form.title} onChange={e => update('title', e.target.value)} required />
+                {error && (
+                    <div style={{
+                        margin: '20px 32px 0 32px',
+                        padding: '14px 18px', borderRadius: '12px',
+                        background: '#fef2f2', border: '1px solid #fecaca',
+                        color: '#ef4444', fontSize: '13.5px', fontWeight: 600,
+                    }}>
+                        {error}
+                    </div>
+                )}
+
+                <form onSubmit={handleSubmit} style={{
+                    padding: '32px',
+                    display: 'flex', flexDirection: 'column', gap: '22px',
+                    background: '#ffffff',
+                }}>
+                    {/* Title */}
+                    <div>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13.5px', fontWeight: 700, color: '#1e293b', marginBottom: '7px' }}>
+                            <FiType size={14} style={{ color: '#2563eb' }} />
+                            Competition Title <span style={{ color: '#ef4444' }}>*</span>
+                        </label>
+                        <input
+                            type="text"
+                            placeholder="e.g., February Speed Challenge 2026"
+                            value={form.title}
+                            onChange={e => update('title', e.target.value)}
+                            required
+                            style={{
+                                width: '100%', height: '46px', padding: '0 16px',
+                                borderRadius: '12px', background: '#ffffff',
+                                border: '1.5px solid #cbd5e1', fontSize: '15px', color: '#0f172a',
+                                outline: 'none', transition: 'all 0.2s ease',
+                            }}
+                            onFocus={e => { e.target.style.borderColor = '#2563eb'; e.target.style.boxShadow = '0 0 0 3.5px rgba(37, 99, 235, 0.15)'; }}
+                            onBlur={e => { e.target.style.borderColor = '#cbd5e1'; e.target.style.boxShadow = 'none'; }}
+                        />
                     </div>
 
-                    <div className="form-row">
-                        <div className="form-group">
-                            <label className="input-label"><FiClock style={{ marginRight: '6px' }} />Duration</label>
-                            <select className="input" value={form.duration} onChange={e => update('duration', e.target.value)}>
+                    {/* Duration & Date */}
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }}>
+                        <div>
+                            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13.5px', fontWeight: 700, color: '#1e293b', marginBottom: '7px' }}>
+                                <FiClock size={14} style={{ color: '#2563eb' }} />
+                                Duration (minutes) <span style={{ color: '#ef4444' }}>*</span>
+                            </label>
+                            <select
+                                value={form.duration}
+                                onChange={e => update('duration', e.target.value)}
+                                style={{
+                                    width: '100%', height: '46px', padding: '0 16px',
+                                    borderRadius: '12px', background: '#ffffff',
+                                    border: '1.5px solid #cbd5e1', fontSize: '15px', color: '#0f172a',
+                                    outline: 'none', cursor: 'pointer',
+                                }}
+                            >
                                 <option value={15}>15 seconds</option>
                                 <option value={30}>30 seconds</option>
                                 <option value={60}>1 minute</option>
@@ -141,46 +209,111 @@ export default function CreateCompetition() {
                                 <option value={300}>5 minutes</option>
                                 <option value={600}>10 minutes</option>
                             </select>
+                            
+                            {/* Duration info */}
+                            <div style={{
+                                background: '#eff6ff', border: '1px solid #bfdbfe',
+                                borderRadius: '10px', padding: '8px 12px', marginTop: '6px',
+                                fontSize: '12px', color: '#1e40af',
+                            }}>
+                                💡 Total time participants have to complete the test.
+                            </div>
                         </div>
-                        <div className="form-group">
-                            <label className="input-label">📅 Date</label>
-                            <input type="date" className="input" value={form.date} onChange={e => update('date', e.target.value)} />
+
+                        <div>
+                            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13.5px', fontWeight: 700, color: '#1e293b', marginBottom: '7px' }}>
+                                📅 Date
+                            </label>
+                            <input
+                                type="date"
+                                value={form.date}
+                                onChange={e => update('date', e.target.value)}
+                                style={{
+                                    width: '100%', height: '46px', padding: '0 16px',
+                                    borderRadius: '12px', background: '#ffffff',
+                                    border: '1.5px solid #cbd5e1', fontSize: '15px', color: '#0f172a',
+                                    outline: 'none',
+                                }}
+                            />
                         </div>
                     </div>
 
-                    <div className="form-row">
-                        <div className="form-group">
-                            <label className="input-label"><FiDollarSign style={{ marginRight: '6px' }} />Prize Amount (₹)</label>
-                            <input type="number" className="input" placeholder="e.g., 500"
-                                value={form.prize} onChange={e => update('prize', e.target.value)} />
+                    {/* Prize & Entry Fee */}
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }}>
+                        <div>
+                            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13.5px', fontWeight: 700, color: '#1e293b', marginBottom: '7px' }}>
+                                <FiDollarSign size={14} style={{ color: '#2563eb' }} />
+                                Prize Pool (₹)
+                            </label>
+                            <input
+                                type="number"
+                                placeholder="0"
+                                value={form.prize}
+                                onChange={e => update('prize', e.target.value)}
+                                style={{
+                                    width: '100%', height: '46px', padding: '0 16px',
+                                    borderRadius: '12px', background: '#ffffff',
+                                    border: '1.5px solid #cbd5e1', fontSize: '15px', color: '#0f172a',
+                                }}
+                            />
                         </div>
-                        <div className="form-group">
-                            <label className="input-label">💰 Entry Fee (₹)</label>
-                            <input type="number" className="input" placeholder="e.g., 50 (0 = free)"
-                                value={form.entryFee} onChange={e => update('entryFee', e.target.value)} />
+
+                        <div>
+                            <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '13.5px', fontWeight: 700, color: '#1e293b', marginBottom: '7px' }}>
+                                <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                    <FiCreditCard size={14} style={{ color: '#2563eb' }} />
+                                    Entry Fee (₹)
+                                </span>
+                                {(Number(form.entryFee) === 0 || !form.entryFee) && (
+                                    <span style={{ fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '9999px', background: '#ecfdf5', color: '#059669' }}>
+                                        ✨ FREE
+                                    </span>
+                                )}
+                            </label>
+                            <input
+                                type="number"
+                                placeholder="0 = Free"
+                                value={form.entryFee}
+                                onChange={e => update('entryFee', e.target.value)}
+                                style={{
+                                    width: '100%', height: '46px', padding: '0 16px',
+                                    borderRadius: '12px', background: '#ffffff',
+                                    border: '1.5px solid #cbd5e1', fontSize: '15px', color: '#0f172a',
+                                }}
+                            />
                         </div>
                     </div>
 
                     {/* Backspace Toggle */}
-                    <div className="form-group">
-                        <label className="input-label"><FiDelete style={{ marginRight: '6px' }} />Backspace</label>
+                    <div style={{
+                        padding: '16px', background: '#f8fafc',
+                        border: '1px solid #e2e8f0', borderRadius: '14px',
+                    }}>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13.5px', fontWeight: 700, color: '#1e293b', marginBottom: '8px' }}>
+                            <FiDelete size={14} style={{ color: '#2563eb' }} /> Backspace Behavior
+                        </label>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
                             <button type="button" className={`toggle-switch ${form.backspaceEnabled ? 'active' : ''}`}
                                 onClick={() => update('backspaceEnabled', !form.backspaceEnabled)}>
                                 <div className="toggle-knob" />
                             </button>
-                            <span style={{ fontSize: '14px', color: 'var(--text-secondary)' }}>
+                            <span style={{ fontSize: '13.5px', color: form.backspaceEnabled ? '#059669' : '#dc2626', fontWeight: 600 }}>
                                 {form.backspaceEnabled
-                                    ? '✅ Students CAN use backspace to correct mistakes'
-                                    : '❌ Students CANNOT use backspace — no corrections allowed'}
+                                    ? '✓ Students CAN use backspace to correct mistakes'
+                                    : '✕ Students CANNOT use backspace — mistakes cannot be undone'}
                             </span>
                         </div>
                     </div>
 
-                    {/* ── Target Selection ── */}
-                    <div className="form-group">
-                        <label className="input-label"><FiFilter style={{ marginRight: '6px' }} />Target Participants</label>
-                        <div style={{ display: 'flex', gap: '6px', marginBottom: '12px' }}>
+                    {/* Target Selection */}
+                    <div style={{
+                        padding: '16px', background: '#f8fafc',
+                        border: '1px solid #e2e8f0', borderRadius: '14px',
+                    }}>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13.5px', fontWeight: 700, color: '#1e293b', marginBottom: '10px' }}>
+                            <FiFilter size={14} style={{ color: '#2563eb' }} /> Target Participants
+                        </label>
+                        <div style={{ display: 'flex', gap: '10px', marginBottom: '12px', flexWrap: 'wrap' }}>
                             {[
                                 { id: 'all', label: '🌐 All Students', desc: 'Open to everyone' },
                                 { id: 'batch', label: '📦 By Batch', desc: 'Select specific batches' },
@@ -188,100 +321,118 @@ export default function CreateCompetition() {
                             ].map(m => (
                                 <button key={m.id} type="button" onClick={() => setTargetMode(m.id)}
                                     style={{
-                                        flex: 1, padding: '12px 8px', borderRadius: 'var(--radius-md)', cursor: 'pointer',
-                                        border: targetMode === m.id ? '2px solid var(--accent-primary)' : '1px solid var(--bg-glass-border)',
-                                        background: targetMode === m.id ? 'var(--accent-gradient-light)' : 'var(--bg-input)',
-                                        textAlign: 'center', transition: 'all 0.2s ease',
+                                        flex: 1, minWidth: '160px', padding: '12px', borderRadius: '12px', cursor: 'pointer',
+                                        border: targetMode === m.id ? '2px solid #2563eb' : '1px solid #cbd5e1',
+                                        background: targetMode === m.id ? '#eff6ff' : '#ffffff',
+                                        textAlign: 'center', transition: 'all 0.15s ease',
                                     }}>
-                                    <div style={{ fontSize: '13px', fontWeight: 700, color: targetMode === m.id ? 'var(--accent-primary)' : 'var(--text-primary)' }}>{m.label}</div>
-                                    <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '2px' }}>{m.desc}</div>
+                                    <div style={{ fontSize: '13.5px', fontWeight: 700, color: targetMode === m.id ? '#2563eb' : '#1e293b' }}>{m.label}</div>
+                                    <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>{m.desc}</div>
                                 </button>
                             ))}
                         </div>
 
                         {/* Batch selector */}
                         {targetMode === 'batch' && (
-                            <div style={{ marginBottom: '12px' }}>
-                                <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '8px' }}>
+                            <div style={{ marginTop: '12px' }}>
+                                <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#475569', marginBottom: '8px' }}>
                                     Select batches ({selectedBatches.length} selected):
                                 </div>
-                                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                                     {batches.length === 0 ? (
-                                        <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>No batches found. Create batches from Student Manager first.</span>
+                                        <span style={{ fontSize: '12px', color: '#94a3b8' }}>No batches found. Create batches from Student Manager first.</span>
                                     ) : batches.map(b => (
                                         <button key={b.id} type="button" onClick={() => toggleBatch(b.id)}
                                             style={{
-                                                padding: '8px 16px', borderRadius: 'var(--radius-full)', cursor: 'pointer',
-                                                fontSize: '12px', fontWeight: 600, transition: 'all 0.2s ease',
-                                                background: selectedBatches.includes(b.id) ? 'var(--accent-primary)' : 'var(--bg-input)',
-                                                color: selectedBatches.includes(b.id) ? '#fff' : 'var(--text-secondary)',
-                                                border: selectedBatches.includes(b.id) ? '1px solid var(--accent-primary)' : '1px solid var(--bg-glass-border)',
+                                                padding: '8px 16px', borderRadius: '9999px', cursor: 'pointer',
+                                                fontSize: '12.5px', fontWeight: 600, transition: 'all 0.15s ease',
+                                                background: selectedBatches.includes(b.id) ? '#2563eb' : '#ffffff',
+                                                color: selectedBatches.includes(b.id) ? '#ffffff' : '#334155',
+                                                border: selectedBatches.includes(b.id) ? '1px solid #2563eb' : '1px solid #cbd5e1',
                                             }}>
                                             {selectedBatches.includes(b.id) ? '✓ ' : ''}{b.name || b.id}
                                         </button>
                                     ))}
                                 </div>
-                                {selectedBatches.length > 0 && (
-                                    <div style={{ fontSize: '11px', color: 'var(--accent-success)', marginTop: '6px', fontWeight: 600 }}>
-                                        {filteredStudents.length} student(s) from selected batches
-                                    </div>
-                                )}
                             </div>
                         )}
 
                         {/* Student selector */}
                         {targetMode === 'students' && (
-                            <div style={{ marginBottom: '12px' }}>
-                                <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '8px' }}>
+                            <div style={{ marginTop: '12px' }}>
+                                <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#475569', marginBottom: '8px' }}>
                                     Select students ({selectedStudents.length} selected):
                                 </div>
-                                <div style={{ maxHeight: '200px', overflowY: 'auto', border: '1px solid var(--bg-glass-border)', borderRadius: 'var(--radius-md)', padding: '8px' }}>
+                                <div style={{ maxHeight: '180px', overflowY: 'auto', border: '1px solid #cbd5e1', borderRadius: '12px', background: '#ffffff', padding: '8px' }}>
                                     {students.length === 0 ? (
-                                        <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>No students found.</span>
+                                        <span style={{ fontSize: '12px', color: '#94a3b8' }}>No students found.</span>
                                     ) : students.map(s => (
                                         <label key={s.id}
                                             style={{
                                                 display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px',
-                                                borderRadius: 'var(--radius-sm)', cursor: 'pointer', transition: 'background 0.2s',
-                                                background: selectedStudents.includes(s.id) ? 'var(--accent-gradient-light)' : 'transparent',
-                                            }}
-                                            onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-hover)'}
-                                            onMouseLeave={e => e.currentTarget.style.background = selectedStudents.includes(s.id) ? 'var(--accent-gradient-light)' : 'transparent'}>
+                                                borderRadius: '8px', cursor: 'pointer', transition: 'background 0.15s',
+                                                background: selectedStudents.includes(s.id) ? '#eff6ff' : 'transparent',
+                                            }}>
                                             <input type="checkbox" checked={selectedStudents.includes(s.id)}
                                                 onChange={() => toggleStudent(s.id)}
-                                                style={{ accentColor: 'var(--accent-primary)', width: '16px', height: '16px' }} />
+                                                style={{ accentColor: '#2563eb', width: '16px', height: '16px' }} />
                                             <div>
-                                                <div style={{ fontWeight: 600, fontSize: '13px' }}>{s.name}</div>
-                                                <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{s.studentId} • {s.batch || 'No batch'}</div>
+                                                <div style={{ fontWeight: 600, fontSize: '13px', color: '#0f172a' }}>{s.name}</div>
+                                                <div style={{ fontSize: '11px', color: '#64748b' }}>{s.studentId} • {s.batch || 'No batch'}</div>
                                             </div>
                                         </label>
                                     ))}
-                                </div>
-                                <div style={{ display: 'flex', gap: '8px', marginTop: '6px' }}>
-                                    <button type="button" onClick={() => setSelectedStudents(students.map(s => s.id))}
-                                        className="btn btn-sm btn-secondary" style={{ fontSize: '11px' }}>Select All</button>
-                                    <button type="button" onClick={() => setSelectedStudents([])}
-                                        className="btn btn-sm btn-secondary" style={{ fontSize: '11px' }}>Deselect All</button>
                                 </div>
                             </div>
                         )}
                     </div>
 
-                    <div className="form-group">
+                    {/* Typing Paragraph */}
+                    <div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                            <label className="input-label" style={{ marginBottom: 0 }}><FiFileText style={{ marginRight: '6px' }} />Typing Paragraph</label>
-                            <button type="button" onClick={loadRandomParagraph} className="btn btn-sm btn-secondary">
-                                🎲 Random
+                            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13.5px', fontWeight: 700, color: '#1e293b' }}>
+                                <FiFileText size={14} style={{ color: '#2563eb' }} />
+                                Typing Paragraph
+                            </label>
+                            <button type="button" onClick={loadRandomParagraph} className="btn btn-sm btn-secondary" style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '4px 12px', fontSize: '12px', fontWeight: 600 }}>
+                                🎲 Random Paragraph
                             </button>
                         </div>
-                        <textarea className="input" placeholder="Enter the paragraph students will type, or click Random..."
-                            value={form.paragraph} onChange={e => update('paragraph', e.target.value)}
-                            style={{ minHeight: '160px' }} />
+                        <textarea
+                            placeholder="Enter the paragraph students will type, or click Random..."
+                            value={form.paragraph}
+                            onChange={e => update('paragraph', e.target.value)}
+                            rows={4}
+                            style={{
+                                width: '100%', minHeight: '140px', padding: '14px 16px',
+                                borderRadius: '12px', background: '#ffffff',
+                                border: '1.5px solid #cbd5e1', fontSize: '14.5px', color: '#0f172a',
+                                outline: 'none', lineHeight: 1.6,
+                            }}
+                            onFocus={e => { e.target.style.borderColor = '#2563eb'; e.target.style.boxShadow = '0 0 0 3.5px rgba(37, 99, 235, 0.15)'; }}
+                            onBlur={e => { e.target.style.borderColor = '#cbd5e1'; e.target.style.boxShadow = 'none'; }}
+                        />
                     </div>
 
-                    <button type="submit" className="btn btn-primary btn-lg" disabled={loading} style={{ width: '100%' }}>
-                        {loading ? 'Creating...' : <><FiSave /> Create Competition</>}
-                    </button>
+                    {/* Actions */}
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '10px', paddingTop: '18px', borderTop: '1px solid #f1f5f9' }}>
+                        <button type="button" onClick={() => navigate('/admin')} className="btn btn-secondary" style={{
+                            height: '46px', padding: '0 24px', borderRadius: '12px', background: '#ffffff',
+                            border: '1.5px solid #cbd5e1', color: '#334155', fontWeight: 600
+                        }}>
+                            Cancel
+                        </button>
+                        <button type="submit" disabled={loading} style={{
+                            height: '46px', padding: '0 28px', borderRadius: '12px',
+                            background: 'linear-gradient(135deg, #2563eb 0%, #4f46e5 100%)',
+                            color: '#ffffff', fontSize: '15px', fontWeight: 700,
+                            border: 'none', cursor: loading ? 'not-allowed' : 'pointer',
+                            display: 'inline-flex', alignItems: 'center', gap: '8px',
+                            boxShadow: '0 4px 14px rgba(37, 99, 235, 0.35)',
+                        }}>
+                            {loading ? 'Creating...' : <><FiSave /> Create Competition</>}
+                        </button>
+                    </div>
                 </form>
             </div>
         </div>

@@ -17,6 +17,7 @@ import Results from './pages/Results';
 import Practice from './pages/Practice';
 import Playground from './pages/Playground';
 import LiveViewer from './pages/LiveViewer';
+import LiveDashboard from './pages/LiveDashboard';
 import Winners from './pages/Winners';
 import About from './pages/About';
 import Enroll from './pages/Enroll';
@@ -79,6 +80,8 @@ export default function App() {
       if (snap.exists()) {
         setMaintenance(snap.data());
       }
+    }, (err) => {
+      // Gracefully ignore or log maintenance error
     });
     return () => unsub();
   }, []);
@@ -99,6 +102,7 @@ export default function App() {
         <Route path="/playground" element={<Playground />} />
         <Route path="/live" element={<LiveViewer />} />
         <Route path="/live/:compId" element={<LiveViewer />} />
+        <Route path="/live/dashboard" element={<LiveDashboard />} />
         <Route path="/leaderboard" element={<Leaderboard />} />
         <Route path="/leaderboard/:compId" element={<Leaderboard />} />
         <Route path="/results/:compId" element={<Results />} />

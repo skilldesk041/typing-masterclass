@@ -461,68 +461,128 @@ export default function UpcomingEvents() {
 
             {/* ════════════════════ MANUAL UPI REGISTRATION MODAL ════════════════════ */}
             {enrollTarget && (
-                <div className="modal-overlay" onClick={() => setEnrollTarget(null)}>
-                    <div className="modal" onClick={e => e.stopPropagation()} style={{
-                        maxWidth: '560px', width: '100%', maxHeight: '90vh', overflowY: 'auto',
-                        background: 'var(--bg-glass)', backdropFilter: 'blur(24px)',
-                        border: '1px solid var(--bg-glass-border)', borderRadius: '20px',
-                        padding: '28px', boxShadow: '0 25px 60px rgba(0,0,0,0.35)',
+                <div style={{
+                    position: 'fixed', inset: 0, zIndex: 9999,
+                    background: 'rgba(15, 23, 42, 0.75)', backdropFilter: 'blur(8px)',
+                    display: 'flex', justifyContent: 'center', alignItems: 'center',
+                    padding: '24px 16px', animation: 'fadeIn 0.2s ease-out',
+                }} onClick={() => setEnrollTarget(null)}>
+                    <div onClick={e => e.stopPropagation()} style={{
+                        maxWidth: '620px', width: '100%', maxHeight: '92vh', overflowY: 'auto',
+                        background: '#ffffff',
+                        border: '1px solid #e2e8f0', borderRadius: '24px',
+                        boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.25), 0 0 0 1px rgba(15, 23, 42, 0.05)',
+                        overflow: 'hidden', animation: 'scaleUp 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
                     }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
-                            <div>
-                                <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '20px', margin: 0 }}>
-                                    📝 Tournament Registration
-                                </h2>
-                                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: '4px 0 0 0' }}>
-                                    {enrollTarget.title}
-                                </p>
+                        {/* Header */}
+                        <div style={{
+                            padding: '22px 28px', borderBottom: '1px solid #f1f5f9',
+                            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                            background: '#ffffff',
+                        }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                                <div style={{
+                                    width: '44px', height: '44px', borderRadius: '14px',
+                                    background: 'linear-gradient(135deg, rgba(37, 99, 235, 0.1) 0%, rgba(79, 70, 229, 0.15) 100%)',
+                                    border: '1px solid rgba(79, 70, 229, 0.2)',
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                    color: '#2563eb', flexShrink: 0,
+                                }}>
+                                    <FiAward size={22} />
+                                </div>
+                                <div>
+                                    <h2 style={{
+                                        fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '20px',
+                                        color: '#0f172a', margin: 0, letterSpacing: '-0.02em',
+                                    }}>
+                                        Tournament Registration
+                                    </h2>
+                                    <p style={{ fontSize: '13px', color: '#64748b', margin: '3px 0 0 0', fontWeight: 500 }}>
+                                        {enrollTarget.title}
+                                    </p>
+                                </div>
                             </div>
-                            <button onClick={() => setEnrollTarget(null)} className="btn-icon"><FiX size={18} /></button>
+                            <button
+                                onClick={() => setEnrollTarget(null)}
+                                type="button"
+                                style={{
+                                    width: '36px', height: '36px', borderRadius: '50%',
+                                    border: '1px solid #e2e8f0', background: '#f8fafc',
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                    color: '#64748b', cursor: 'pointer',
+                                }}
+                            >
+                                <FiX size={18} />
+                            </button>
                         </div>
 
                         {enrollMsg && (
                             <div style={{
-                                padding: '10px 14px', background: 'rgba(239,68,68,0.15)', color: '#ef4444',
-                                borderRadius: 'var(--radius-md)', marginBottom: '16px', fontSize: '13px', fontWeight: 700
+                                margin: '18px 28px 0 28px',
+                                padding: '12px 16px', background: '#fef2f2', color: '#ef4444',
+                                border: '1px solid #fecaca', borderRadius: '12px', fontSize: '13px', fontWeight: 600,
                             }}>
                                 {enrollMsg}
                             </div>
                         )}
 
-                        <form onSubmit={handleSubmitRegistration}>
-                            <div className="form-group">
-                                <label className="input-label">Participant Full Name *</label>
+                        <form onSubmit={handleSubmitRegistration} style={{ padding: '24px 28px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
+                            <div>
+                                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13.5px', fontWeight: 700, color: '#1e293b', marginBottom: '7px' }}>
+                                    <FiUsers size={14} style={{ color: '#2563eb' }} />
+                                    Participant Full Name <span style={{ color: '#ef4444' }}>*</span>
+                                </label>
                                 <input
                                     type="text"
-                                    className="input"
                                     placeholder="Enter your full name"
                                     value={enrollForm.name}
                                     onChange={e => setEnrollForm(prev => ({ ...prev, name: e.target.value }))}
                                     required
+                                    style={{
+                                        width: '100%', height: '44px', padding: '0 16px',
+                                        borderRadius: '12px', background: '#ffffff',
+                                        border: '1.5px solid #cbd5e1', fontSize: '14.5px', color: '#0f172a',
+                                        outline: 'none',
+                                    }}
                                 />
                             </div>
 
-                            <div className="form-row">
-                                <div className="form-group" style={{ flex: 1 }}>
-                                    <label className="input-label">WhatsApp / Mobile Number *</label>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
+                                <div>
+                                    <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13.5px', fontWeight: 700, color: '#1e293b', marginBottom: '7px' }}>
+                                        <FiSmartphone size={14} style={{ color: '#2563eb' }} />
+                                        WhatsApp / Mobile Number <span style={{ color: '#ef4444' }}>*</span>
+                                    </label>
                                     <input
                                         type="tel"
-                                        className="input"
                                         placeholder="e.g. 9876543210"
                                         value={enrollForm.phone}
                                         onChange={e => setEnrollForm(prev => ({ ...prev, phone: e.target.value }))}
                                         required
+                                        style={{
+                                            width: '100%', height: '44px', padding: '0 16px',
+                                            borderRadius: '12px', background: '#ffffff',
+                                            border: '1.5px solid #cbd5e1', fontSize: '14.5px', color: '#0f172a',
+                                            outline: 'none',
+                                        }}
                                     />
                                 </div>
 
-                                <div className="form-group" style={{ flex: 1 }}>
-                                    <label className="input-label">Email Address (Optional)</label>
+                                <div>
+                                    <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13.5px', fontWeight: 700, color: '#1e293b', marginBottom: '7px' }}>
+                                        Email Address (Optional)
+                                    </label>
                                     <input
                                         type="email"
-                                        className="input"
                                         placeholder="yourname@gmail.com"
                                         value={enrollForm.email}
                                         onChange={e => setEnrollForm(prev => ({ ...prev, email: e.target.value }))}
+                                        style={{
+                                            width: '100%', height: '44px', padding: '0 16px',
+                                            borderRadius: '12px', background: '#ffffff',
+                                            border: '1.5px solid #cbd5e1', fontSize: '14.5px', color: '#0f172a',
+                                            outline: 'none',
+                                        }}
                                     />
                                 </div>
                             </div>
@@ -530,38 +590,45 @@ export default function UpcomingEvents() {
                             {/* Manual UPI Payment Box if Paid Event */}
                             {Number(enrollTarget.entryFee) > 0 ? (
                                 <div style={{
-                                    padding: '18px', background: 'rgba(124,58,237,0.08)',
-                                    border: '1px solid rgba(124,58,237,0.25)', borderRadius: 'var(--radius-lg)',
-                                    marginBottom: '20px'
+                                    padding: '20px', background: '#f8fafc',
+                                    border: '1px solid #e2e8f0', borderRadius: '16px',
                                 }}>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                                        <span style={{ fontWeight: 800, fontSize: '14px', color: 'var(--accent-primary)' }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+                                        <span style={{ fontWeight: 800, fontSize: '14.5px', color: '#1e293b', display: 'flex', alignItems: 'center', gap: '6px' }}>
                                             💳 Manual UPI Payment
                                         </span>
-                                        <span style={{ fontWeight: 900, fontSize: '18px', color: 'var(--accent-success)' }}>
+                                        <span style={{
+                                            fontWeight: 800, fontSize: '15px', color: '#059669',
+                                            background: '#ecfdf5', padding: '3px 10px', borderRadius: '9999px',
+                                            border: '1px solid #a7f3d0'
+                                        }}>
                                             Fee: ₹{enrollTarget.entryFee}
                                         </span>
                                     </div>
 
                                     {/* Admin UPI Details */}
-                                    <div style={{ marginBottom: '14px', background: 'var(--bg-input)', padding: '12px', borderRadius: 'var(--radius-md)' }}>
-                                        <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '4px' }}>Pay directly to UPI ID:</div>
+                                    <div style={{ marginBottom: '14px', background: '#ffffff', padding: '14px', borderRadius: '12px', border: '1px solid #cbd5e1' }}>
+                                        <div style={{ fontSize: '11.5px', color: '#64748b', marginBottom: '4px', fontWeight: 600 }}>Pay directly to UPI ID:</div>
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                            <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, fontSize: '15px', color: 'var(--text-primary)' }}>
+                                            <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, fontSize: '15px', color: '#0f172a' }}>
                                                 {enrollTarget.upiId || 'academy@upi'}
                                             </span>
                                             <button
                                                 type="button"
                                                 onClick={() => handleCopyUpi(enrollTarget.upiId || 'academy@upi')}
-                                                className="btn btn-secondary btn-sm"
-                                                style={{ padding: '4px 10px', fontSize: '11px' }}
+                                                style={{
+                                                    padding: '5px 12px', fontSize: '12px', fontWeight: 600,
+                                                    borderRadius: '8px', border: '1px solid #cbd5e1',
+                                                    background: '#f8fafc', color: '#334155', cursor: 'pointer',
+                                                    display: 'inline-flex', alignItems: 'center', gap: '4px'
+                                                }}
                                             >
-                                                {copiedUpi ? <><FiCheck /> Copied</> : <><FiCopy /> Copy UPI</>}
+                                                {copiedUpi ? <><FiCheck style={{ color: '#059669' }} /> Copied</> : <><FiCopy /> Copy UPI</>}
                                             </button>
                                         </div>
                                         {enrollTarget.payeeName && (
-                                            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                                                Name: <strong>{enrollTarget.payeeName}</strong>
+                                            <div style={{ fontSize: '12px', color: '#475569', marginTop: '6px' }}>
+                                                Receiver Name: <strong>{enrollTarget.payeeName}</strong>
                                             </div>
                                         )}
                                     </div>
@@ -569,19 +636,21 @@ export default function UpcomingEvents() {
                                     {/* Admin QR Code if present */}
                                     {enrollTarget.qrCodeUrl && (
                                         <div style={{ textAlign: 'center', marginBottom: '16px' }}>
-                                            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '6px' }}>Scan QR Code with any UPI App (GPay / PhonePe / Paytm):</div>
+                                            <div style={{ fontSize: '12px', color: '#475569', marginBottom: '8px', fontWeight: 600 }}>
+                                                Scan QR Code with any UPI App (GPay / PhonePe / Paytm):
+                                            </div>
                                             <img
                                                 src={enrollTarget.qrCodeUrl}
                                                 alt="UPI QR Code"
-                                                style={{ maxWidth: '180px', maxHeight: '180px', borderRadius: '8px', border: '2px solid var(--accent-primary)', background: '#fff', padding: '6px' }}
+                                                style={{ maxWidth: '170px', maxHeight: '170px', borderRadius: '12px', border: '2px solid #2563eb', background: '#fff', padding: '6px', boxShadow: '0 4px 12px rgba(0,0,0,0.08)' }}
                                             />
                                         </div>
                                     )}
 
                                     {/* Screenshot Upload Requirement */}
-                                    <div className="form-group" style={{ marginBottom: '12px' }}>
-                                        <label className="input-label" style={{ color: 'var(--accent-warning)', fontWeight: 800 }}>
-                                            📸 Upload Payment Screenshot (Mandatory) *
+                                    <div style={{ marginBottom: '12px' }}>
+                                        <label style={{ fontSize: '12.5px', color: '#b45309', fontWeight: 800, marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                            <FiImage size={14} /> Upload Payment Screenshot (Mandatory) *
                                         </label>
                                         <input
                                             type="file"
@@ -592,43 +661,65 @@ export default function UpcomingEvents() {
                                         />
                                         {enrollForm.screenshotUrl && (
                                             <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                <img src={enrollForm.screenshotUrl} alt="Preview" style={{ width: '40px', height: '40px', borderRadius: '4px', objectFit: 'cover' }} />
-                                                <span style={{ fontSize: '12px', color: 'var(--accent-success)', fontWeight: 700 }}>✓ Screenshot attached</span>
+                                                <img src={enrollForm.screenshotUrl} alt="Preview" style={{ width: '40px', height: '40px', borderRadius: '6px', objectFit: 'cover', border: '1px solid #cbd5e1' }} />
+                                                <span style={{ fontSize: '12px', color: '#059669', fontWeight: 700 }}>✓ Screenshot attached</span>
                                             </div>
                                         )}
                                     </div>
 
                                     {/* UTR Reference Input */}
-                                    <div className="form-group" style={{ marginBottom: '12px' }}>
-                                        <label className="input-label">UTR / UPI Ref Number (12 Digits)</label>
+                                    <div>
+                                        <label style={{ fontSize: '12.5px', fontWeight: 700, color: '#334155', marginBottom: '6px', display: 'block' }}>
+                                            UTR / UPI Ref Number (12 Digits)
+                                        </label>
                                         <input
                                             type="text"
-                                            className="input"
                                             placeholder="e.g. 328491823902"
                                             value={enrollForm.utrNumber}
                                             onChange={e => setEnrollForm(prev => ({ ...prev, utrNumber: e.target.value }))}
-                                            style={{ fontFamily: 'var(--font-mono)' }}
+                                            style={{
+                                                width: '100%', height: '40px', padding: '0 12px',
+                                                borderRadius: '8px', border: '1px solid #cbd5e1',
+                                                fontFamily: 'var(--font-mono)', fontSize: '13.5px',
+                                            }}
                                         />
                                     </div>
-
-                                    {/* WhatsApp Notice */}
-                                    {enrollTarget.whatsappPhone && (
-                                        <div style={{ fontSize: '12px', color: 'var(--text-secondary)', background: 'rgba(16,185,129,0.1)', padding: '8px 12px', borderRadius: 'var(--radius-sm)' }}>
-                                            📱 Payment screenshot is number par WhatsApp karein: <strong>{enrollTarget.whatsappPhone}</strong>
-                                        </div>
-                                    )}
                                 </div>
                             ) : (
-                                <div style={{ padding: '14px', background: 'rgba(16,185,129,0.1)', borderRadius: 'var(--radius-md)', marginBottom: '18px', color: '#10b981', fontWeight: 700, fontSize: '13px' }}>
-                                    ✓ Free Event — Instant official confirmation upon registration.
+                                <div style={{
+                                    padding: '14px 18px', background: '#ecfdf5', borderRadius: '12px',
+                                    border: '1px solid #a7f3d0', color: '#059669', fontWeight: 700, fontSize: '13.5px',
+                                    display: 'flex', alignItems: 'center', gap: '8px'
+                                }}>
+                                    <FiCheckCircle size={16} /> Free Tournament — Instant confirmation upon registration.
                                 </div>
                             )}
 
-                            <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
-                                <button type="button" onClick={() => setEnrollTarget(null)} className="btn btn-secondary">
+                            {/* Footer */}
+                            <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end', paddingTop: '12px', borderTop: '1px solid #f1f5f9' }}>
+                                <button
+                                    type="button"
+                                    onClick={() => setEnrollTarget(null)}
+                                    style={{
+                                        height: '44px', padding: '0 20px', borderRadius: '12px',
+                                        background: '#ffffff', border: '1.5px solid #cbd5e1',
+                                        color: '#334155', fontWeight: 600, cursor: 'pointer'
+                                    }}
+                                >
                                     Cancel
                                 </button>
-                                <button type="submit" disabled={enrolling} className="btn btn-primary" style={{ minWidth: '160px' }}>
+                                <button
+                                    type="submit"
+                                    disabled={enrolling}
+                                    style={{
+                                        height: '44px', padding: '0 24px', borderRadius: '12px',
+                                        background: 'linear-gradient(135deg, #2563eb 0%, #4f46e5 100%)',
+                                        color: '#ffffff', fontWeight: 700, border: 'none',
+                                        cursor: enrolling ? 'not-allowed' : 'pointer',
+                                        display: 'inline-flex', alignItems: 'center', gap: '8px',
+                                        boxShadow: '0 4px 14px rgba(37, 99, 235, 0.35)',
+                                    }}
+                                >
                                     {enrolling ? 'Submitting...' : <><FiCheck /> Submit Registration</>}
                                 </button>
                             </div>

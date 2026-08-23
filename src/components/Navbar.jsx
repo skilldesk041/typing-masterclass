@@ -37,6 +37,7 @@ export default function Navbar() {
         { to: '/admin/students', icon: <FiUsers size={18} />, label: 'Students' },
         { to: '/admin/batches', icon: <FiPackage size={18} />, label: 'Batches' },
         { to: '/admin/playground', icon: <FiPlay size={18} />, label: 'Playground Control' },
+        { to: '/live/dashboard', icon: <FiActivity size={18} />, label: 'Live Dashboard' },
         { to: '/admin/events', icon: <FiCalendar size={18} />, label: 'Event Manager' },
         { to: '/admin/winners', icon: <FiAward size={18} />, label: 'Winner Manager' },
         { to: '/admin/enrollments', icon: <FiClipboard size={18} />, label: 'Enrollments' },

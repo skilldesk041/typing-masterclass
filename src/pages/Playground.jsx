@@ -505,16 +505,20 @@ export default function Playground() {
         };
 
         updateTimer();
-        const interval = setInterval(updateTimer, 250);
+        const interval = setInterval(updateTimer, 1000);
         return () => clearInterval(interval);
     }, [typingActive, settings?.startedAt, settings?.duration]);
 
     const keystrokeLogRef = useRef([]);
     const wpmHistoryRef = useRef([]);
+    const accuracyHistoryRef = useRef([]);
+    const peakWpmRef = useRef(0);
+    const broadcastCycleRef = useRef(0);
 
     // Live stats update & Adaptive Telemetry Broadcaster (500ms high-frequency stream)
     useEffect(() => {
         if (!typingActive || !student) return;
+        broadcastCycleRef.current = 0;
         const interval = setInterval(() => {
             const sStart = studentStartTime || startTime || Date.now();
             const elapsed = Math.max(0.5, (Date.now() - sStart) / 1000);
@@ -532,10 +536,22 @@ export default function Playground() {
                 if (wpmHistoryRef.current.length > 60) wpmHistoryRef.current.shift();
             }
 
+            // Record Accuracy progression sample point
+            if (!accuracyHistoryRef.current.some(p => p.time === sec)) {
+                accuracyHistoryRef.current.push({ time: sec, accuracy: liveAcc });
+                if (accuracyHistoryRef.current.length > 60) accuracyHistoryRef.current.shift();
+            }
+
+            // Track peak WPM
+            if (liveWpm > peakWpmRef.current) peakWpmRef.current = liveWpm;
+
             const acReport = antiCheatTrackerRef.current?.getReport(keystrokeLogRef.current, liveWpm);
 
-            // Adaptively throttled broadcast to Firestore (every 500ms for live viewer spotlight)
-            broadcasterRef.current?.queue({
+            // Performance: only send heavy charStates payload every 6th cycle (~3s) to avoid Firestore write lag on long paragraphs
+            broadcastCycleRef.current += 1;
+            const includeCharStates = broadcastCycleRef.current % 6 === 0;
+
+            const payload = {
                 name: student.name,
                 studentId: student.id,
                 instituteId: student.instituteId || '',
@@ -547,17 +563,26 @@ export default function Playground() {
                 totalTyped,
                 correctChars,
                 charIndex,
-                charStates: charStates || [],
                 wpmHistory: wpmHistoryRef.current,
+                accuracyHistory: accuracyHistoryRef.current,
+                peakWpm: peakWpmRef.current,
                 progress: settings?.paragraph ? Math.min(100, Math.round((correctChars / settings.paragraph.length) * 100)) : 0,
                 finished: false,
                 antiCheatRiskScore: acReport?.antiCheatRiskScore || 0,
                 antiCheatSeverity: acReport?.antiCheatSeverity || 'LOW',
                 antiCheatFlags: acReport?.antiCheatFlags || [],
-            });
+            };
+
+            // Only attach charStates every ~3 seconds to avoid bloating Firestore writes
+            if (includeCharStates) {
+                payload.charStates = charStates || [];
+            }
+
+            // Adaptively throttled broadcast to Firestore
+            broadcasterRef.current?.queue(payload);
         }, 500);
         return () => clearInterval(interval);
-    }, [typingActive, studentStartTime, startTime, correctChars, totalTyped, mistakes, backspaceCount, charIndex, charStates, student, settings?.paragraph]);
+    }, [typingActive, studentStartTime, startTime, correctChars, totalTyped, mistakes, backspaceCount, charIndex, student, settings?.paragraph]);
 
     const antiCheatTrackerRef = useRef(null);
 
@@ -590,6 +615,9 @@ export default function Playground() {
                     backspaceCount,
                     totalTyped,
                     correctChars,
+                    wpmHistory: wpmHistoryRef.current,
+                    accuracyHistory: accuracyHistoryRef.current,
+                    peakWpm: peakWpmRef.current,
                     progress: 100,
                     finished: true,
                     finishedAt: new Date().toISOString(),
@@ -622,28 +650,30 @@ export default function Playground() {
                 console.warn('Session log save error:', sErr);
             }
 
-            // 3. Server verification via Cloud Function if available
-            try {
-                const submitFn = httpsCallable(functions, 'submitPlaygroundResult');
-                const res = await submitFn({
-                    studentId: student.id,
-                    deviceToken,
-                    keystrokes: keystrokeLogRef.current,
-                    clientFlags: acReport?.antiCheatFlags || [],
-                    correctCharsClaim: correctChars,
-                    totalTypedClaim: totalTyped,
-                    mistakesClaim: mistakes,
-                    backspaceCountClaim: backspaceCount,
-                });
+            // 3. Server verification via Cloud Function if enabled
+            if (import.meta.env.VITE_ENABLE_SERVER_SCORING === 'true') {
+                try {
+                    const submitFn = httpsCallable(functions, 'submitPlaygroundResult');
+                    const res = await submitFn({
+                        studentId: student.id,
+                        deviceToken,
+                        keystrokes: keystrokeLogRef.current,
+                        clientFlags: acReport?.antiCheatFlags || [],
+                        correctCharsClaim: correctChars,
+                        totalTypedClaim: totalTyped,
+                        mistakesClaim: mistakes,
+                        backspaceCountClaim: backspaceCount,
+                    });
 
-                if (res.data?.verifiedResult) {
-                    const v = res.data.verifiedResult;
-                    setWpm(v.wpm);
-                    setAccuracy(v.accuracy);
-                    setScore(v.score);
+                    if (res?.data?.verifiedResult) {
+                        const v = res.data.verifiedResult;
+                        setWpm(v.wpm);
+                        setAccuracy(v.accuracy);
+                        setScore(v.score);
+                    }
+                } catch (err) {
+                    // Graceful fallback: local score is already saved directly to Firestore
                 }
-            } catch (err) {
-                // Graceful fallback for local development
             }
         };
 
@@ -657,6 +687,8 @@ export default function Playground() {
                 .sort((a, b) => (b.score || 0) - (a.score || 0))
                 .map((p, i) => ({ ...p, rank: i + 1 }));
             setParticipants(parts);
+        }, (err) => {
+            console.warn('Playground participants snapshot error:', err.message);
         });
         return () => unsub();
     }, []);
@@ -685,10 +717,16 @@ export default function Playground() {
         setTypingActive(false);
     };
 
-    // Auto-scroll: keep the current character in view
+    // Auto-scroll: keep the current character in view (lightweight, zero smooth jank)
     useEffect(() => {
-        if (currentCharRef.current && typingActive) {
-            currentCharRef.current.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+        if (currentCharRef.current && typingRef.current && typingActive) {
+            const container = typingRef.current;
+            const target = currentCharRef.current;
+            const containerRect = container.getBoundingClientRect();
+            const targetRect = target.getBoundingClientRect();
+            if (targetRect.bottom > containerRect.bottom - 30 || targetRect.top < containerRect.top + 30) {
+                target.scrollIntoView({ behavior: 'auto', block: 'center', inline: 'nearest' });
+            }
         }
     }, [charIndex, typingActive]);
 
@@ -936,17 +974,57 @@ export default function Playground() {
                         </div>
                     </div>
 
-                    {/* Typing Area */}
+                    {/* High-Performance Windowed Typing Area */}
                     <div ref={typingRef} className="typing-area" tabIndex={0}
                         onKeyDown={handleKeyDown}
                         onClick={() => typingActive && typingRef.current?.focus()}
                         style={{ marginBottom: '24px' }}>
-                        {para.split('').map((char, i) => (
-                            <span key={i} ref={i === charIndex ? currentCharRef : null}
-                                className={`char ${charStates[i] || 'pending'} ${i === charIndex && typingActive ? 'current' : ''}`}>
-                                {char}
-                            </span>
-                        ))}
+                        {(() => {
+                            if (para.length <= 400) {
+                                return para.split('').map((char, i) => (
+                                    <span key={i} ref={i === charIndex ? currentCharRef : null}
+                                        className={`char ${charStates[i] || 'pending'} ${i === charIndex && typingActive ? 'current' : ''}`}>
+                                        {char}
+                                    </span>
+                                ));
+                            }
+
+                            const windowStart = Math.max(0, charIndex - 80);
+                            const windowEnd = Math.min(para.length, charIndex + 220);
+
+                            return (
+                                <>
+                                    {/* Past Completed Chunk */}
+                                    {windowStart > 0 && (
+                                        <span className="char-history-past">
+                                            {para.slice(0, windowStart).split('').map((c, idx) => (
+                                                <span key={idx} className={`char ${charStates[idx] || 'correct'}`}>
+                                                    {c}
+                                                </span>
+                                            ))}
+                                        </span>
+                                    )}
+
+                                    {/* Active Sliding Window */}
+                                    {para.slice(windowStart, windowEnd).split('').map((char, relIdx) => {
+                                        const absIdx = windowStart + relIdx;
+                                        return (
+                                            <span key={absIdx} ref={absIdx === charIndex ? currentCharRef : null}
+                                                className={`char ${charStates[absIdx] || 'pending'} ${absIdx === charIndex && typingActive ? 'current' : ''}`}>
+                                                {char}
+                                            </span>
+                                        );
+                                    })}
+
+                                    {/* Future Pending Chunk */}
+                                    {windowEnd < para.length && (
+                                        <span className="char pending" style={{ opacity: 0.7 }}>
+                                            {para.slice(windowEnd)}
+                                        </span>
+                                    )}
+                                </>
+                            );
+                        })()}
                     </div>
                 </>
             )}
