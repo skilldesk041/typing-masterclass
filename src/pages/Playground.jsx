@@ -9,7 +9,8 @@ import { calculateAuthoritativeTimer } from '../lib/serverTimer';
 import { RealtimeTelemetryBroadcaster } from '../lib/realtimeManager';
 import { AntiCheatTracker } from '../lib/antiCheatEngine';
 import { blockCopyPaste } from '../lib/antiCheat';
-import { FiZap, FiTarget, FiClock, FiHash, FiDelete, FiAward, FiLogIn, FiRadio, FiLogOut, FiShield, FiWifiOff } from 'react-icons/fi';
+import { Link } from 'react-router-dom';
+import { FiZap, FiTarget, FiClock, FiHash, FiDelete, FiAward, FiLogIn, FiRadio, FiLogOut, FiShield, FiWifiOff, FiUser, FiLock, FiEye, FiEyeOff, FiCheckCircle, FiUsers, FiBarChart2, FiArrowRight, FiAlertCircle } from 'react-icons/fi';
 import AccountDisabled from './AccountDisabled';
 import { checkNewBadges, getBadge } from '../lib/achievements';
 
@@ -51,6 +52,7 @@ export default function Playground() {
     // Student login
     const [studentId, setStudentId] = useState('');
     const [password, setPassword] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
     const [student, setStudent] = useState(null);
     const [deviceToken, setDeviceToken] = useState(null);
     const [loginError, setLoginError] = useState('');
@@ -842,64 +844,274 @@ export default function Playground() {
         );
     }
 
-    // ---------- LOGIN SCREEN ----------
+    // ---------- LOGIN SCREEN (3-Column Professional Layout — Student ID & Password Only) ----------
     if (!student) {
         return (
-            <div style={{ minHeight: 'calc(100vh - 64px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
-                <div className="glass-card fade-in" style={{ maxWidth: '420px', width: '100%', padding: '40px' }}>
-                    <div style={{ textAlign: 'center', marginBottom: '24px' }}>
-                        <span style={{ fontSize: '48px' }}></span>
-                        <h1 style={{
-                            fontFamily: 'var(--font-display)', fontSize: '28px', fontWeight: 600, marginTop: '12px',
-                            background: 'var(--accent-gradient)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}> Playground Login
-                        </h1>
-                        <p style={{ color: 'var(--text-secondary)', marginTop: '8px', fontSize: '14px' }}> Enter your Student ID and Password to join
-                        </p>
-                    </div>
-
-                    {loginError && (
+            <div style={{
+                minHeight: 'calc(100vh - 61px)',
+                background: 'var(--bg-primary)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '36px 24px 56px',
+            }}>
+                <div style={{
+                    width: '100%',
+                    maxWidth: '1160px',
+                    display: 'grid',
+                    gridTemplateColumns: 'minmax(0, 1.05fr) minmax(340px, 430px) minmax(0, 0.72fr)',
+                    gap: '32px',
+                    alignItems: 'center',
+                }} className="pg-login-grid">
+                    {/* LEFT COLUMN: Title + Feature Checklist */}
+                    <div className="pg-login-left">
                         <div style={{
-                            padding: '12px', borderRadius: 'var(--radius-md)', marginBottom: '16px',
-                            background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)',
-                            color: 'var(--accent-danger)', fontSize: '13px' }}>
-                            {loginError}
-                        </div>
-                    )}
-
-                    <div className="form-group">
-                        <label className="input-label">Student ID</label>
-                        <input type="text" className="input" placeholder="e.g., ZT1234" value={studentId} onChange={e => setStudentId(e.target.value)}
-                            onKeyDown={e => e.key === 'Enter' && handleLogin()} />
-                    </div>
-                    <div className="form-group">
-                        <label className="input-label">Password</label>
-                        <input type="password" className="input" placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)}
-                            onKeyDown={e => e.key === 'Enter' && handleLogin()} />
-                    </div>
-                    <button onClick={() => handleLogin()} className="btn btn-primary" disabled={loggingIn || !studentId || !password}
-                        style={{ width: '100%', padding: '14px' }}>
-                        {loggingIn ? 'Logging in...' : <><FiLogIn /> Join Playground</>}
-                    </button>
-
-                    {/* Force Login Prompt */}
-                    {forceLoginPrompt && (
-                        <div style={{
-                            marginTop: '16px', padding: '16px', borderRadius: 'var(--radius-md)',
-                            background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.3)',
+                            display: 'inline-flex', alignItems: 'center', gap: '7px',
+                            padding: '6px 14px', borderRadius: '999px',
+                            background: 'var(--accent-gradient-light)',
+                            border: '1px solid rgba(37, 99, 235, 0.18)',
+                            color: 'var(--accent-primary)', fontSize: '12.5px', fontWeight: 500,
+                            marginBottom: '20px',
                         }}>
-                            <div style={{ fontWeight: 500, fontSize: '14px', color: 'var(--accent-warning)', marginBottom: '8px' }}> Already Logged In on Another Device
-                            </div>
-                            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '12px' }}> This account is currently active on another device. Continuing will log you out from the other device.
-                            </p>
-                            <div style={{ display: 'flex', gap: '8px' }}>
-                                <button onClick={() => handleLogin(true)} className="btn btn-primary btn-sm" style={{ flex: 1 }}> Login Here (Logout Other)
-                                </button>
-                                <button onClick={() => setForceLoginPrompt(false)} className="btn btn-secondary btn-sm"> Cancel
-                                </button>
-                            </div>
+                            <FiAward size={14} /> Live Typing Playground
                         </div>
-                    )}
+
+                        <h1 style={{
+                            fontFamily: 'var(--font-display)',
+                            fontSize: 'clamp(30px, 3.6vw, 44px)',
+                            fontWeight: 600,
+                            lineHeight: 1.12,
+                            letterSpacing: '-0.025em',
+                            color: 'var(--text-primary)',
+                            margin: '0 0 14px',
+                        }}>
+                            Join the{' '}
+                            <span style={{ color: 'var(--accent-primary)' }}>Typing Playground</span>
+                        </h1>
+
+                        <p style={{
+                            color: 'var(--text-secondary)',
+                            fontSize: '15px',
+                            lineHeight: 1.65,
+                            maxWidth: '400px',
+                            margin: '0 0 24px',
+                        }}>
+                            Practice, test your speed, and compete with students in live typing competitions.
+                        </p>
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                            {[
+                                'Real-time Typing Competition',
+                                'Live Leaderboard & Rankings',
+                                'Track Speed (WPM) & Accuracy',
+                                'Win Badges, Certificates & Rewards',
+                            ].map((item, idx) => (
+                                <div key={idx} style={{
+                                    display: 'flex', alignItems: 'center', gap: '10px',
+                                    fontSize: '14px', color: 'var(--text-primary)', fontWeight: 400,
+                                }}>
+                                    <span style={{
+                                        width: '20px', height: '20px', borderRadius: '50%', flexShrink: 0,
+                                        background: 'var(--accent-primary)', color: '#fff',
+                                        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                                    }}>
+                                        <FiCheckCircle size={12} />
+                                    </span>
+                                    <span>{item}</span>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* CENTER COLUMN: Student ID + Password Login Card */}
+                    <div style={{
+                        width: '100%',
+                        background: 'var(--bg-secondary)',
+                        border: '1px solid var(--bg-glass-border)',
+                        borderRadius: '20px',
+                        padding: '32px 28px',
+                        boxShadow: 'var(--shadow-md)',
+                    }}>
+                        {/* Logo */}
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', marginBottom: '16px' }}>
+                            <span style={{
+                                width: '38px', height: '38px', borderRadius: '10px',
+                                background: 'var(--accent-primary)', color: '#fff',
+                                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                            }}>
+                                <FiZap size={20} />
+                            </span>
+                            <span style={{ fontFamily: 'var(--font-display)', fontSize: '21px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                Z Typers
+                            </span>
+                        </div>
+
+                        <div style={{ textAlign: 'center', marginBottom: '24px' }}>
+                            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
+                                Playground <span style={{ color: 'var(--accent-primary)' }}>Login</span>
+                            </h2>
+                            <p style={{ color: 'var(--text-secondary)', marginTop: '6px', fontSize: '13.5px', lineHeight: 1.5 }}>
+                                Enter your Student ID and Password to join the live typing arena.
+                            </p>
+                        </div>
+
+                        {loginError && (
+                            <div style={{
+                                display: 'flex', alignItems: 'flex-start', gap: '8px',
+                                padding: '11px 13px', borderRadius: '10px', marginBottom: '16px',
+                                background: 'rgba(220,38,38,0.08)', border: '1px solid rgba(220,38,38,0.28)',
+                                color: 'var(--accent-danger)', fontSize: '13px', fontWeight: 500,
+                            }}>
+                                <FiAlertCircle size={15} style={{ flexShrink: 0, marginTop: '2px' }} />
+                                <span>{loginError}</span>
+                            </div>
+                        )}
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                            {/* Student ID */}
+                            <div>
+                                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: 500, color: 'var(--text-primary)', marginBottom: '7px' }}>
+                                    <FiUser size={14} style={{ color: 'var(--text-secondary)' }} /> Student ID
+                                </label>
+                                <div style={{ position: 'relative' }}>
+                                    <FiUser size={15} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+                                    <input
+                                        type="text"
+                                        className="input"
+                                        placeholder="e.g., ZT1234"
+                                        value={studentId}
+                                        onChange={e => setStudentId(e.target.value)}
+                                        onKeyDown={e => e.key === 'Enter' && handleLogin()}
+                                        style={{ paddingLeft: '40px', height: '44px', borderRadius: '10px', fontFamily: 'var(--font-mono)' }}
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Password */}
+                            <div>
+                                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: 500, color: 'var(--text-primary)', marginBottom: '7px' }}>
+                                    <FiLock size={14} style={{ color: 'var(--text-secondary)' }} /> Password
+                                </label>
+                                <div style={{ position: 'relative' }}>
+                                    <FiLock size={15} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+                                    <input
+                                        type={showPassword ? 'text' : 'password'}
+                                        className="input"
+                                        placeholder="Enter your password"
+                                        value={password}
+                                        onChange={e => setPassword(e.target.value)}
+                                        onKeyDown={e => e.key === 'Enter' && handleLogin()}
+                                        style={{ paddingLeft: '40px', paddingRight: '42px', height: '44px', borderRadius: '10px' }}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowPassword(v => !v)}
+                                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                        style={{
+                                            position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)',
+                                            background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer',
+                                            display: 'flex', padding: '4px',
+                                        }}
+                                    >
+                                        {showPassword ? <FiEyeOff size={16} /> : <FiEye size={16} />}
+                                    </button>
+                                </div>
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() => handleLogin()}
+                                className="btn btn-primary"
+                                disabled={loggingIn || !studentId || !password}
+                                style={{ width: '100%', height: '46px', borderRadius: '10px', fontSize: '14.5px', marginTop: '4px' }}
+                            >
+                                {loggingIn ? 'Logging in...' : <><FiLogIn size={16} /> Join Playground</>}
+                            </button>
+                        </div>
+
+                        {/* Force Login Prompt */}
+                        {forceLoginPrompt && (
+                            <div style={{
+                                marginTop: '16px', padding: '14px', borderRadius: '12px',
+                                background: 'rgba(217,119,6,0.08)', border: '1px solid rgba(217,119,6,0.28)',
+                            }}>
+                                <div style={{ fontWeight: 500, fontSize: '13.5px', color: 'var(--accent-warning)', marginBottom: '6px' }}>
+                                    Already Logged In on Another Device
+                                </div>
+                                <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginBottom: '12px', lineHeight: 1.5 }}>
+                                    Continuing will log out the session on your other device.
+                                </p>
+                                <div style={{ display: 'flex', gap: '8px' }}>
+                                    <button type="button" onClick={() => handleLogin(true)} className="btn btn-primary btn-sm" style={{ flex: 1 }}>
+                                        Login Here
+                                    </button>
+                                    <button type="button" onClick={() => setForceLoginPrompt(false)} className="btn btn-secondary btn-sm">
+                                        Cancel
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        <div style={{
+                            textAlign: 'center', marginTop: '20px', paddingTop: '16px',
+                            borderTop: '1px solid var(--bg-glass-border)',
+                            fontSize: '13px', color: 'var(--text-secondary)',
+                        }}>
+                            New here?{' '}
+                            <Link to="/enroll" style={{ color: 'var(--accent-primary)', textDecoration: 'none', fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                Enroll Now <FiArrowRight size={13} />
+                            </Link>
+                        </div>
+                    </div>
+
+                    {/* RIGHT COLUMN: 3 Clean Stat Cards */}
+                    <div className="pg-login-stats" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                        {[
+                            { icon: <FiUsers size={19} />, value: '10,000+', label: 'Active Students', color: 'var(--accent-primary)' },
+                            { icon: <FiAward size={19} />, value: '500+', label: 'Competitions', color: 'var(--rank-gold)' },
+                            { icon: <FiBarChart2 size={19} />, value: '95%', label: 'Student Satisfaction', color: 'var(--accent-success)' },
+                        ].map((s, i) => (
+                            <div key={i} style={{
+                                display: 'flex', alignItems: 'center', gap: '14px',
+                                padding: '18px 20px',
+                                background: 'var(--bg-secondary)',
+                                border: '1px solid var(--bg-glass-border)',
+                                borderRadius: '14px',
+                                boxShadow: 'var(--shadow-sm)',
+                            }}>
+                                <div style={{
+                                    width: '42px', height: '42px', borderRadius: '10px', flexShrink: 0,
+                                    background: 'var(--bg-input)', color: s.color,
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                }}>
+                                    {s.icon}
+                                </div>
+                                <div>
+                                    <div style={{ fontFamily: 'var(--font-display)', fontSize: '20px', fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1.2 }}>
+                                        {s.value}
+                                    </div>
+                                    <div style={{ fontSize: '12.5px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                                        {s.label}
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
                 </div>
+
+                <style>{`
+                    @media (max-width: 1024px) {
+                        .pg-login-grid {
+                            grid-template-columns: 1fr !important;
+                            max-width: 440px !important;
+                            gap: 24px !important;
+                        }
+                        .pg-login-left { text-align: center; }
+                        .pg-login-left p { margin-left: auto; margin-right: auto; }
+                        .pg-login-left > div:last-child { align-items: flex-start; max-width: 300px; margin: 0 auto; }
+                        .pg-login-stats { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) !important; }
+                    }
+                `}</style>
             </div>
         );
     }

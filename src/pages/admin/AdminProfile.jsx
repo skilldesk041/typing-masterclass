@@ -516,10 +516,29 @@ export default function AdminProfile() {
                                 <input type="text" className="input" value={razorpayWebhookSecret} onChange={e => setRazorpayWebhookSecret(e.target.value)}
                                     placeholder="Enter your webhook secret for event sync" style={{ fontFamily: 'var(--font-mono)', fontSize: '13px' }} />
                             </div>
-                            <div style={{ fontSize: '11px', color: 'var(--text-muted)', lineHeight: 1.5, background: 'rgba(255,255,255,0.02)', padding: '10px', borderRadius: 'var(--radius-sm)', border: '1px dashed var(--bg-glass-border)' }}>
-                                <span style={{ fontWeight: 500, color: 'var(--text-secondary)' }}>Webhook URL:</span><br />
-                                <code style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)', wordBreak: 'break-all' }}> https://asia-south1-z-typers.cloudfunctions.net/razorpayWebhook?instituteId={userData?.instituteId || 'YOUR_INSTITUTE_ID'}
+                            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.5, background: 'var(--bg-input)', padding: '12px 14px', borderRadius: '10px', border: '1px solid var(--bg-glass-border)' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', gap: '8px' }}>
+                                    <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Razorpay Webhook URL</span>
+                                    <button
+                                        type="button"
+                                        className="btn btn-secondary btn-sm"
+                                        onClick={() => {
+                                            const projId = import.meta.env.VITE_FIREBASE_PROJECT_ID || 'ztypers-testing';
+                                            const url = `https://asia-south1-${projId}.cloudfunctions.net/razorpayWebhook?instituteId=${userData?.instituteId || ''}`;
+                                            navigator.clipboard.writeText(url);
+                                            setPaymentMsg({ type: 'success', text: 'Webhook URL copied!' });
+                                            setTimeout(() => setPaymentMsg({ type: '', text: '' }), 2500);
+                                        }}
+                                    >
+                                        Copy URL
+                                    </button>
+                                </div>
+                                <code style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--accent-primary)', wordBreak: 'break-all' }}>
+                                    {`https://asia-south1-${import.meta.env.VITE_FIREBASE_PROJECT_ID || 'ztypers-testing'}.cloudfunctions.net/razorpayWebhook?instituteId=${userData?.instituteId || 'YOUR_INSTITUTE_ID'}`}
                                 </code>
+                                <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: '6px' }}>
+                                    Paste this in Razorpay Dashboard → Settings → Webhooks, enable <strong>payment.captured</strong> and <strong>payment.failed</strong>, and paste the same secret above.
+                                </div>
                             </div>
                         </div>
                     )}

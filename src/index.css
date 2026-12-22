@@ -1358,6 +1358,59 @@ body {
   padding-right: env(safe-area-inset-right);
 }
 
+/* ── Sign-In Split Layout Animations ── */
+@keyframes fadeSlideIn {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0px);
+    transform: translateY(0px);
+  }
+}
+
+@keyframes slideRightIn {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0px);
+    transform: translateX(0px);
+  }
+}
+
+@keyframes testimonialIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0px) scale(1);
+  }
+}
+
+.signin-animate {
+  opacity: 0;
+  animation: fadeSlideIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.signin-hero-animate {
+  opacity: 0;
+  animation: slideRightIn 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.15s forwards;
+}
+
+.signin-testimonial-animate {
+  opacity: 0;
+  animation: testimonialIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 /* ── Modals (Solid Crisp Surface in Both Light & Dark Mode) ── */
 .modal-overlay {
   position: fixed;
