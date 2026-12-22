@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { confirmDialog } from '../../components/ConfirmDialog';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { doc, setDoc, onSnapshot, collection, getDocs, deleteDoc, addDoc, updateDoc, writeBatch, query, where } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
@@ -347,7 +348,7 @@ export default function PlaygroundControl() {
     };
 
     const resetLeaderboard = async () => {
-        if (!window.confirm('Reset ALL scores to 0? Participants stay in the room.')) return;
+        if (!await confirmDialog('Reset ALL scores to 0? Participants stay in the room.')) return;
         for (const p of participants) {
             try { await updateDoc(doc(db, 'playground_participants', p.id), { score: 0, wpm: 0, accuracy: 0, mistakes: 0, backspaceCount: 0, finished: false }); }
             catch (err) { console.error(err); }

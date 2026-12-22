@@ -10,6 +10,7 @@ import {
 } from 'react-icons/fi';
 import { isParticipantStale, calculateAuthoritativeTimer } from '../lib/serverTimer';
 import Seo from '../components/Seo';
+import Avatar from '../components/Avatar';
 
 export default function LiveViewer() {
   const [settings, setSettings] = useState(null);
@@ -414,20 +415,13 @@ export default function LiveViewer() {
                       border: `1px solid ${isFirst ? 'rgba(217,119,6,0.38)' : 'var(--bg-glass-border)'}`,
                     }}
                   >
-                    <div style={{
-                      width: isFirst ? '52px' : '42px',
-                      height: isFirst ? '52px' : '42px',
-                      borderRadius: '50%',
-                      margin: '0 auto 8px',
-                      background: isFirst ? '#d97706' : 'var(--bg-secondary)',
-                      color: isFirst ? '#fff' : accent,
-                      border: `2px solid ${accent}`,
-                      fontSize: isFirst ? '18px' : '15px',
-                      fontWeight: 600,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    }}>
-                      {(p.name || 'S')[0].toUpperCase()}
-                    </div>
+                    <Avatar
+                      name={p.name || 'Student'}
+                      seed={p.studentId || p.id || p.name}
+                      size={isFirst ? 56 : 46}
+                      border={`2.5px solid ${accent}`}
+                      style={{ margin: '0 auto 8px', display: 'block' }}
+                    />
                     <div style={{
                       display: 'inline-block', padding: '1px 8px', borderRadius: '999px',
                       fontSize: '10.5px', fontWeight: 600, color: accent,
@@ -495,14 +489,7 @@ export default function LiveViewer() {
                         </td>
                         <td>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
-                            <span style={{
-                              width: '28px', height: '28px', borderRadius: '50%', flexShrink: 0,
-                              background: 'var(--bg-input)', color: 'var(--accent-primary)',
-                              fontSize: '12px', fontWeight: 600,
-                              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                            }}>
-                              {(p.name || 'S')[0].toUpperCase()}
-                            </span>
+                            <Avatar name={p.name || 'Student'} seed={p.studentId || p.id || p.name} size={30} />
                             <div>
                               <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{p.name || 'Student'}</span>
                               <span style={{ fontSize: '11.5px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', marginLeft: '6px' }}>

@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { EVENT_STATES, canTransitionEvent } from '../../lib/eventLifecycle';
 import { checkAndSeedFirestore } from '../../lib/firestoreSeeder';
+import { confirmDialog } from '../../components/ConfirmDialog';
 import {
   FiPlus, FiEdit2, FiTrash2, FiCalendar, FiDollarSign, FiUsers, FiClock,
   FiX, FiBarChart2, FiPlay, FiCheckCircle, FiCopy, FiAlertTriangle,
@@ -264,9 +265,8 @@ export default function EventManager() {
   const instituteId = userData?.instituteId || userData?.uid || 'default';
 
   // 1. Initial Firestore Check & Seed
-  useEffect(() => {
-    checkAndSeedFirestore(instituteId).catch(() => {});
-  }, [instituteId]);
+  // Note: auto-seeding removed so deleted events stay permanently deleted.
+  // Admins can still manually click "Sync DB" if they want sample events.
 
   // 2. Real-time Firestore Events Subscription
   useEffect(() => {
@@ -323,21 +323,32 @@ export default function EventManager() {
     setSaving(false);
   };
 
-  // Delete Event Handler
+  // Delete Event Handler (permanently removes from Firestore with custom popup)
   const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this event from Firestore?')) return;
+    const ok = await confirmDialog('Are you sure you want to permanently delete this event?', {
+      title: 'Delete Event',
+      confirmText: 'Delete',
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await deleteDoc(doc(db, 'events', id));
-      setActionMsg('✓ Event deleted from Firestore.');
+      setEvents(prev => prev.filter(ev => ev.id !== id));
+      setActionMsg('Event deleted successfully.');
       setTimeout(() => setActionMsg(''), 3000);
     } catch (err) {
-      alert('Error deleting event: ' + err.message);
+      alert('Delete failed: ' + err.message);
     }
   };
 
   // Launch live competition
   const handleLaunchLive = async (ev) => {
-    if (!window.confirm(`Launch live arena for "${ev.title}"?`)) return;
+    const ok = await confirmDialog(`Launch live arena for "${ev.title}"?`, {
+      title: 'Launch Live Event',
+      confirmText: 'Launch',
+      danger: false,
+    });
+    if (!ok) return;
     try {
       const compRef = doc(collection(db, 'competitions'));
       await setDoc(compRef, {
@@ -594,10 +605,11 @@ export default function EventManager() {
       </div>
 
       {/* ════════════════════ 3. MAIN TWO-COLUMN GRID ════════════════════ */}
-      <div style={{
+      <div className="event-mgr-grid" style={{
         display: 'grid',
         gridTemplateColumns: 'minmax(0, 1fr) 340px',
         gap: '24px', alignItems: 'start' }}>
+        <style>{`@media (max-width: 980px) { .event-mgr-grid { grid-template-columns: 1fr !important; } }`}</style>
 
         {/* ─── LEFT COLUMN (70%): ALL EVENTS TABLE CARD ─── */}
         <div style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0', padding: '24px' }}>

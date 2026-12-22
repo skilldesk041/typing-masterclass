@@ -7,6 +7,7 @@ import {
     FiSearch, FiX, FiEye
 } from 'react-icons/fi';
 import Seo from '../components/Seo';
+import Avatar from '../components/Avatar';
 
 export default function Winners() {
     const [winners, setWinners] = useState([]);
@@ -276,13 +277,12 @@ export default function Winners() {
                                         marginBottom: '16px',
                                     }}>
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                                            <div style={{
-                                                width: '48px', height: '48px', borderRadius: '12px',
-                                                background: 'var(--accent-primary)', color: '#fff',
-                                                fontSize: '19px', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                            }}>
-                                                {(firstWinner.name || firstWinner.studentNameSnapshot || 'W')[0].toUpperCase()}
-                                            </div>
+                                            <Avatar
+                                                name={firstWinner.name || firstWinner.studentNameSnapshot || 'Winner'}
+                                                seed={firstWinner.studentId || firstWinner.id || firstWinner.name}
+                                                size={50}
+                                                rounded="12px"
+                                            />
                                             <div>
                                                 <span style={{
                                                     display: 'inline-block', padding: '2px 8px', borderRadius: '999px', fontSize: '11px', fontWeight: 500,

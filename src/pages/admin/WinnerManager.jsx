@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { confirmDialog } from '../../components/ConfirmDialog';
 import { useNavigate } from 'react-router-dom';
 import { collection, query, where, onSnapshot, doc, getDoc, setDoc, addDoc, getDocs, updateDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
@@ -199,7 +200,7 @@ export default function WinnerManager() {
             setMsg({ type: 'error', text: 'Please select at least 1 winner before publishing.' });
             return;
         }
-        if (!window.confirm(`Publish official winners for "${selectedComp?.title}" to the Public Hall of Fame?`)) {
+        if (!await confirmDialog(`Publish official winners for "${selectedComp?.title}" to the Public Hall of Fame?`)) {
             return;
         }
 
@@ -267,7 +268,7 @@ export default function WinnerManager() {
 
     // Unpublish / Hide Winners
     const handleUnpublishWinners = async () => {
-        if (!window.confirm('Hide winners from the Public Hall of Fame?')) return;
+        if (!await confirmDialog('Hide winners from the Public Hall of Fame?')) return;
         setProcessing(true);
         try {
             await updateDoc(doc(db, 'competitions', selectedCompId), {

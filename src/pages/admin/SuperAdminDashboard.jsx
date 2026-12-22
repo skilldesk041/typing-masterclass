@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { confirmDialog } from '../../components/ConfirmDialog';
 import { useNavigate } from 'react-router-dom';
 import { db, functions } from '../../lib/firebase';
 import { httpsCallable } from 'firebase/functions';
@@ -212,7 +213,7 @@ export default function SuperAdminDashboard() {
     };
 
     const handleForceLogout = async () => {
-        if (!confirm('This will force logout ALL users. Continue?')) return;
+        if (!await confirmDialog('This will force logout ALL users. Continue?')) return;
         try {
             const fn = httpsCallable(functions, 'forceLogoutAll');
             const result = await fn({});
@@ -292,7 +293,7 @@ export default function SuperAdminDashboard() {
     // Delete/Suspend/Terminate Admin
     const handleAdminAction = async (uid, action) => {
         const labels = { suspend: 'Suspend', terminate: 'Terminate', delete: 'Delete' };
-        if (!confirm(`Are you sure you want to ${labels[action]} this admin?`)) return;
+        if (!await confirmDialog(`Are you sure you want to ${labels[action]} this admin?`)) return;
         try {
             const fn = httpsCallable(functions, 'deleteAdmin');
             const result = await fn({ targetUid: uid, action });
@@ -377,7 +378,7 @@ export default function SuperAdminDashboard() {
 
     // Delete announcement
     const handleDeleteAnnouncement = async (id) => {
-        if (!confirm('Delete this announcement?')) return;
+        if (!await confirmDialog('Delete this announcement?')) return;
         try {
             await deleteDoc(fireDoc(db, 'announcements', id));
             setActionMsg({ text: 'Announcement deleted', type: 'success' });
@@ -394,7 +395,7 @@ export default function SuperAdminDashboard() {
 
     // Delete event
     const handleDeleteEvent = async (eventId) => {
-        if (!confirm('Are you sure you want to delete this event?')) return;
+        if (!await confirmDialog('Are you sure you want to delete this event?')) return;
         try {
             await deleteDoc(fireDoc(db, 'events', eventId));
             setActionMsg({ text: 'Event deleted', type: 'success' });

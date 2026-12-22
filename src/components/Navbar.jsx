@@ -90,27 +90,23 @@ export default function Navbar() {
                         </NavLink>
                     )}
 
-                    <button onClick={toggleTheme} className="theme-toggle" title={isDark ? 'Light Mode' : 'Dark Mode'}>
+                    <button type="button" onClick={toggleTheme} className="theme-toggle" title={isDark ? 'Light Mode' : 'Dark Mode'} aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}>
                         {isDark ? <FiSun size={17} /> : <FiMoon size={17} />}
                     </button>
 
-                    {user ? (
-                        <button onClick={handleLogout} className="nav-link" style={{ border: 'none', cursor: 'pointer' }}>
+                    {user && (
+                        <button type="button" onClick={handleLogout} className="nav-link" title="Logout" aria-label="Logout" style={{ border: 'none', cursor: 'pointer' }}>
                             <FiLogOut size={17} />
                         </button>
-                    ) : (
-                        <NavLink to="/login" className="nav-link" title="Admin Login">
-                            <FiLogIn size={17} />
-                        </NavLink>
                     )}
                 </div>
 
                 {/* Mobile Menu Button */}
                 <div className="navbar-mobile">
-                    <button onClick={toggleTheme} className="theme-toggle">
+                    <button type="button" onClick={toggleTheme} className="theme-toggle" aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}>
                         {isDark ? <FiSun size={17} /> : <FiMoon size={17} />}
                     </button>
-                    <button onClick={() => setSidebarOpen(true)} className="btn-icon" style={{ border: 'none' }}>
+                    <button type="button" onClick={() => setSidebarOpen(true)} className="btn-icon" aria-label="Open navigation menu" style={{ border: 'none' }}>
                         <FiMenu size={22} />
                     </button>
                 </div>
@@ -134,7 +130,7 @@ export default function Navbar() {
                         </span>
                         <span className="navbar-logo">Z Typers</span>
                     </div>
-                    <button onClick={closeSidebar} className="btn-icon" style={{ border: 'none' }}>
+                    <button type="button" onClick={closeSidebar} className="btn-icon" aria-label="Close navigation menu" style={{ border: 'none' }}>
                         <FiX size={22} />
                     </button>
                 </div>
@@ -169,18 +165,14 @@ export default function Navbar() {
                         <FiUsers size={18} />
                         <span>About Developer</span>
                     </NavLink>
-                    <div className="sidebar-divider" />
-
-                    {user ? (
-                        <button onClick={handleLogout} className="sidebar-link" style={{ border: 'none', background: 'none', width: '100%', cursor: 'pointer' }}>
-                            <FiLogOut size={18} />
-                            <span>Logout</span>
-                        </button>
-                    ) : (
-                        <NavLink to="/login" onClick={closeSidebar} className="sidebar-link">
-                            <FiLogIn size={18} />
-                            <span>Admin Login</span>
-                        </NavLink>
+                    {user && (
+                        <>
+                            <div className="sidebar-divider" />
+                            <button onClick={handleLogout} className="sidebar-link" style={{ border: 'none', background: 'none', width: '100%', cursor: 'pointer' }}>
+                                <FiLogOut size={18} />
+                                <span>Logout</span>
+                            </button>
+                        </>
                     )}
                 </div>
             </div>

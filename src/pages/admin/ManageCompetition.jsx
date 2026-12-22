@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { confirmDialog } from '../../components/ConfirmDialog';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { doc, getDoc, updateDoc, collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
@@ -39,7 +40,7 @@ export default function ManageCompetition() {
     };
 
     const declareResult = async () => {
-        if (!confirm('Declare results? This will end the competition for all participants.')) return;
+        if (!await confirmDialog('Declare results? This will end the competition for all participants.')) return;
         try {
             await updateDoc(doc(db, 'competitions', compId), {
                 status: 'ended',

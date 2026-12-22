@@ -454,7 +454,7 @@ export default function Landing() {
     };
 
     return (
-        <div style={{ minHeight: '100vh', background: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
+        <main style={{ minHeight: '100vh', background: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
             <Seo />
 
             {/* ── 1. ASYMMETRIC SPLIT HERO ── */}
@@ -863,7 +863,6 @@ export default function Landing() {
                         <div style={{ fontSize: '12px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-primary)', marginBottom: '12px' }}>Account</div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13.5px' }}>
                             <Link to="/student/dashboard" style={{ color: 'var(--text-secondary)', textDecoration: 'none' }}>Student Portal</Link>
-                            <Link to="/login" style={{ color: 'var(--text-secondary)', textDecoration: 'none' }}>Admin Login</Link>
                             <Link to="/about" style={{ color: 'var(--text-secondary)', textDecoration: 'none' }}>About Developer</Link>
                         </div>
                     </div>
@@ -1235,6 +1234,6 @@ export default function Landing() {
                     }
                 }
             `}</style>
-        </div>
+        </main>
     );
 }

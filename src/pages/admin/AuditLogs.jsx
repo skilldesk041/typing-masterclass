@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { confirmDialog } from '../../components/ConfirmDialog';
 import { useNavigate } from 'react-router-dom';
 import { collection, query, where, getDocs, limit, onSnapshot, doc, setDoc, addDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
@@ -87,7 +88,7 @@ export default function AuditLogs() {
 
     // Quick Security Action: Adjudicate or Log
     const handleQuickSecurityAction = async (targetStudentId, actionType, notes) => {
-        if (!window.confirm(`Perform ${actionType} on ${targetStudentId}?`)) return;
+        if (!await confirmDialog(`Perform ${actionType} on ${targetStudentId}?`)) return;
 
         try {
             const auditEntry = createAuditRecord({

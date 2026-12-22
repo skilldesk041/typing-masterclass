@@ -55,6 +55,7 @@ import WinnerManager from './pages/admin/WinnerManager';
 import CompetitionDetail from './pages/admin/CompetitionDetail';
 import PublicCertificateVerification from './pages/PublicCertificateVerification';
 import MaintenancePage from './pages/MaintenancePage';
+import ConfirmDialogHost from './components/ConfirmDialog';
 
 function AdminRoute({ children }) {
   const { user, isAdmin, loading } = useAuth();
@@ -95,6 +96,7 @@ export default function App() {
   return (
     <StudentAuthProvider>
       <ScrollToTop />
+      <ConfirmDialogHost />
       <Navbar />
       <Routes>
         {/* Public routes */}

@@ -41,7 +41,11 @@ export function StudentAuthProvider({ children }) {
 
         checkSession();
         window.addEventListener('storage', checkSession);
-        return () => window.removeEventListener('storage', checkSession);
+        window.addEventListener('ztypers-student-auth-change', checkSession);
+        return () => {
+            window.removeEventListener('storage', checkSession);
+            window.removeEventListener('ztypers-student-auth-change', checkSession);
+        };
     }, []);
 
     // Listen for remote session invalidation
@@ -70,12 +74,14 @@ export function StudentAuthProvider({ children }) {
         localStorage.setItem(SESSION_KEY, JSON.stringify(payload));
         setStudent(studentData);
         setDeviceToken(token);
+        window.dispatchEvent(new Event('ztypers-student-auth-change'));
     };
 
     const studentLogout = () => {
         localStorage.removeItem(SESSION_KEY);
         setStudent(null);
         setDeviceToken(null);
+        window.dispatchEvent(new Event('ztypers-student-auth-change'));
     };
 
     return (

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { confirmDialog } from '../../components/ConfirmDialog';
 import { useNavigate } from 'react-router-dom';
 import { collection, addDoc, deleteDoc, doc, onSnapshot, updateDoc, getDocs, query, where, setDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
@@ -145,7 +146,7 @@ export default function BatchManager() {
     // Delete Batch
     const deleteBatch = async (id) => {
         const batch = batches.find(b => b.id === id);
-        if (!window.confirm(`Are you sure you want to delete batch "${batch?.name || id}"?`)) return;
+        if (!await confirmDialog(`Are you sure you want to delete batch "${batch?.name || id}"?`)) return;
 
         try {
             if (batch?.studentIds) {

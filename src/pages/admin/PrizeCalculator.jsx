@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { confirmDialog } from '../../components/ConfirmDialog';
 import { useNavigate, useParams } from 'react-router-dom';
 import { doc, getDoc, setDoc, collection, onSnapshot, query, where, addDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
@@ -321,7 +322,7 @@ export default function PrizeCalculator() {
             distributionResult.distribution.map(d => `${d.position}: ${formatINR(d.amountPaise)} (${d.percentage}%)`).join('\n') +
             `\n\nOnce locked, this financial snapshot is authoritative and immutable.`;
 
-        if (!window.confirm(confirmMsg)) return;
+        if (!await confirmDialog(confirmMsg)) return;
 
         setSaving(true);
         try {

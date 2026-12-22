@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { confirmDialog } from '../../components/ConfirmDialog';
 import { useNavigate } from 'react-router-dom';
 import { collection, deleteDoc, doc, onSnapshot, updateDoc, addDoc, writeBatch } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
@@ -14,6 +15,7 @@ import {
 import { Chart as ChartJS, ArcElement, Tooltip as ChartTooltip, Legend as ChartLegend } from 'chart.js';
 import { Doughnut } from 'react-chartjs-2';
 import Seo from '../../components/Seo';
+import Avatar from '../../components/Avatar';
 
 ChartJS.register(ArcElement, ChartTooltip, ChartLegend);
 
@@ -215,7 +217,7 @@ export default function StudentManager() {
 
   // Delete single student
   const handleDeleteStudent = async (student) => {
-    if (!window.confirm(`Delete ${student.name || student.studentId}?`)) return;
+    if (!await confirmDialog(`Delete ${student.name || student.studentId}?`)) return;
     try {
       await deleteDoc(doc(db, 'students', student.id));
       setSelectedIds(prev => prev.filter(id => id !== student.id));
@@ -259,7 +261,7 @@ export default function StudentManager() {
 
   const handleBulkDelete = async () => {
     if (selectedIds.length === 0) return;
-    if (!window.confirm(`Delete ${selectedIds.length} selected student(s)?`)) return;
+    if (!await confirmDialog(`Delete ${selectedIds.length} selected student(s)?`)) return;
     try {
       const batch = writeBatch(db);
       selectedIds.forEach(id => batch.delete(doc(db, 'students', id)));
@@ -770,13 +772,7 @@ export default function StudentManager() {
                         </td>
                         <td>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            <span style={{
-                              width: '30px', height: '30px', borderRadius: '50%', flexShrink: 0,
-                              background: 'var(--bg-input)', color: 'var(--accent-primary)',
-                              fontSize: '12px', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            }}>
-                              {(s.name || 'S')[0].toUpperCase()}
-                            </span>
+                            <Avatar name={s.name || 'Student'} seed={s.studentId || s.id || s.name} size={32} />
                             <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{s.name}</span>
                           </div>
                         </td>

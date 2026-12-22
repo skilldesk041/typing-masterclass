@@ -4,6 +4,7 @@ import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { FiAward, FiZap, FiTarget, FiUsers, FiSearch, FiPlay, FiRadio } from 'react-icons/fi';
 import Seo from '../components/Seo';
+import Avatar from '../components/Avatar';
 
 export default function Leaderboard() {
     const [tab, setTab] = useState('live'); // 'live' | 'alltime'
@@ -208,15 +209,7 @@ export default function Leaderboard() {
                                 </div>
 
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                    <div style={{
-                                        width: '40px', height: '40px', borderRadius: '10px', flexShrink: 0,
-                                        background: p.rank === 1 ? 'var(--accent-primary)' : 'var(--bg-input)',
-                                        color: p.rank === 1 ? '#ffffff' : 'var(--accent-primary)',
-                                        fontWeight: 600, fontSize: '15px',
-                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                    }}>
-                                        {(p.name || 'S')[0].toUpperCase()}
-                                    </div>
+                                    <Avatar name={p.name || 'Student'} seed={p.studentId || p.id || p.name} size={42} rounded="10px" />
                                     <div style={{ minWidth: 0 }}>
                                         <div style={{ fontWeight: 600, fontSize: '15.5px', color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                             {p.name || 'Student'}

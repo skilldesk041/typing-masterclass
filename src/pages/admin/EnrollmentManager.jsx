@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { confirmDialog } from '../../components/ConfirmDialog';
 import { useNavigate } from 'react-router-dom';
 import { collection, onSnapshot, doc, setDoc, updateDoc, deleteDoc, addDoc, writeBatch } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
@@ -161,7 +162,7 @@ export default function EnrollmentManager() {
 
   // Delete Enrollment
   const handleDeleteEnrollment = async (id) => {
-    if (!window.confirm('Are you sure you want to remove this enrollment record from Firestore?')) return;
+    if (!await confirmDialog('Are you sure you want to remove this enrollment record from Firestore?')) return;
     try {
       await deleteDoc(doc(db, 'enrollments', id));
       setActionMsg('✓ Enrollment removed.');

@@ -236,6 +236,7 @@ export default function Playground() {
                     setLoginTime(lTime);
                     setSessionTimeLeft(SESSION_DURATION);
                     localStorage.setItem(SESSION_KEY, JSON.stringify({ student: studentData, loginTime: lTime, deviceToken: devTok }));
+                    window.dispatchEvent(new Event('ztypers-student-auth-change'));
                     loginSuccessful = true;
                 } else if (res.data?.duplicateDevice) {
                     setForceLoginPrompt(true);
@@ -368,6 +369,7 @@ export default function Playground() {
                 setLoginTime(now);
                 setSessionTimeLeft(SESSION_DURATION);
                 localStorage.setItem(SESSION_KEY, JSON.stringify({ student: sanitizedStudent, loginTime: now, deviceToken: devTok }));
+                window.dispatchEvent(new Event('ztypers-student-auth-change'));
 
                 // Telemetry log
                 try {
@@ -406,6 +408,7 @@ export default function Playground() {
         setStudentId('');
         setPassword('');
         localStorage.removeItem(SESSION_KEY);
+        window.dispatchEvent(new Event('ztypers-student-auth-change'));
         resetTypingState(settings);
     };
 
