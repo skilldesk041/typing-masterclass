@@ -265,8 +265,8 @@ export default function EnrollmentManager() {
 
   // Donut Chart Analytics Data
   const donutData = useMemo(() => {
-    const appCount = enrollments.filter(e => e.status === 'Approved').length || 1;
-    const pendCount = enrollments.filter(e => e.status === 'Pending').length || 1;
+    const appCount = enrollments.filter(e => e.status === 'Approved').length;
+    const pendCount = enrollments.filter(e => e.status === 'Pending').length;
     const rejCount = enrollments.filter(e => e.status === 'Rejected').length || 0;
     const canCount = enrollments.filter(e => e.status === 'Cancelled').length || 0;
 
@@ -1013,83 +1013,30 @@ export default function EnrollmentManager() {
                 <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569' }}>
                   <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#10b981' }} /> Approved
                 </span>
-                <span style={{ fontWeight: 500, color: '#0f172a' }}>102 (65.0%)</span>
+                <span style={{ fontWeight: 500, color: '#0f172a' }}>{kpiStats.approved} ({kpiStats.totalEnrollments ? Math.round(kpiStats.approved / kpiStats.totalEnrollments * 100) : 0}%)</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569' }}>
                   <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#f59e0b' }} /> Pending
                 </span>
-                <span style={{ fontWeight: 500, color: '#0f172a' }}>34 (21.7%)</span>
+                <span style={{ fontWeight: 500, color: '#0f172a' }}>{kpiStats.pendingApproval} ({kpiStats.totalEnrollments ? Math.round(kpiStats.pendingApproval / kpiStats.totalEnrollments * 100) : 0}%)</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569' }}>
                   <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#ef4444' }} /> Rejected
                 </span>
-                <span style={{ fontWeight: 500, color: '#0f172a' }}>12 (7.6%)</span>
+                <span style={{ fontWeight: 500, color: '#0f172a' }}>{enrollments.filter(e => e.status === 'Rejected').length} ({kpiStats.totalEnrollments ? Math.round(enrollments.filter(e => e.status === 'Rejected').length / kpiStats.totalEnrollments * 100) : 0}%)</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569' }}>
                   <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#94a3b8' }} /> Cancelled
                 </span>
-                <span style={{ fontWeight: 500, color: '#0f172a' }}>9 (5.7%)</span>
+                <span style={{ fontWeight: 500, color: '#0f172a' }}>{enrollments.filter(e => e.status === 'Cancelled').length} ({kpiStats.totalEnrollments ? Math.round(enrollments.filter(e => e.status === 'Cancelled').length / kpiStats.totalEnrollments * 100) : 0}%)</span>
               </div>
             </div>
           </div>
 
-          {/* CARD 3: RECENT ACTIVITY */}
-          <div style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0', padding: '22px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ fontSize: '15px', fontWeight: 600, margin: 0, color: '#0f172a' }}> Recent Activity
-              </h3>
-              <span style={{ fontSize: '12px', color: '#2563eb', fontWeight: 500, cursor: 'pointer' }}> View All
-              </span>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-                <div style={{ width: '30px', height: '30px', borderRadius: '8px', background: '#ecfdf5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: '2px' }}>
-                  
-                </div>
-                <div>
-                  <div style={{ fontSize: '12px', fontWeight: 500, color: '#0f172a', lineHeight: 1.3 }}> Aman Verma enrolled in National Championship
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>10:02 AM</div>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-                <div style={{ width: '30px', height: '30px', borderRadius: '8px', background: '#fffbeb', color: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: '2px' }}>
-                  
-                </div>
-                <div>
-                  <div style={{ fontSize: '12px', fontWeight: 500, color: '#0f172a', lineHeight: 1.3 }}> Priya Singh enrollment pending
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>10:01 AM</div>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-                <div style={{ width: '30px', height: '30px', borderRadius: '8px', background: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: '2px' }}>
-                  ✓
-                </div>
-                <div>
-                  <div style={{ fontSize: '12px', fontWeight: 500, color: '#0f172a', lineHeight: 1.3 }}> Rahul Sharma payment verified
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>09:58 AM</div>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-                <div style={{ width: '30px', height: '30px', borderRadius: '8px', background: '#fef2f2', color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: '2px' }}>
-                  </div>
-                <div>
-                  <div style={{ fontSize: '12px', fontWeight: 500, color: '#0f172a', lineHeight: 1.3 }}> Neha Kumari enrollment rejected
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>09:20 AM</div>
-                </div>
-              </div>
-            </div>
-          </div>
+          {/* Recent activity is omitted until backed by an auditable activity collection. */}
 
         </div>
 

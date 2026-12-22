@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { collection, query, where, onSnapshot, doc, setDoc, deleteDoc, addDoc, runTransaction } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc, setDoc, addDoc, runTransaction } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { EVENT_STATES, canTransitionEvent } from '../../lib/eventLifecycle';
 import { confirmDialog } from '../../components/ConfirmDialog';
+import { getParagraphForDuration } from '../../constants/theme';
 import {
   FiPlus, FiEdit2, FiTrash2, FiCalendar, FiDollarSign, FiUsers, FiClock,
   FiX, FiBarChart2, FiPlay, FiCheckCircle, FiCopy, FiAlertTriangle,
@@ -21,17 +22,27 @@ ChartJS.register(ArcElement, ChartTooltip, ChartLegend);
 
 const DIFFICULTIES = ['Easy', 'Medium', 'Hard'];
 
+const toLocalDateTimeInput = value => {
+  if (!value) return '';
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '';
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+};
+
 function EventModal({ event, onSave, onClose, saving }) {
   const [title, setTitle] = useState(event?.title || '');
   const [description, setDescription] = useState(event?.description || '');
   const [eventDate, setEventDate] = useState(event?.eventDate || '');
   const [eventTime, setEventTime] = useState(event?.eventTime || '10:00 AM');
-  const [registrationDeadline, setRegistrationDeadline] = useState(event?.registrationDeadline || '');
+  const [registrationOpenAt, setRegistrationOpenAt] = useState(toLocalDateTimeInput(event?.registrationOpenAt));
+  const [registrationDeadline, setRegistrationDeadline] = useState(toLocalDateTimeInput(event?.registrationDeadline));
   const [duration, setDuration] = useState(event ? (event.duration ? event.duration / 60 : 10) : 10);
   const [prize, setPrize] = useState(event?.prize !== undefined ? event.prize : '');
   const [difficulty, setDifficulty] = useState(event?.difficulty || 'Medium');
+  const [paragraph, setParagraph] = useState(event?.paragraph || '');
   const [maxParticipants, setMaxParticipants] = useState(event?.maxParticipants || 100);
   const [entryFee, setEntryFee] = useState(event?.entryFee !== undefined ? event.entryFee : '');
+  const [visibility, setVisibility] = useState(event?.visibility || 'public');
 
   // Manual UPI details
   const [upiId, setUpiId] = useState(event?.upiId || '');
@@ -47,6 +58,11 @@ function EventModal({ event, onSave, onClose, saving }) {
     if (!title.trim()) errs.title = 'Event title is required';
     if (!eventDate) errs.eventDate = 'Event date is required';
     if (Number(duration) <= 0) errs.duration = 'Duration must be greater than 0';
+    const opensAt = registrationOpenAt ? new Date(registrationOpenAt).getTime() : null;
+    const closesAt = registrationDeadline ? new Date(registrationDeadline).getTime() : null;
+    if (opensAt !== null && !Number.isFinite(opensAt)) errs.registrationOpenAt = 'Enter a valid registration opening date';
+    if (closesAt !== null && !Number.isFinite(closesAt)) errs.registrationDeadline = 'Enter a valid registration closing date';
+    if (opensAt !== null && closesAt !== null && opensAt >= closesAt) errs.registrationDeadline = 'Registration must close after it opens';
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -60,10 +76,13 @@ function EventModal({ event, onSave, onClose, saving }) {
       description: description.trim(),
       eventDate,
       eventTime,
-      registrationDeadline: registrationDeadline || '',
+      registrationOpenAt: registrationOpenAt ? new Date(registrationOpenAt).toISOString() : '',
+      registrationDeadline: registrationDeadline ? new Date(registrationDeadline).toISOString() : '',
       duration: (Number(duration) || 10) * 60,
       prize: prize !== '' ? Number(prize) : 0,
       difficulty,
+      paragraph: paragraph.trim(),
+      visibility,
       maxParticipants: maxParticipants ? Number(maxParticipants) : 100,
       entryFee: entryFee !== '' ? Number(entryFee) : 0,
       ...(!event && { published: publish, status: publish ? EVENT_STATES.PUBLISHED : EVENT_STATES.DRAFT }),
@@ -73,6 +92,13 @@ function EventModal({ event, onSave, onClose, saving }) {
       whatsappPhone: whatsappPhone.trim(),
       paymentNotes: paymentNotes.trim(),
     }, event?.id);
+  };
+
+  const shuffleParagraph = () => {
+    setParagraph(getParagraphForDuration({
+      durationSeconds: Number(duration) * 60,
+      difficulty: difficulty.toLowerCase(),
+    }));
   };
 
   return (
@@ -155,7 +181,26 @@ function EventModal({ event, onSave, onClose, saving }) {
             />
           </div>
 
+          <div>
+            <label htmlFor="registration-opening" style={{ fontSize: '13px', fontWeight: 500, color: '#1e293b', display: 'block', marginBottom: '6px' }}>Registration opens</label>
+            <input id="registration-opening" type="datetime-local" value={registrationOpenAt}
+              onChange={e => setRegistrationOpenAt(e.target.value)}
+              style={{ width: '100%', height: '42px', padding: '0 12px', borderRadius: 10, border: '1px solid #cbd5e1' }} />
+          </div>
+          <div>
+            <label htmlFor="registration-deadline" style={{ fontSize: '13px', fontWeight: 500, color: '#1e293b', display: 'block', marginBottom: '6px' }}>Registration closes</label>
+            <input id="registration-deadline" type="datetime-local" value={registrationDeadline}
+              onChange={e => setRegistrationDeadline(e.target.value)}
+              style={{ width: '100%', height: '42px', padding: '0 12px', borderRadius: 10, border: '1px solid #cbd5e1' }} />
+          </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
+            <div>
+              <label style={{ fontSize: '13px', fontWeight: 500, color: '#1e293b', display: 'block', marginBottom: '6px' }}>Visibility</label>
+              <select value={visibility} onChange={e => setVisibility(e.target.value)} style={{ width: '100%', height: '42px', padding: '0 12px', borderRadius: '10px', border: '1.5px solid #cbd5e1', background: '#fff' }}>
+                <option value="public">Public</option>
+                <option value="private">Private</option>
+              </select>
+            </div>
             <div>
               <label style={{ fontSize: '13px', fontWeight: 500, color: '#1e293b', display: 'block', marginBottom: '6px' }}> Event Date *
               </label>
@@ -190,6 +235,15 @@ function EventModal({ event, onSave, onClose, saving }) {
             </div>
           </div>
 
+          <div>
+            <label htmlFor="event-paragraph" style={{ fontSize: '13px', fontWeight: 500, color: '#1e293b', display: 'block', marginBottom: '6px' }}>Typing passage</label>
+            <textarea id="event-paragraph" value={paragraph} rows={4} maxLength={20000}
+              onChange={e => setParagraph(e.target.value)}
+              placeholder="Write a custom passage or shuffle one for the selected difficulty."
+              style={{ width: '100%', padding: 12, border: '1px solid #cbd5e1', borderRadius: 10, resize: 'vertical' }} />
+            <button type="button" className="btn btn-secondary btn-sm" onClick={shuffleParagraph}>Shuffle {difficulty} Passage</button>
+          </div>
+
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
             <div>
               <label style={{ fontSize: '13px', fontWeight: 500, color: '#1e293b', display: 'block', marginBottom: '6px' }}> Prize Pool (₹)
@@ -220,6 +274,24 @@ function EventModal({ event, onSave, onClose, saving }) {
                 placeholder="100" style={{ width: '100%', height: '42px', padding: '0 14px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13.5px', outline: 'none' }}
               />
             </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
+            <label style={{ fontSize: 13, color: '#1e293b' }}>Manual UPI ID
+              <input value={upiId} onChange={e => setUpiId(e.target.value)} style={{ width: '100%', height: 40, marginTop: 6, padding: '0 10px', borderRadius: 9, border: '1px solid #cbd5e1' }} />
+            </label>
+            <label style={{ fontSize: 13, color: '#1e293b' }}>UPI QR image URL
+              <input type="url" value={qrCodeUrl} onChange={e => setQrCodeUrl(e.target.value)} style={{ width: '100%', height: 40, marginTop: 6, padding: '0 10px', borderRadius: 9, border: '1px solid #cbd5e1' }} />
+            </label>
+            <label style={{ fontSize: 13, color: '#1e293b' }}>Payment recipient
+              <input value={payeeName} onChange={e => setPayeeName(e.target.value)} style={{ width: '100%', height: 40, marginTop: 6, padding: '0 10px', borderRadius: 9, border: '1px solid #cbd5e1' }} />
+            </label>
+            <label style={{ fontSize: 13, color: '#1e293b' }}>WhatsApp contact
+              <input type="tel" value={whatsappPhone} onChange={e => setWhatsappPhone(e.target.value)} style={{ width: '100%', height: 40, marginTop: 6, padding: '0 10px', borderRadius: 9, border: '1px solid #cbd5e1' }} />
+            </label>
+            <label style={{ fontSize: 13, color: '#1e293b' }}>Payment instructions
+              <input value={paymentNotes} onChange={e => setPaymentNotes(e.target.value)} style={{ width: '100%', height: 40, marginTop: 6, padding: '0 10px', borderRadius: 9, border: '1px solid #cbd5e1' }} />
+            </label>
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px', borderTop: '1px solid #f1f5f9', paddingTop: '16px' }}>
@@ -309,21 +381,39 @@ export default function EventManager() {
     setSaving(false);
   };
 
-  // Delete Event Handler (permanently removes from Firestore with custom popup)
   const handleDelete = async (id) => {
-    const ok = await confirmDialog('Are you sure you want to permanently delete this event?', {
+    const event = events.find(item => item.id === id);
+    const ok = await confirmDialog(`Permanently delete "${event?.title || 'this event'}" if it has no registrations?`, {
       title: 'Delete Event',
       confirmText: 'Delete',
       danger: true,
     });
     if (!ok) return;
     try {
-      await deleteDoc(doc(db, 'events', id));
+      const eventRef = doc(db, 'events', id);
+      await runTransaction(db, async transaction => {
+        const registrationQuery = query(collection(db, 'event_enrollments'), where('eventId', '==', id));
+        const [eventSnapshot, registrations] = await Promise.all([
+          transaction.get(eventRef),
+          transaction.get(registrationQuery),
+        ]);
+        if (!eventSnapshot.exists()) throw new Error('This event no longer exists.');
+        if (!registrations.empty) throw new Error('This event has registrations. Archive it to preserve participant and payment records.');
+        transaction.delete(eventRef);
+      });
+      await addDoc(collection(db, 'adminLogs'), {
+        action: 'DELETE_EVENT',
+        actorUid: userData?.uid || userData?.id || null,
+        eventId: id,
+        eventTitle: event?.title || '',
+        deletedCount: 1,
+        timestamp: new Date().toISOString(),
+      });
       setEvents(prev => prev.filter(ev => ev.id !== id));
       setActionMsg('Event deleted successfully.');
       setTimeout(() => setActionMsg(''), 3000);
     } catch (err) {
-      alert('Delete failed: ' + err.message);
+      window.alert(err.message || 'Delete failed.');
     }
   };
 
@@ -380,6 +470,10 @@ export default function EventManager() {
             eventId: event.id,
             duration: current.duration || 600,
             difficulty: current.difficulty || 'Medium',
+            paragraph: current.paragraph || getParagraphForDuration({
+              durationSeconds: Number(current.duration) || 600,
+              difficulty: String(current.difficulty || 'easy').toLowerCase(),
+            }),
             status: 'active',
             startTime: new Date().toISOString(),
           });
@@ -405,8 +499,8 @@ export default function EventManager() {
 
   // Export Events CSV
   const handleExportReports = () => {
-    const csvContent = "data:text/csv;charset=utf-8," + ["Title,Date,Time,Status,Participants,Prize,Fee", 
-         ...events.map(e => `"${e.title}","${e.eventDate}","${e.eventTime}","${e.status}","${e.currentParticipants || 0}/${e.maxParticipants || 100}","${e.prize || 0}","${e.entryFee || 0}"`)
+    const csvContent = "data:text/csv;charset=utf-8," + ["Title,Date,Time,Status,Participants,Prize,Fee",
+         ...events.map(e => `"${e.title}","${e.eventDate || ''}","${e.eventTime || ''}","${e.status || ''}","${Number(e.currentParticipants) || 0}/${e.maxParticipants || ''}","${e.prize || 0}","${e.entryFee || 0}"`)
         ].join("\n");
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
@@ -502,7 +596,7 @@ export default function EventManager() {
             border: '1px solid #ede9fe',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             color: '#6d28d9', fontSize: '22px' }}>
-            
+
           </div>
           <div>
             <h1 style={{ fontSize: '24px', fontWeight: 600, color: '#0f172a', margin: 0, letterSpacing: '-0.02em' }}> Event Management
@@ -530,12 +624,12 @@ export default function EventManager() {
               width: '32px', height: '32px', borderRadius: '50%',
               background: '#e0e7ff', color: '#4338ca', fontSize: '13px', fontWeight: 600,
               display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-              
+              {(userData?.name || userData?.email || 'A').slice(0, 1).toUpperCase()}
             </div>
             <div>
-              <div style={{ fontSize: '13px', fontWeight: 600, color: '#0f172a', lineHeight: 1.2 }}> Vinkal Prajapati
+              <div style={{ fontSize: '13px', fontWeight: 600, color: '#0f172a', lineHeight: 1.2 }}>{userData?.name || userData?.email || 'Administrator'}
               </div>
-              <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}> Super Admin
+              <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>{userData?.role || 'Admin'}
               </div>
             </div>
             <FiChevronDown size={14} style={{ color: '#94a3b8' }} />
@@ -564,6 +658,7 @@ export default function EventManager() {
           <FiCheck /> {actionMsg}
         </div>
       )}
+      {loading && <p role="status" style={{ color: '#64748b' }}>Loading events…</p>}
 
       {/* ════════════════════ 2. 5 TOP KPI STATS CARDS (DYNAMIC FIRESTORE) ════════════════════ */}
       <div style={{
@@ -635,7 +730,7 @@ export default function EventManager() {
 
         {/* ─── LEFT COLUMN (70%): ALL EVENTS TABLE CARD ─── */}
         <div style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0', padding: '24px' }}>
-          
+
           <h2 style={{ fontSize: '18px', fontWeight: 600, margin: '0 0 16px 0', color: '#0f172a' }}> All Events
           </h2>
 
@@ -776,7 +871,7 @@ export default function EventManager() {
                               )}
                             </div>
                             <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px', fontWeight: 500 }}>
-                              {ev.language || 'English'} • {ev.difficulty || 'Medium'} • {Math.round((ev.duration || 600) / 60)} Minutes
+                              {ev.language || '—'} • {ev.difficulty || '—'} • {Number(ev.duration) > 0 ? `${Math.round(Number(ev.duration) / 60)} Minutes` : '—'}
                             </div>
                           </div>
                         </div>
@@ -788,14 +883,12 @@ export default function EventManager() {
                             <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#059669', fontSize: '12px', fontWeight: 600 }}>
                               <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#059669' }} /> Live
                             </div>
-                            <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>Ends in {ev.endsIn || '06:14'}</div>
                           </div>
                         ) : isUpcoming ? (
                           <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#d97706', fontSize: '12px', fontWeight: 600 }}>
                               <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#d97706' }} /> Upcoming
                             </div>
-                            <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>Starts in {ev.startsIn || '1h 45m'}</div>
                           </div>
                         ) : isCompleted ? (
                           <div>
@@ -817,7 +910,7 @@ export default function EventManager() {
                       <td style={{ padding: '14px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#0f172a', fontWeight: 500 }}>
                           <FiUsers size={14} style={{ color: '#64748b' }} />
-                          {ev.currentParticipants || 0} / {ev.maxParticipants || 100}
+                          {Number(ev.currentParticipants) || 0} / {ev.maxParticipants || '—'}
                         </div>
                       </td>
 
@@ -827,7 +920,7 @@ export default function EventManager() {
                       </td>
 
                       <td style={{ padding: '14px', fontWeight: 500, color: '#475569' }}>
-                        {Math.round((ev.duration || 600) / 60)} Min
+                        {Number(ev.duration) > 0 ? `${Math.round(Number(ev.duration) / 60)} Min` : '—'}
                       </td>
 
                       <td style={{ padding: '14px', fontWeight: 600, color: '#0f172a' }}>
@@ -837,7 +930,7 @@ export default function EventManager() {
                       <td style={{ padding: '14px', textAlign: 'center' }}>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', position: 'relative' }}>
                           <button
-                            type="button" onClick={() => ev.competitionId ? navigate(/leaderboard/) : navigate('/admin/analytics')}
+                            type="button" onClick={() => ev.competitionId ? navigate(`/leaderboard/${ev.competitionId}`) : navigate(`/admin/event-analytics/${ev.id}`)}
                             title="View Analytics / Live Arena" style={{
                               width: '32px', height: '32px', borderRadius: '8px',
                               background: '#eff6ff', border: '1px solid #bfdbfe', color: '#2563eb',
@@ -888,13 +981,19 @@ export default function EventManager() {
                                   Publish Event
                                 </button>
                               )}
+                              {ev.published && ev.status === EVENT_STATES.PUBLISHED && (
+                                <button type="button" className="btn btn-secondary btn-sm"
+                                  onClick={() => { setOpenMenuId(null); handleRegistrationStatus(ev, EVENT_STATES.REGISTRATION_OPEN); }}>
+                                  Open Registration
+                                </button>
+                              )}
                               {ev.published && isUpcoming && (
                                 <button type="button" className="btn btn-secondary btn-sm"
                                   onClick={() => { setOpenMenuId(null); handleRegistrationStatus(ev, EVENT_STATES.DRAFT); }}>
                                   Unpublish Event
                                 </button>
                               )}
-                              {ev.published && [EVENT_STATES.PUBLISHED, EVENT_STATES.REGISTRATION_OPEN].includes(ev.status) && (
+                              {ev.published && ev.status === EVENT_STATES.REGISTRATION_OPEN && (
                                 <button type="button" className="btn btn-secondary btn-sm"
                                   onClick={() => { setOpenMenuId(null); handleRegistrationStatus(ev, EVENT_STATES.REGISTRATION_CLOSED); }}>
                                   Close Registration
@@ -927,7 +1026,13 @@ export default function EventManager() {
                                 onClick={() => { navigate('/admin/enrollments'); setOpenMenuId(null); }}
                                 style={{ padding: '8px 12px', border: 'none', background: 'none', fontSize: '12px', fontWeight: 600, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', borderRadius: '6px' }}
                               >
-                                <FiUsers size={13} /> View Registrations
+                                <FiUsers size={13} /> All Registrations
+                              </button>
+                              <button
+                                onClick={() => { navigate(`/admin/event-analytics/${ev.id}`); setOpenMenuId(null); }}
+                                style={{ padding: '8px 12px', border: 'none', background: 'none', fontSize: '12px', fontWeight: 600, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', borderRadius: '6px' }}
+                              >
+                                <FiUsers size={13} /> View Participants
                               </button>
                               <button
                                 onClick={() => { navigate('/compare'); setOpenMenuId(null); }}
@@ -950,18 +1055,7 @@ export default function EventManager() {
             display: 'flex', justifyContent: 'space-between', alignItems: 'center',
             marginTop: '20px', paddingTop: '16px', borderTop: '1px solid #f1f5f9',
             flexWrap: 'wrap', gap: '12px', fontSize: '12.5px', color: '#64748b' }}>
-            <div> Showing 1 to {Math.min(7, filteredEvents.length)} of {events.length} events
-            </div>
-
-            <div style={{ display: 'flex', gap: '6px' }}>
-              <button style={{ width: '28px', height: '28px', borderRadius: '6px', border: '1px solid #e2e8f0', background: '#ffffff', color: '#64748b', cursor: 'pointer' }}>&lt;</button>
-              <button style={{ width: '28px', height: '28px', borderRadius: '6px', border: 'none', background: '#2563eb', color: '#ffffff', fontWeight: 600, cursor: 'pointer' }}>1</button>
-              <button style={{ width: '28px', height: '28px', borderRadius: '6px', border: '1px solid #e2e8f0', background: '#ffffff', color: '#64748b', cursor: 'pointer' }}>2</button>
-              <button style={{ width: '28px', height: '28px', borderRadius: '6px', border: '1px solid #e2e8f0', background: '#ffffff', color: '#64748b', cursor: 'pointer' }}>3</button>
-              <span style={{ display: 'flex', alignItems: 'center', padding: '0 4px', color: '#94a3b8' }}>...</span>
-              <button style={{ width: '28px', height: '28px', borderRadius: '6px', border: '1px solid #e2e8f0', background: '#ffffff', color: '#64748b', cursor: 'pointer' }}>4</button>
-              <button style={{ width: '28px', height: '28px', borderRadius: '6px', border: '1px solid #e2e8f0', background: '#ffffff', color: '#64748b', cursor: 'pointer' }}>&gt;</button>
-            </div>
+            <div>Showing {filteredEvents.length} of {events.length} events</div>
           </div>
 
         </div>
@@ -1066,20 +1160,13 @@ export default function EventManager() {
               </h3>
               <p style={{ fontSize: '11px', color: '#64748b', margin: '0 0 10px 0' }}> Check our tournament documentation
               </p>
-              <button
-                type="button" onClick={() => alert('Z Typers Tournament Management Documentation & Help Center')}
-                style={{
-                  padding: '6px 14px', borderRadius: '8px', background: '#2563eb',
-                  border: 'none', color: '#ffffff', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer' }}
-              > View Docs
-              </button>
             </div>
 
             <div style={{
               width: '46px', height: '46px', borderRadius: '50%',
               background: '#e0e7ff', color: '#4338ca', fontSize: '24px',
               display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              
+
             </div>
           </div>
 

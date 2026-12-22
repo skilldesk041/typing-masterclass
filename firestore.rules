@@ -12,6 +12,10 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.token.role == "superadmin";
     }
 
+    function isAdmin() {
+      return isAuthenticated() && request.auth.token.role in ["admin", "superadmin"];
+    }
+
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
     }
@@ -19,12 +23,15 @@ service cloud.firestore {
     // Competitions — anyone can read, only authenticated admins can write
     match /competitions/{compId} {
       allow read: if true;
-      allow write: if isAuthenticated();
+      allow write: if isAdmin();
 
-      // Participants sub-collection — anyone can read, authenticated users can write
+      // Client updates are provisional. Final verified results come from a callable function.
       match /participants/{partId} {
         allow read: if true;
-        allow write: if isAuthenticated();
+        allow create, update: if isAuthenticated() && partId == request.auth.uid &&
+          get(/databases/$(database)/documents/competitions/$(compId)).data.status == "active" &&
+          (!('serverVerified' in request.resource.data) || request.resource.data.serverVerified == false);
+        allow delete: if isAdmin();
       }
     }
 
@@ -111,16 +118,19 @@ service cloud.firestore {
       allow read, create, update, delete: if true;
     }
 
-    // Events — anyone can read, only authenticated admins can write
+    // Public event records include published events only. Private participant data is separate.
     match /events/{eventId} {
-      allow read: if true;
-      allow write: if isAuthenticated();
+      allow read: if isAdmin() || (resource.data.published == true && resource.data.visibility == "public");
+      allow write: if isAdmin();
     }
 
-    // Event Enrollments — public can enroll (create) & check status; only authenticated admins can update/delete
+    // Registration writes go through a callable that checks capacity and deadlines transactionally.
     match /event_enrollments/{enrollId} {
-      allow read, create: if true;
-      allow update, delete: if isAuthenticated();
+      allow read: if isAdmin() || (isAuthenticated() &&
+        request.auth.token.role == "student" &&
+        resource.data.studentId == request.auth.token.studentId);
+      allow create: if false;
+      allow update, delete: if isAdmin();
     }
 
     // Super Admin data — only superadmin role via custom claims
@@ -130,7 +140,7 @@ service cloud.firestore {
 
     // Admin Activity Logs — institute admins can read and write audit entries
     match /adminLogs/{logId} {
-      allow read, write: if true;
+      allow read, write: if isAdmin();
     }
 
     // App Config — public read (except private config), superadmin write

@@ -5,7 +5,7 @@ import { httpsCallable } from 'firebase/functions';
 import { db, auth, functions } from '../lib/firebase';
 import { hashPasswordWeb, verifyPasswordWeb } from '../lib/crypto';
 import { calculateWPM, calculateAccuracy, calculateFinalScore, formatTime } from '../lib/ranking';
-import { calculateAuthoritativeTimer } from '../lib/serverTimer';
+import { calculateAuthoritativeTimer, calculateCountdownRemaining, toEpochMilliseconds } from '../lib/serverTimer';
 import { RealtimeTelemetryBroadcaster } from '../lib/realtimeManager';
 import { AntiCheatTracker } from '../lib/antiCheatEngine';
 import { blockCopyPaste } from '../lib/antiCheat';
@@ -441,26 +441,26 @@ export default function Playground() {
         }
 
         if (settings.status === 'countdown') {
-            // Start countdown timer
             setFinished(false);
             setTypingActive(false);
             resetTypingState(settings);
-            let counter = settings.countdownSeconds || 10;
-            setCountdown(counter);
-            const interval = setInterval(() => {
-                counter -= 1;
-                setCountdown(counter);
-                if (counter <= 0) {
-                    clearInterval(interval);
-                    setCountdown(null);
-                }
-            }, 1000);
+            if (!settings.countdownStartedAt) {
+                setCountdown(Number(settings.countdownSeconds) || 10);
+                return undefined;
+            }
+            const updateCountdown = () => {
+                const remaining = calculateCountdownRemaining(settings.countdownStartedAt, settings.countdownSeconds || 10);
+                setCountdown(remaining || null);
+            };
+            updateCountdown();
+            const interval = setInterval(updateCountdown, 250);
             return () => clearInterval(interval);
         }
 
         if (settings.status === 'active') {
             // Server-synchronized timing calculation
-            const startedAtMs = settings.startedAt ? new Date(settings.startedAt).getTime() : Date.now();
+            const parsedStartedAt = toEpochMilliseconds(settings.startedAt);
+            const startedAtMs = Number.isFinite(parsedStartedAt) ? parsedStartedAt : Date.now();
             const elapsed = Math.max(0, Math.floor((Date.now() - startedAtMs) / 1000));
             const totalDuration = Number(settings.duration) || 60;
             const remaining = Math.max(0, totalDuration - elapsed);
@@ -504,7 +504,7 @@ export default function Playground() {
             setFinished(true);
             setTimeLeft(0);
         }
-    }, [settings?.status, settings?.startedAt, student]);
+    }, [settings?.status, settings?.startedAt, settings?.countdownStartedAt, settings?.countdownSeconds, settings?.duration, settings?.paragraph, settings?.selectedStudentIds, student]);
 
     // Synchronized Authoritative Server Timer
     useEffect(() => {

@@ -50,78 +50,6 @@ const COMPARE_PALETTE = [
   { stroke: '#4338ca', bg: 'rgba(67, 56, 202, 0.12)', border: '#c7d2fe', name: 'Violet' },
 ];
 
-const DEFAULT_SAMPLE_PARTICIPANTS = [
-  {
-    id: 'p-1', name: 'Aman Verma', studentId: 'ZT-101', wpm: 98, peakWpm: 104, accuracy: 98, score: 960,
-    progress: 95, mistakes: 1, backspaceCount: 2, totalTyped: 490, correctChars: 485,
-    updatedAt: new Date().toISOString(), finished: false, testsCompleted: 3, avatar: 'S',
-    wpmHistory: [
-      { time: 0, wpm: 0 }, { time: 5, wpm: 65 }, { time: 10, wpm: 78 },
-      { time: 15, wpm: 88 }, { time: 20, wpm: 94 }, { time: 25, wpm: 98 }
-    ],
-    accuracyHistory: [
-      { time: 0, accuracy: 100 }, { time: 5, accuracy: 100 }, { time: 10, accuracy: 99 },
-      { time: 15, accuracy: 98 }, { time: 20, accuracy: 98 }, { time: 25, accuracy: 98 }
-    ]
-  },
-  {
-    id: 'p-2', name: 'Priya Singh', studentId: 'ZT-102', wpm: 95, peakWpm: 99, accuracy: 97, score: 921,
-    progress: 90, mistakes: 2, backspaceCount: 4, totalTyped: 475, correctChars: 468,
-    updatedAt: new Date().toISOString(), finished: false, testsCompleted: 3, avatar: 'S',
-    wpmHistory: [
-      { time: 0, wpm: 0 }, { time: 5, wpm: 60 }, { time: 10, wpm: 75 },
-      { time: 15, wpm: 84 }, { time: 20, wpm: 90 }, { time: 25, wpm: 95 }
-    ],
-    accuracyHistory: [
-      { time: 0, accuracy: 100 }, { time: 5, accuracy: 98 }, { time: 10, accuracy: 97 },
-      { time: 15, accuracy: 97 }, { time: 20, accuracy: 97 }, { time: 25, accuracy: 97 }
-    ]
-  },
-  {
-    id: 'p-3', name: 'Rahul Sharma', studentId: 'ZT-103', wpm: 92, peakWpm: 96, accuracy: 96, score: 883,
-    progress: 88, mistakes: 3, backspaceCount: 5, totalTyped: 460, correctChars: 450,
-    updatedAt: new Date().toISOString(), finished: false, testsCompleted: 3, avatar: 'S',
-    wpmHistory: [
-      { time: 0, wpm: 0 }, { time: 5, wpm: 55 }, { time: 10, wpm: 70 },
-      { time: 15, wpm: 80 }, { time: 20, wpm: 88 }, { time: 25, wpm: 92 }
-    ],
-    accuracyHistory: [
-      { time: 0, accuracy: 100 }, { time: 5, accuracy: 98 }, { time: 10, accuracy: 97 },
-      { time: 15, accuracy: 96 }, { time: 20, accuracy: 96 }, { time: 25, accuracy: 96 }
-    ]
-  },
-  {
-    id: 'p-4', name: 'Sneha Gupta', studentId: 'ZT-104', wpm: 89, peakWpm: 93, accuracy: 95, score: 845,
-    progress: 85, mistakes: 3, backspaceCount: 6, totalTyped: 445, correctChars: 435,
-    updatedAt: new Date(Date.now() - 10000).toISOString(), finished: false, testsCompleted: 3, avatar: 'S',
-    wpmHistory: [
-      { time: 0, wpm: 0 }, { time: 5, wpm: 50 }, { time: 10, wpm: 68 },
-      { time: 15, wpm: 76 }, { time: 20, wpm: 84 }, { time: 25, wpm: 89 }
-    ]
-  },
-  {
-    id: 'p-5', name: 'Vikash Yadav', studentId: 'ZT-105', wpm: 87, peakWpm: 90, accuracy: 94, score: 817,
-    progress: 82, mistakes: 4, backspaceCount: 7, totalTyped: 435, correctChars: 420,
-    updatedAt: new Date(Date.now() - 12000).toISOString(), finished: false, testsCompleted: 3, avatar: 'S',
-    wpmHistory: [
-      { time: 0, wpm: 0 }, { time: 5, wpm: 48 }, { time: 10, wpm: 64 },
-      { time: 15, wpm: 75 }, { time: 20, wpm: 82 }, { time: 25, wpm: 87 }
-    ]
-  },
-  {
-    id: 'p-6', name: 'Arjun Mehta', studentId: 'ZT-106', wpm: 82, peakWpm: 86, accuracy: 93, score: 762,
-    progress: 75, mistakes: 4, backspaceCount: 5, totalTyped: 410, correctChars: 395,
-    updatedAt: new Date(Date.now() - 15000).toISOString(), finished: false, testsCompleted: 2, avatar: 'S' },
-  {
-    id: 'p-7', name: 'Neha Kumari', studentId: 'ZT-107', wpm: 79, peakWpm: 84, accuracy: 92, score: 726,
-    progress: 70, mistakes: 5, backspaceCount: 8, totalTyped: 395, correctChars: 378,
-    updatedAt: new Date(Date.now() - 18000).toISOString(), finished: false, testsCompleted: 2, avatar: 'S' },
-  {
-    id: 'p-8', name: 'Rohit Kumar', studentId: 'ZT-108', wpm: 76, peakWpm: 80, accuracy: 91, score: 691,
-    progress: 100, mistakes: 6, backspaceCount: 9, totalTyped: 380, correctChars: 362,
-    updatedAt: new Date(Date.now() - 21000).toISOString(), finished: true, testsCompleted: 3, avatar: 'S' }
-];
-
 export default function Compare() {
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -148,7 +76,7 @@ export default function Compare() {
         }
       }
     } catch (_) {}
-    return ['p-1', 'p-2']; // Default compare 2 contenders
+    return [];
   });
 
   // UI state
@@ -160,7 +88,7 @@ export default function Compare() {
   const [showShareModal, setShowShareModal] = useState(false);
   const [copiedToast, setCopiedToast] = useState(false);
   const [limitWarning, setLimitWarning] = useState('');
-  const [timeRemaining, setTimeRemaining] = useState(374);
+  const [timeRemaining, setTimeRemaining] = useState(0);
 
   // 1. Subscribe to Live Settings
   useEffect(() => {
@@ -263,9 +191,9 @@ export default function Compare() {
   // Pool of all available contenders for current mode
   const allContenders = useMemo(() => {
     if (compareMode === 'history') {
-      return historyParticipants.length > 0 ? historyParticipants : DEFAULT_SAMPLE_PARTICIPANTS;
+      return historyParticipants;
     }
-    return liveParticipants.length > 0 ? liveParticipants : DEFAULT_SAMPLE_PARTICIPANTS;
+    return liveParticipants;
   }, [compareMode, liveParticipants, historyParticipants]);
 
   // Deterministic Unified Ranking Engine (Consistent with LiveViewer)
@@ -356,7 +284,7 @@ export default function Compare() {
     }
 
     // Determine common time axis length or timestamps
-    let maxTimePoints = 6;
+    let maxTimePoints = 0;
     comparedParticipants.forEach(p => {
       if (p.wpmHistory && p.wpmHistory.length > maxTimePoints) {
         maxTimePoints = p.wpmHistory.length;
@@ -370,19 +298,13 @@ export default function Compare() {
       if (activeChartTab === 'wpm') {
         if (p.wpmHistory && p.wpmHistory.length > 0) {
           data = p.wpmHistory.map(h => h.wpm);
-        } else {
-          // Synthetic smooth telemetry progression based on current WPM
-          data = [0, Math.round(p.wpm * 0.5), Math.round(p.wpm * 0.75), Math.round(p.wpm * 0.9), Math.round(p.wpm * 0.96), p.wpm];
         }
       } else if (activeChartTab === 'accuracy') {
         if (p.accuracyHistory && p.accuracyHistory.length > 0) {
           data = p.accuracyHistory.map(h => h.accuracy);
-        } else {
-          data = [100, Math.max(90, p.accuracy + 2), Math.max(88, p.accuracy + 1), p.accuracy, p.accuracy, p.accuracy];
         }
       } else if (activeChartTab === 'progress') {
-        const step = (p.progress || 0) / (maxTimePoints - 1);
-        data = Array.from({ length: maxTimePoints }, (_, i) => Math.min(100, Math.round(i * step)));
+        data = [];
       }
 
       return {

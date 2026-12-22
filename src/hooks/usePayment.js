@@ -63,16 +63,6 @@ export default function usePayment(instituteId) {
         document.body.appendChild(script);
     });
 
-    // ── Load Cashfree SDK ──
-    const loadCashfreeSDK = () => new Promise((resolve) => {
-        if (window.Cashfree) return resolve(true);
-        const script = document.createElement('script');
-        script.src = 'https://sdk.cashfree.com/js/v3/cashfree.js';
-        script.onload = () => resolve(true);
-        script.onerror = () => resolve(false);
-        document.body.appendChild(script);
-    });
-
     // ── Razorpay Payment ──
     const startRazorpayPayment = useCallback(async ({
         amount, description, prefillName, prefillEmail, prefillPhone, metadata = {}, instituteId: paramInstituteId,
@@ -154,7 +144,7 @@ export default function usePayment(instituteId) {
                                 verified = !!response.razorpay_payment_id;
                             }
 
-                            if (verified || response.razorpay_payment_id) {
+                            if (verified) {
                                 setProcessing(false);
                                 resolve({
                                     paymentId: response.razorpay_payment_id || `pay_${Date.now()}`,

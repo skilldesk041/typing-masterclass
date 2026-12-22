@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { doc, onSnapshot, collection, addDoc, updateDoc, query, where, limit } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { doc, onSnapshot, collection, addDoc, query, where, limit } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
+import { db, functions } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
 import usePayment from '../hooks/usePayment';
 import Seo from '../components/Seo';
@@ -52,7 +53,16 @@ const downloadEnrollmentReceipt = ({ name, phone, email, eventTitle, amount, pay
 function LiveMiniDemo() {
     const [typed, setTyped] = useState('');
     const [startedAt, setStartedAt] = useState(null);
+    const [currentTime, setCurrentTime] = useState(null);
     const inputRef = useRef(null);
+
+    useEffect(() => {
+        if (!startedAt) return undefined;
+        const updateTime = () => setCurrentTime(Date.now());
+        updateTime();
+        const interval = setInterval(updateTime, 1000);
+        return () => clearInterval(interval);
+    }, [startedAt]);
 
     const isDone = typed.length >= DEMO_SAMPLE.length;
 
@@ -62,12 +72,12 @@ function LiveMiniDemo() {
         for (let i = 0; i < typed.length; i++) {
             if (typed[i] === DEMO_SAMPLE[i]) correct++;
         }
-        const elapsedMin = startedAt ? Math.max((Date.now() - startedAt) / 60000, 1 / 60) : 1 / 60;
+        const elapsedMin = startedAt && currentTime ? Math.max((currentTime - startedAt) / 60000, 1 / 60) : 1 / 60;
         const wpm = Math.round((correct / 5) / elapsedMin);
         const acc = Math.round((correct / typed.length) * 100);
         const progress = Math.min(100, Math.round((typed.length / DEMO_SAMPLE.length) * 100));
         return { wpm, acc, progress };
-    }, [typed, startedAt]);
+    }, [typed, startedAt, currentTime]);
 
     const handleChange = (e) => {
         const val = e.target.value;
@@ -79,6 +89,7 @@ function LiveMiniDemo() {
     const reset = () => {
         setTyped('');
         setStartedAt(null);
+        setCurrentTime(null);
         inputRef.current?.focus();
     };
 
@@ -250,7 +261,7 @@ export default function Landing() {
             }
         });
 
-        const unsubEvents = onSnapshot(query(collection(db, 'events'), where('published', '==', true)), snap => {
+        const unsubEvents = onSnapshot(query(collection(db, 'events'), where('published', '==', true), where('visibility', '==', 'public')), snap => {
             const list = snap.docs
                 .map(d => ({ id: d.id, ...d.data() }))
                 .filter(e => e.visibility !== 'private' && !['draft', 'completed', 'cancelled', 'archived'].includes(e.status))
@@ -297,6 +308,11 @@ export default function Landing() {
     const handleScreenshotUpload = (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
+        if (file.size > 400 * 1024) {
+            setEnrollError('Payment screenshot must be 400 KB or smaller. You can enter the UTR instead.');
+            e.target.value = '';
+            return;
+        }
         const reader = new FileReader();
         reader.onload = (evt) => setEnrollForm(p => ({ ...p, screenshotUrl: evt.target.result }));
         reader.readAsDataURL(file);
@@ -390,29 +406,19 @@ export default function Landing() {
             });
 
             if (selectedEvent) {
-                await addDoc(collection(db, 'event_enrollments'), {
+                const registerForEvent = httpsCallable(functions, 'registerForEvent');
+                await registerForEvent({
                     eventId: selectedEvent.id,
-                    eventTitle,
                     studentId: phone,
                     name,
                     phone,
                     email,
-                    amount: selectedFee,
-                    entryFee: selectedFee,
                     paymentMethod,
-                    paymentStatus,
-                    status,
                     paymentId,
                     orderId,
-                    utrNumber: enrollForm.utrNumber.trim() || null,
-                    screenshotUrl: useRazorpay ? null : (enrollForm.screenshotUrl || null),
-                    instituteId: selectedEvent.instituteId || null,
-                    createdAt: new Date().toISOString(),
-                    enrolledAt: new Date().toISOString(),
+                    utrNumber: enrollForm.utrNumber.trim(),
+                    screenshotUrl: useRazorpay ? '' : (enrollForm.screenshotUrl || ''),
                 });
-                await updateDoc(doc(db, 'events', selectedEvent.id), {
-                    currentParticipants: (Number(selectedEvent.currentParticipants) || 0) + 1,
-                }).catch(() => {});
             }
 
             setReceiptData({ name, phone, email, eventTitle, amount: selectedFee, paymentId, orderId, method: paymentMethod, paymentStatus });

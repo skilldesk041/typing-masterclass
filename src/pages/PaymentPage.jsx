@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { doc, getDoc, addDoc, collection } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { doc, getDoc } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
+import { db, functions } from '../lib/firebase';
 import usePayment from '../hooks/usePayment';
 import { FiArrowLeft, FiCreditCard, FiCalendar, FiClock, FiDollarSign, FiShield, FiCheckCircle, FiDownload } from 'react-icons/fi';
 
@@ -246,21 +247,20 @@ export default function PaymentPage() {
                     prefillPhone: enrollForm.phone.trim(),
                     metadata: { eventId, eventTitle: event.title, type: 'event_enrollment' },
                 });
-                paymentDocId = result.paymentDocId;
+                paymentDocId = result.orderId;
                 paymentId = result.paymentId;
             }
 
             // Save enrollment
-            await addDoc(collection(db, 'event_enrollments'), {
+            const registerForEvent = httpsCallable(functions, 'registerForEvent');
+            await registerForEvent({
                 eventId,
                 name: enrollForm.name.trim(),
                 email: enrollForm.email.trim(),
                 phone: enrollForm.phone.trim(),
-                enrolledAt: new Date().toISOString(),
-                paid: event.entryFee > 0,
+                paymentMethod: event.entryFee > 0 ? 'razorpay' : 'free',
                 paymentId: paymentId || null,
-                paymentDocId: paymentDocId || null,
-                amount: event.entryFee || 0,
+                orderId: paymentDocId || null,
             });
 
             // Track enrollment locally

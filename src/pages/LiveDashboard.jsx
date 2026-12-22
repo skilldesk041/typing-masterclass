@@ -1,8 +1,7 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { db } from '../lib/firebase';
-import { collection, onSnapshot, doc, query, where, orderBy, limit } from 'firebase/firestore';
-import { calculateAuthoritativeTimer, isParticipantStale } from '../lib/serverTimer';
-import { formatTime } from '../lib/ranking';
+import { collection, onSnapshot, doc, query, where } from 'firebase/firestore';
+import { calculateAuthoritativeTimer, calculateCountdownRemaining } from '../lib/serverTimer';
 import { 
   FiUsers, FiZap, FiTarget, FiClock, FiAward, FiX, 
   FiActivity, FiTrendingUp, FiCheckCircle, FiRadio, 
@@ -33,7 +32,6 @@ export default function LiveDashboard() {
   const [loading, setLoading] = useState(true);
   const [currentDateTime, setCurrentDateTime] = useState('');
 
-  const frozenParticipantsRef = useRef(null);
 
   // Live Date/Time updater
   useEffect(() => {
@@ -71,7 +69,7 @@ export default function LiveDashboard() {
     });
 
     // 3. Upcoming Events from events collection
-    const qEvents = query(collection(db, 'events'), where('published', '==', true));
+    const qEvents = query(collection(db, 'events'), where('published', '==', true), where('visibility', '==', 'public'));
     const unsubEvents = onSnapshot(qEvents, (snapshot) => {
       const evts = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })).filter(event => event.visibility !== 'private' && !['draft', 'archived', 'cancelled'].includes(event.status));
       evts.sort((a, b) => (a.eventDate || '').localeCompare(b.eventDate || ''));
@@ -88,33 +86,18 @@ export default function LiveDashboard() {
   }, []);
 
   const isEnded = settings?.status === 'ended';
-  
-  useEffect(() => {
-    if (isEnded && liveParticipants.length > 0 && !frozenParticipantsRef.current) {
-        frozenParticipantsRef.current = liveParticipants;
-    }
-    if (!isEnded && frozenParticipantsRef.current) {
-        frozenParticipantsRef.current = null;
-    }
-  }, [isEnded, liveParticipants]);
-
-  const participants = (isEnded && frozenParticipantsRef.current) ? frozenParticipantsRef.current : liveParticipants;
+  const participants = liveParticipants;
 
   // Authoritative Timer Interval
   useEffect(() => {
-    if (!settings || (settings.status !== 'active' && settings.status !== 'countdown')) {
-      if (settings?.status === 'ended') {
-        setTimeRemaining(0);
-      }
-      return;
-    }
+    if (!settings || (settings.status !== 'active' && settings.status !== 'countdown')) return;
 
     const updateTimer = () => {
       if (settings.status === 'active' && settings.startedAt && settings.duration) {
         const timerResult = calculateAuthoritativeTimer(settings.startedAt, settings.duration);
         setTimeRemaining(Math.max(0, timerResult.timeLeft));
-      } else if (settings.status === 'countdown') {
-         setTimeRemaining(settings.countdownSeconds || settings.duration || 0); 
+      } else if (settings.status === 'countdown' && settings.countdownStartedAt) {
+         setTimeRemaining(calculateCountdownRemaining(settings.countdownStartedAt, settings.countdownSeconds || 3));
       }
     };
 
@@ -143,6 +126,10 @@ export default function LiveDashboard() {
   const activeTournamentsCount = (settings?.status === 'active' || settings?.status === 'countdown') ? 1 : (upcomingEvents.filter(e => e.status === 'live').length);
   const totalParticipantsOnline = participants.length;
   const testsCompleted = participants.filter(p => p.finished).length;
+  const participantCapacity = Number(settings?.maxParticipants) || Number(settings?.selectedStudentIds?.length) || 0;
+  const participantProgress = participantCapacity > 0
+    ? Math.min(100, Math.round((participants.length / participantCapacity) * 100))
+    : 0;
   
   const avgWpm = participants.length 
     ? Math.round(participants.reduce((acc, p) => acc + (p.wpm || 0), 0) / participants.length)
@@ -229,19 +216,14 @@ export default function LiveDashboard() {
     }
   };
 
-  // Default display events for Upcoming Events table
   const displayUpcomingEvents = useMemo(() => {
-    if (upcomingEvents.length > 0) return upcomingEvents.slice(0, 5);
-    return [
-      { id: '1', title: 'Inter Institute Typing Battle', eventDate: '2026-08-23', eventTime: '02:00 PM', maxParticipants: 100, currentParticipants: 64, prize: 5000, status: 'upcoming' },
-      { id: '2', title: 'Student Typing Challenge', eventDate: '2026-08-24', eventTime: '11:00 AM', maxParticipants: 80, currentParticipants: 28, prize: 3000, status: 'upcoming' },
-      { id: '3', title: 'Pro Typing League', eventDate: '2026-08-25', eventTime: '04:00 PM', maxParticipants: 60, currentParticipants: 15, prize: 10000, status: 'upcoming' },
-    ];
+    return upcomingEvents.slice(0, 5);
   }, [upcomingEvents]);
 
   return (
     <div style={{ backgroundColor: '#f8fafc', minHeight: '100vh', padding: '24px 32px 60px 32px', color: '#0f172a', fontFamily: 'var(--font-primary)' }}>
       <Seo title="Live Dashboard - Real-time Typing Tournament Overview" />
+      {loading && <p role="status" style={{ color: '#64748b' }}>Loading live competition data…</p>}
 
       {/* ══════════════ 1. TOP MAIN HEADER ══════════════ */}
       <div style={{
@@ -378,7 +360,7 @@ export default function LiveDashboard() {
                     <span className="live-pulse" style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#6d28d9' }} /> LIVE
                   </span>
                   <h2 style={{ fontSize: '17px', fontWeight: 600, color: '#0f172a', margin: 0 }}>
-                    {settings?.competitionTitle || 'Typing competition'}
+                    {settings?.competitionTitle || 'No active competition'}
                   </h2>
                 </div>
               </div>
@@ -388,7 +370,7 @@ export default function LiveDashboard() {
                 background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '10px',
                 padding: '6px 14px', textAlign: 'center' }}>
                 <div style={{ fontSize: '15px', fontWeight: 600, color: '#059669', fontFamily: 'var(--font-mono)' }}>
-                  {timeRemaining > 0 ? formatMinutesSeconds(timeRemaining) : '06:14'}
+                  {settings?.status === 'active' || settings?.status === 'countdown' ? formatMinutesSeconds(timeRemaining) : '—'}
                 </div>
                 <div style={{ fontSize: '10px', fontWeight: 500, color: '#10b981', marginTop: '1px' }}> Time Left
                 </div>
@@ -399,15 +381,16 @@ export default function LiveDashboard() {
             <div style={{ marginBottom: '20px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 600, color: '#64748b', marginBottom: '6px' }}>
                 <span>Progress</span>
-                <span>Participants: <strong style={{ color: '#0f172a' }}>82 / 120</strong></span>
+                <span>Participants: <strong style={{ color: '#0f172a' }}>{participants.length}{participantCapacity ? ` / ${participantCapacity}` : ''}</strong></span>
               </div>
               <div style={{ height: '8px', background: '#f1f5f9', borderRadius: '9999px', overflow: 'hidden', display: 'flex' }}>
                 <div style={{
-                  width: '68%',
+                  width: `${participantProgress}%`,
                   background: 'linear-gradient(90deg, #4f46e5 0%, #7c3aed 100%)',
                   borderRadius: '9999px' }} />
               </div>
-              <div style={{ textAlign: 'right', fontSize: '11px', fontWeight: 500, color: '#64748b', marginTop: '4px' }}> 68%
+              <div style={{ textAlign: 'right', fontSize: '11px', fontWeight: 500, color: '#64748b', marginTop: '4px' }}>
+                {participantProgress}%
               </div>
             </div>
 
@@ -421,7 +404,7 @@ export default function LiveDashboard() {
                     <FiClock size={12} /> Duration
                   </div>
                   <div style={{ fontSize: '13px', fontWeight: 500, color: '#0f172a' }}>
-                    {settings?.duration ? `${Math.round(settings.duration / 60)} Min` : '10 Min'}
+                    {settings?.duration ? `${Math.round(settings.duration / 60)} Min` : '—'}
                   </div>
                 </div>
 
@@ -430,7 +413,7 @@ export default function LiveDashboard() {
                     <FiBarChart2 size={12} /> Difficulty
                   </div>
                   <div style={{ fontSize: '13px', fontWeight: 500, color: '#f59e0b', textTransform: 'capitalize' }}>
-                    {settings?.difficulty || 'Medium'}
+                    {settings?.difficulty || '—'}
                   </div>
                 </div>
 
@@ -603,27 +586,30 @@ export default function LiveDashboard() {
               </tr>
             </thead>
             <tbody>
-              {displayUpcomingEvents.map((ev, idx) => (
-                <tr key={ev.id || idx} style={{ borderBottom: '1px solid #f8fafc', transition: 'background 0.15s' }}>
+              {displayUpcomingEvents.map(ev => (
+                <tr key={ev.id} style={{ borderBottom: '1px solid #f8fafc', transition: 'background 0.15s' }}>
                   <td style={{ padding: '14px 16px', fontWeight: 500, color: '#0f172a' }}>
                     {ev.title}
                   </td>
                   <td style={{ padding: '14px 16px', color: '#475569' }}>
-                    {ev.eventDate ? `${ev.eventDate}, ${ev.eventTime || '10:00 AM'}` : '23 Aug 2026, 02:00 PM'}
+                    {ev.eventDate ? `${ev.eventDate}${ev.eventTime ? `, ${ev.eventTime}` : ''}` : '—'}
                   </td>
                   <td style={{ padding: '14px 16px', color: '#475569' }}>
-                    {ev.currentParticipants || 64} / {ev.maxParticipants || 100} 
+                    {Number(ev.currentParticipants) || 0} / {ev.maxParticipants || '—'}
                   </td>
-                  <td style={{ padding: '14px 16px', fontWeight: 500, color: '#0f172a' }}> ₹{ev.prize ? ev.prize.toLocaleString('en-IN') : '5,000'}
+                  <td style={{ padding: '14px 16px', fontWeight: 500, color: '#0f172a' }}> {Number(ev.prize) > 0 ? `₹${Number(ev.prize).toLocaleString('en-IN')}` : '—'}
                   </td>
                   <td style={{ padding: '14px 16px' }}>
                     <span style={{
                       background: '#eff6ff', color: '#2563eb', fontSize: '12px', fontWeight: 500,
-                      padding: '4px 12px', borderRadius: '9999px', border: '1px solid #bfdbfe' }}> Upcoming
+                      padding: '4px 12px', borderRadius: '9999px', border: '1px solid #bfdbfe' }}> {ev.status || 'Published'}
                     </span>
                   </td>
                 </tr>
               ))}
+              {displayUpcomingEvents.length === 0 && (
+                <tr><td colSpan="5" style={{ padding: 24, textAlign: 'center', color: '#64748b' }}>No published events.</td></tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -647,7 +633,7 @@ export default function LiveDashboard() {
                 <h2 style={{ fontSize: '20px', fontWeight: 600, color: '#0f172a', margin: 0 }}>
                   {selectedStudent.name}
                 </h2>
-                <p style={{ fontSize: '13px', color: '#64748b', margin: '3px 0 0 0' }}> ID: {selectedStudent.studentId || 'ZT-101'}
+                <p style={{ fontSize: '13px', color: '#64748b', margin: '3px 0 0 0' }}> ID: {selectedStudent.studentId || '—'}
                 </p>
               </div>
               <button

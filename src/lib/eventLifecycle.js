@@ -111,10 +111,16 @@ export function validateEnrollmentEligibility({ event, student, existingEnrollme
         return { eligible: false, reason: 'Registration is not currently open for this event.' };
     }
 
-    // 3. Registration deadline check
+    // 3. Registration window check
+    if (event.registrationOpenAt) {
+        const openingTime = new Date(event.registrationOpenAt).getTime();
+        if (!Number.isFinite(openingTime) || Date.now() < openingTime) {
+            return { eligible: false, reason: 'Registration has not opened yet.' };
+        }
+    }
     if (event.registrationDeadline) {
         const deadlineTime = new Date(event.registrationDeadline).getTime();
-        if (Date.now() > deadlineTime) {
+        if (!Number.isFinite(deadlineTime) || Date.now() > deadlineTime) {
             return { eligible: false, reason: 'Registration deadline has passed.' };
         }
     }

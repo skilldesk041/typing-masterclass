@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { collection, addDoc, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { useAuth } from '../../context/AuthContext';
-import { paragraphs } from '../../constants/theme';
+import { getParagraphForDuration } from '../../constants/theme';
 import { FiSave, FiArrowLeft, FiClock, FiDollarSign, FiFileText, FiType, FiDelete, FiUsers, FiFilter } from 'react-icons/fi';
 
 export default function CreateCompetition() {
@@ -17,6 +17,7 @@ export default function CreateCompetition() {
         prize: '',
         entryFee: '',
         paragraph: '',
+        difficulty: 'easy',
         date: '',
         backspaceEnabled: true,
     });
@@ -70,7 +71,8 @@ export default function CreateCompetition() {
                 duration: parseInt(form.duration),
                 prize: form.prize ? parseInt(form.prize) : 0,
                 entryFee: form.entryFee ? parseInt(form.entryFee) : 0,
-                paragraph: form.paragraph || paragraphs[Math.floor(Math.random() * paragraphs.length)],
+                paragraph: form.paragraph.trim() || getParagraphForDuration({ durationSeconds: Number(form.duration), difficulty: form.difficulty }),
+                difficulty: form.difficulty,
                 date: form.date || new Date().toISOString().split('T')[0],
                 backspaceEnabled: form.backspaceEnabled,
                 status: 'upcoming',
@@ -96,7 +98,7 @@ export default function CreateCompetition() {
     };
 
     const loadRandomParagraph = () => {
-        update('paragraph', paragraphs[Math.floor(Math.random() * paragraphs.length)]);
+        update('paragraph', getParagraphForDuration({ durationSeconds: Number(form.duration), difficulty: form.difficulty }));
     };
 
     return (
@@ -182,7 +184,7 @@ export default function CreateCompetition() {
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }}>
                         <div>
                             <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13.5px', fontWeight: 500, color: '#1e293b', marginBottom: '7px' }}>
-                                <FiClock size={14} style={{ color: '#2563eb' }} /> Duration (minutes) <span style={{ color: '#ef4444' }}>*</span>
+                                <FiClock size={14} style={{ color: '#2563eb' }} /> Duration <span style={{ color: '#ef4444' }}>*</span>
                             </label>
                             <select
                                 value={form.duration}
@@ -343,9 +345,9 @@ export default function CreateCompetition() {
                                 <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#475569', marginBottom: '8px' }}> Select students ({selectedStudents.length} selected):
                                 </div>
                                 <div style={{ maxHeight: '180px', overflowY: 'auto', border: '1px solid #cbd5e1', borderRadius: '12px', background: '#ffffff', padding: '8px' }}>
-                                    {students.length === 0 ? (
+                                    {filteredStudents.length === 0 ? (
                                         <span style={{ fontSize: '12px', color: '#94a3b8' }}>No students found.</span>
-                                    ) : students.map(s => (
+                                    ) : filteredStudents.map(s => (
                                         <label key={s.id}
                                             style={{
                                                 display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px',
@@ -368,6 +370,19 @@ export default function CreateCompetition() {
 
                     {/* Typing Paragraph */}
                     <div>
+                        <label htmlFor="competition-difficulty" style={{ display: 'block', fontSize: '13.5px', fontWeight: 500, color: '#1e293b', marginBottom: '7px' }}>
+                            Passage difficulty
+                        </label>
+                        <select
+                            id="competition-difficulty"
+                            value={form.difficulty}
+                            onChange={e => update('difficulty', e.target.value)}
+                            style={{ width: '100%', height: '44px', marginBottom: '12px', padding: '0 12px', border: '1px solid #cbd5e1', borderRadius: '10px', background: '#fff', color: '#0f172a' }}
+                        >
+                            <option value="easy">Easy</option>
+                            <option value="medium">Medium</option>
+                            <option value="hard">Hard</option>
+                        </select>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                             <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13.5px', fontWeight: 500, color: '#1e293b' }}>
                                 <FiFileText size={14} style={{ color: '#2563eb' }} /> Typing Paragraph

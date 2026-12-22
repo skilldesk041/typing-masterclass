@@ -2,6 +2,7 @@ const { onCall, HttpsError, onRequest } = require("firebase-functions/v2/https")
 const { initializeApp } = require("firebase-admin/app");
 const { getAuth } = require("firebase-admin/auth");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
+const { createHash } = require("crypto");
 
 initializeApp();
 const db = getFirestore();
@@ -1270,6 +1271,66 @@ exports.submitPlaygroundResult = onCall({ region: "asia-south1", cors: true }, a
     };
 });
 
+exports.submitCompetitionResult = onCall({ region: "asia-south1", cors: true }, async (request) => {
+    if (!request.auth?.uid) throw new HttpsError("unauthenticated", "Sign in before submitting competition results.");
+    const competitionId = typeof request.data?.competitionId === "string" ? request.data.competitionId.trim() : "";
+    const keystrokes = request.data?.keystrokes;
+    if (!competitionId || competitionId.includes("/") || !Array.isArray(keystrokes) || keystrokes.length > 10000) {
+        throw new HttpsError("invalid-argument", "Competition and typing data are required.");
+    }
+
+    const competitionRef = db.collection("competitions").doc(competitionId);
+    const competitionSnapshot = await competitionRef.get();
+    if (!competitionSnapshot.exists) throw new HttpsError("not-found", "Competition not found.");
+    const competition = competitionSnapshot.data();
+    if (!["active", "ended"].includes(competition.status)) {
+        throw new HttpsError("failed-precondition", "This competition is not accepting final results.");
+    }
+    const startTime = competition.startTime;
+    const startedAtMs = startTime && typeof startTime.toMillis === "function"
+        ? startTime.toMillis()
+        : new Date(startTime).getTime();
+    const duration = Number(competition.duration);
+    if (!Number.isFinite(startedAtMs) || !Number.isFinite(duration) || duration <= 0) {
+        throw new HttpsError("failed-precondition", "Competition timing is unavailable.");
+    }
+    const paragraph = typeof competition.paragraph === "string" ? competition.paragraph : "";
+    if (!paragraph) throw new HttpsError("failed-precondition", "Competition passage is unavailable.");
+
+    const replayed = replayKeystrokes(paragraph, keystrokes, startedAtMs, duration) || {
+        correctChars: 0,
+        totalTyped: 0,
+        mistakes: 0,
+        backspaceCount: 0,
+    };
+    const elapsed = Math.min(duration, Math.max(0.1, (Date.now() - startedAtMs) / 1000));
+    const { wpm, accuracy, score } = calculateAuthoritativeScore(replayed.correctChars, replayed.totalTyped, elapsed);
+    const participantRef = competitionRef.collection("participants").doc(request.auth.uid);
+    const result = {
+        name: request.auth.token.name || "Participant",
+        wpm,
+        accuracy,
+        score,
+        totalKeystrokes: replayed.totalTyped,
+        mistakes: replayed.mistakes,
+        backspaceCount: replayed.backspaceCount,
+        progress: paragraph.length ? Math.min(100, Math.round((replayed.correctChars / paragraph.length) * 100)) : 0,
+        finished: true,
+        completedAt: FieldValue.serverTimestamp(),
+        serverVerified: true,
+    };
+
+    await db.runTransaction(async transaction => {
+        const currentCompetition = await transaction.get(competitionRef);
+        if (!currentCompetition.exists || !["active", "ended"].includes(currentCompetition.data().status) ||
+            currentCompetition.data().eventId !== competition.eventId) {
+            throw new HttpsError("failed-precondition", "Competition state changed before results were saved.");
+        }
+        transaction.set(participantRef, result, { merge: true });
+    });
+    return { success: true, wpm, accuracy, score, progress: result.progress, finished: true, serverVerified: true };
+});
+
 exports.reviewParticipantAntiCheat = onCall({ region: "asia-south1", cors: true }, async (request) => {
     if (!request.auth) throw new HttpsError("unauthenticated", "Authentication required");
     const callerToken = request.auth.token;
@@ -1347,9 +1408,184 @@ exports.scanEventData = onCall({ region: "asia-south1" }, async (request) => {
         return [];
     });
 
+    const historySnapshot = await db.collection("adminLogs").orderBy("timestamp", "desc").limit(20).get();
     return {
         findings,
         scanned: page.length,
         nextCursor: snapshot.size > pageSize ? page.at(-1).id : null,
+        history: historySnapshot.docs.map(log => ({ id: log.id, ...log.data() }))
+            .filter(log => log.action === "CLEAN_VERIFIED_EVENT_GHOSTS").slice(0, 5),
     };
+});
+
+exports.cleanVerifiedEventGhosts = onCall({ region: "asia-south1" }, async (request) => {
+    if (request.auth?.token.role !== "superadmin") {
+        throw new HttpsError("permission-denied", "Super administrator access is required.");
+    }
+    const ids = request.data?.registrationIds;
+    const reason = typeof request.data?.reason === "string" ? request.data.reason.trim() : "";
+    if (!Array.isArray(ids) || ids.length < 1 || ids.length > 100 || !reason || reason.length > 300 ||
+        ids.some(id => typeof id !== "string" || !id || id.includes("/") || id.length > 1500)) {
+        throw new HttpsError("invalid-argument", "Select up to 100 records and provide a cleanup reason.");
+    }
+
+    const uniqueIds = [...new Set(ids)];
+    const registrations = uniqueIds.map(id => db.collection("event_enrollments").doc(id));
+    const verified = await Promise.all(registrations.map(async ref => {
+        const registration = await ref.get();
+        if (!registration.exists) return null;
+        const eventId = registration.data().eventId;
+        if (typeof eventId !== "string" || !eventId || eventId.includes("/") || eventId.length > 1500) return null;
+        const event = await db.collection("events").doc(eventId).get();
+        return event.exists ? null : { ref, eventId };
+    }));
+    const verifiedRecords = verified.filter(Boolean);
+    if (!verifiedRecords.length) return { deletedCount: 0, deletedIds: [] };
+
+    const cleanupId = db.collection("adminLogs").doc().id;
+    const cleanupRef = db.collection("adminLogs").doc(cleanupId);
+    await db.runTransaction(async transaction => {
+        const currentRecords = await Promise.all(verifiedRecords.map(record => transaction.get(record.ref)));
+        const currentEvents = await Promise.all(verifiedRecords.map(record =>
+            transaction.get(db.collection("events").doc(record.eventId))
+        ));
+        const safe = verifiedRecords.filter((record, index) =>
+            currentRecords[index].exists && currentRecords[index].data().eventId === record.eventId && !currentEvents[index].exists
+        );
+        for (const record of safe) transaction.delete(record.ref);
+        transaction.create(cleanupRef, {
+            action: "CLEAN_VERIFIED_EVENT_GHOSTS",
+            actorUid: request.auth.uid,
+            reason,
+            deletedCount: safe.length,
+            deletedIds: safe.map(record => record.ref.id),
+            timestamp: new Date().toISOString(),
+        });
+    });
+    const log = await cleanupRef.get();
+    return { deletedCount: log.data()?.deletedCount || 0, deletedIds: log.data()?.deletedIds || [] };
+});
+
+exports.registerForEvent = onCall({ region: "asia-south1", cors: true }, async (request) => {
+    const data = request.data || {};
+    const eventId = typeof data.eventId === "string" ? data.eventId.trim() : "";
+    const name = typeof data.name === "string" ? data.name.trim() : "";
+    const email = typeof data.email === "string" ? data.email.trim().toLowerCase() : "";
+    const phone = typeof data.phone === "string" ? data.phone.trim() : "";
+    const studentId = typeof data.studentId === "string" ? data.studentId.trim() : "";
+    const paymentMethod = typeof data.paymentMethod === "string" ? data.paymentMethod : "free";
+    const orderId = typeof data.orderId === "string" ? data.orderId.trim() : "";
+    const utrNumber = typeof data.utrNumber === "string" ? data.utrNumber.trim() : "";
+    const screenshotUrl = typeof data.screenshotUrl === "string" ? data.screenshotUrl : "";
+
+    if (!eventId || eventId.includes("/") || eventId.length > 1500 || name.length < 2 || name.length > 100 ||
+        (!email && !phone) || email.length > 254 || phone.length > 32 || studentId.length > 100 ||
+        utrNumber.length > 80 || screenshotUrl.length > 650000) {
+        throw new HttpsError("invalid-argument", "Enter a valid name and at least one contact method.");
+    }
+
+    const eventRef = db.collection("events").doc(eventId);
+    const eventSnapshot = await eventRef.get();
+    if (!eventSnapshot.exists) throw new HttpsError("not-found", "This event is unavailable.");
+    const event = eventSnapshot.data();
+    const deadline = event.registrationDeadline ? new Date(event.registrationDeadline).getTime() : null;
+    const opensAt = event.registrationOpenAt ? new Date(event.registrationOpenAt).getTime() : null;
+    const eventStatus = event.status || (event.published ? "published" : "draft");
+    if (event.published !== true || event.visibility === "private" ||
+        !["published", "registration_open"].includes(eventStatus) ||
+        (event.registrationDeadline && !Number.isFinite(deadline)) ||
+        (event.registrationOpenAt && !Number.isFinite(opensAt)) ||
+        (Number.isFinite(opensAt) && Date.now() < opensAt) ||
+        (Number.isFinite(deadline) && Date.now() > deadline)) {
+        throw new HttpsError("failed-precondition", "Registration is closed for this event.");
+    }
+
+    const fee = Math.max(0, Number(event.entryFee) || 0);
+    let paymentStatus = "paid";
+    let status = "confirmed";
+    let verifiedPaymentRef = null;
+    if (fee > 0 && paymentMethod === "razorpay") {
+        if (!orderId) throw new HttpsError("failed-precondition", "A verified payment is required.");
+        const paymentRef = event.instituteId
+            ? db.collection("institutes").doc(event.instituteId).collection("payments").doc(orderId)
+            : db.collection("payments").doc(orderId);
+        const payment = await paymentRef.get();
+        const paymentData = payment.data() || {};
+        if (!payment.exists || paymentData.status !== "success" || Number(paymentData.amount) !== fee ||
+            paymentData.metadata?.eventId !== eventId) {
+            throw new HttpsError("failed-precondition", "The payment could not be verified for this event.");
+        }
+        verifiedPaymentRef = paymentRef;
+    } else if (fee > 0 && paymentMethod === "manual_upi") {
+        if (!utrNumber && !screenshotUrl) throw new HttpsError("invalid-argument", "Add a payment reference or screenshot.");
+        paymentStatus = "pending_verification";
+        status = "pending_verification";
+    } else if (fee > 0) {
+        throw new HttpsError("failed-precondition", "Select a valid payment method for this event.");
+    } else if (paymentMethod !== "free") {
+        throw new HttpsError("invalid-argument", "This event does not require payment.");
+    }
+
+    const duplicateKey = studentId || email || phone;
+    const registrationId = createHash("sha256").update(`${eventId}:${duplicateKey.toLowerCase()}`).digest("hex");
+    const registrationRef = db.collection("event_enrollments").doc(registrationId);
+    const registrationQuery = db.collection("event_enrollments").where("eventId", "==", eventId);
+    const now = new Date().toISOString();
+    const result = await db.runTransaction(async transaction => {
+        const currentEvent = await transaction.get(eventRef);
+        const current = currentEvent.data() || {};
+        const currentDeadline = current.registrationDeadline ? new Date(current.registrationDeadline).getTime() : null;
+        const currentOpensAt = current.registrationOpenAt ? new Date(current.registrationOpenAt).getTime() : null;
+        const currentStatus = current.status || (current.published ? "published" : "draft");
+        if (!currentEvent.exists || current.published !== true || current.visibility === "private" ||
+            Math.max(0, Number(current.entryFee) || 0) !== fee ||
+            !["published", "registration_open"].includes(currentStatus) ||
+            (current.registrationDeadline && !Number.isFinite(currentDeadline)) ||
+            (current.registrationOpenAt && !Number.isFinite(currentOpensAt)) ||
+            (Number.isFinite(currentOpensAt) && Date.now() < currentOpensAt) ||
+            (Number.isFinite(currentDeadline) && Date.now() > currentDeadline)) {
+            throw new HttpsError("failed-precondition", "Registration is closed for this event.");
+        }
+        const existing = await transaction.get(registrationRef);
+        const payment = verifiedPaymentRef ? await transaction.get(verifiedPaymentRef) : null;
+        if (existing.exists) throw new HttpsError("already-exists", "You are already registered for this event.");
+        if (verifiedPaymentRef && (!payment?.exists || payment.data().status !== "success" ||
+            Number(payment.data().amount) !== fee || payment.data().metadata?.eventId !== eventId ||
+            payment.data().eventEnrollmentId)) {
+            throw new HttpsError("failed-precondition", "This payment has already been used or is no longer valid.");
+        }
+        const registrations = await transaction.get(registrationQuery);
+        const activeCount = registrations.docs.filter(item =>
+            !["cancelled", "rejected", "refunded"].includes(item.data().status)
+        ).length;
+        const maxParticipants = Number(current.maxParticipants) || 0;
+        if (maxParticipants > 0 && activeCount >= maxParticipants) {
+            throw new HttpsError("resource-exhausted", "This event has reached capacity.");
+        }
+
+        transaction.create(registrationRef, {
+            eventId,
+            eventTitle: current.title || event.title || "Event",
+            instituteId: current.instituteId || null,
+            studentId: studentId || null,
+            name,
+            email,
+            phone,
+            amount: fee,
+            entryFee: fee,
+            paymentMethod,
+            paymentStatus,
+            status,
+            paymentId: typeof data.paymentId === "string" ? data.paymentId : null,
+            orderId: orderId || null,
+            utrNumber: utrNumber || null,
+            screenshotUrl: screenshotUrl || null,
+            createdAt: now,
+            enrolledAt: now,
+        });
+        transaction.update(eventRef, { currentParticipants: activeCount + 1, updatedAt: now });
+        if (verifiedPaymentRef) transaction.update(verifiedPaymentRef, { eventEnrollmentId: registrationId });
+        return { registrationId, status, eventTitle: current.title || event.title || "Event" };
+    });
+    return result;
 });

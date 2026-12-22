@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { collection, query, where, getDocs, orderBy, limit, doc, getDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs, limit, doc, getDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { useStudentAuth } from '../../context/StudentAuthContext';
 import StudentPortalLayout from '../../components/StudentPortalLayout';
@@ -50,6 +50,7 @@ export default function StudentDashboard() {
                 const eventsQ = query(
                     collection(db, 'events'),
                     where('published', '==', true),
+                    where('visibility', '==', 'public'),
                     limit(3)
                 );
                 const eventsSnap = await getDocs(eventsQ);

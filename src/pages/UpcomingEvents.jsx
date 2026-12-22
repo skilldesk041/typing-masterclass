@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
-import { collection, query, where, onSnapshot, addDoc, updateDoc, doc } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { collection, query, where, onSnapshot, addDoc } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
+import { auth, db, functions } from '../lib/firebase';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useStudentAuth } from '../context/StudentAuthContext';
 import usePayment from '../hooks/usePayment';
@@ -68,7 +69,16 @@ const downloadReceipt = ({ eventTitle, amount, paymentId, orderId, name, email, 
 
 function getCountdown(dateStr, timeStr) {
     if (!dateStr) return null;
-    const normalizedTime = timeStr && /^\d{2}:\d{2}/.test(timeStr) ? timeStr.slice(0, 5) : '00:00';
+    const timeMatch = String(timeStr || '00:00').trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+    if (!timeMatch) return null;
+    let hours = Number(timeMatch[1]);
+    const minutes = Number(timeMatch[2]);
+    if (minutes > 59 || hours > 23 || (!timeMatch[3] && hours > 23)) return null;
+    if (timeMatch[3]) {
+        if (hours < 1 || hours > 12) return null;
+        hours = (hours % 12) + (timeMatch[3].toUpperCase() === 'PM' ? 12 : 0);
+    }
+    const normalizedTime = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
     const target = new Date(`${dateStr}T${normalizedTime}`);
     if (isNaN(target.getTime())) return null;
     const diff = target - new Date();
@@ -129,7 +139,7 @@ export default function UpcomingEvents() {
 
     // 1. Subscribe to published events
     useEffect(() => {
-        const q = query(collection(db, 'events'), where('published', '==', true));
+        const q = query(collection(db, 'events'), where('published', '==', true), where('visibility', '==', 'public'));
         const unsub = onSnapshot(q, (snap) => {
             const evts = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(event => event.visibility !== 'private' && !['draft', 'archived', 'cancelled'].includes(event.status));
             evts.sort((a, b) => (a.eventDate || '').localeCompare(b.eventDate || ''));
@@ -155,14 +165,23 @@ export default function UpcomingEvents() {
     // 2. Subscribe to student enrollments
     useEffect(() => {
         const studentId = student?.id || student?.studentId;
-        if (!studentId) return;
-        const q = query(collection(db, 'event_enrollments'), where('studentId', '==', studentId));
-        const unsub = onSnapshot(q, (snap) => {
-            const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-            setExistingEnrollments(list);
-            setEnrolledIds(new Set(list.map(e => e.eventId)));
-        });
-        return () => unsub();
+        let unsubscribe = null;
+        let cancelled = false;
+        setExistingEnrollments([]);
+        if (!studentId || !auth.currentUser) return undefined;
+        auth.currentUser.getIdTokenResult().then(token => {
+            if (cancelled || token.claims.role !== 'student' || token.claims.studentId !== studentId) return;
+            const q = query(collection(db, 'event_enrollments'), where('studentId', '==', studentId));
+            unsubscribe = onSnapshot(q, snap => {
+                const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                setExistingEnrollments(list);
+                setEnrolledIds(new Set(list.map(enrollment => enrollment.eventId)));
+            });
+        }).catch(() => {});
+        return () => {
+            cancelled = true;
+            unsubscribe?.();
+        };
     }, [student?.id, student?.studentId]);
 
     // 3. Countdown ticker
@@ -195,6 +214,11 @@ export default function UpcomingEvents() {
     const handleScreenshotUpload = (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
+        if (file.size > 400 * 1024) {
+            setEnrollError('Payment screenshot must be 400 KB or smaller. You can enter the UTR instead.');
+            e.target.value = '';
+            return;
+        }
         const reader = new FileReader();
         reader.onload = (evt) => {
             setEnrollForm(prev => ({ ...prev, screenshotUrl: evt.target.result }));
@@ -323,13 +347,22 @@ export default function UpcomingEvents() {
                 enrolledAt: new Date().toISOString(),
             };
 
-            await addDoc(collection(db, 'event_enrollments'), enrollmentData);
-            await updateDoc(doc(db, 'events', enrollTarget.id), {
-                currentParticipants: (Number(enrollTarget.currentParticipants) || 0) + 1,
-            }).catch(() => {});
+            const registerForEvent = httpsCallable(functions, 'registerForEvent');
+            const registration = await registerForEvent({
+                eventId: enrollTarget.id,
+                studentId: studentProfile.id,
+                name,
+                phone,
+                email,
+                paymentMethod,
+                paymentId,
+                orderId,
+                utrNumber: enrollForm.utrNumber.trim(),
+                screenshotUrl: enrollForm.screenshotUrl || '',
+            });
 
             setEnrolledIds(prev => new Set([...prev, enrollTarget.id]));
-            setRegistrationDone({ event: enrollTarget, data: enrollmentData });
+            setRegistrationDone({ event: enrollTarget, data: { ...enrollmentData, id: registration.data.registrationId, status: registration.data.status } });
             setEnrollTarget(null);
         } catch (err) {
             setEnrollError(err.message || 'Could not complete registration. Please try again.');
@@ -629,8 +662,8 @@ export default function UpcomingEvents() {
                                             }}>
                                                 <FiCheckCircle size={14} /> Enrolled
                                             </div>
-                                            {isLive && (
-                                                <Link to="/playground" className="btn btn-primary" style={{ height: '40px', padding: '0 16px' }}>
+                                            {isLive && ev.competitionId && (
+                                                <Link to={`/compete/${ev.competitionId}`} className="btn btn-primary" style={{ height: '40px', padding: '0 16px' }}>
                                                     <FiPlay size={14} /> Join
                                                 </Link>
                                             )}

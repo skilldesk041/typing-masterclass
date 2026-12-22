@@ -2,7 +2,7 @@
  * Automated test suite for Server Timer & Realtime Scalability Manager
  */
 
-import { calculateAuthoritativeTimer, isParticipantStale } from '../serverTimer.js';
+import { calculateAuthoritativeTimer, calculateCountdownRemaining, isParticipantStale } from '../serverTimer.js';
 
 let totalTests = 0;
 let passedTests = 0;
@@ -59,6 +59,18 @@ function runRealtimeTimerTests() {
         assert(isParticipantStale(activeParticipantUpdate) === false, 'Test 4a: 4s update is active (not stale)');
         assert(isParticipantStale(staleParticipantUpdate) === true, 'Test 4b: 25s update is stale/disconnected');
         assert(isParticipantStale(null) === true, 'Test 4c: null update is stale');
+    }
+
+    // ── Test 5: Firestore timestamps and late countdown joins ──
+    {
+        const now = Date.now();
+        const firestoreTimestamp = { toMillis: () => now - 5000 };
+        const timer = calculateAuthoritativeTimer(firestoreTimestamp, 30, now);
+        assert(timer.timeLeft === 25, 'Test 5a: Firestore timestamps produce the correct remaining time');
+        assert(calculateCountdownRemaining({ toMillis: () => now - 3000 }, 10, now) === 7,
+            'Test 5b: Countdown late join uses elapsed time');
+        assert(calculateCountdownRemaining(new Date(now - 12000), 10, now) === 0,
+            'Test 5c: Expired countdown does not restart for late joiners');
     }
 
     console.log(`\n🎉 ALL ${passedTests}/${totalTests} REALTIME & SERVER TIMER TESTS PASSED!\n`);

@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
 import { confirmDialog } from '../../components/ConfirmDialog';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { doc, setDoc, onSnapshot, collection, getDocs, deleteDoc, addDoc, updateDoc, writeBatch, query, where } from 'firebase/firestore';
+import { doc, setDoc, onSnapshot, collection, getDocs, addDoc, updateDoc, writeBatch, query, where, runTransaction } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../../lib/firebase';
 import { useAuth } from '../../context/AuthContext';
-import { getRandomParagraph, getShuffledParagraph, getParagraphForDuration, getTargetWordsForDuration, PARAGRAPH_CATEGORIES, PARAGRAPH_LENGTHS, countWords } from '../../constants/theme';
-import { calculateAuthoritativeTimer, isParticipantStale } from '../../lib/serverTimer';
+import { getShuffledParagraph, getParagraphForDuration, getTargetWordsForDuration, PARAGRAPH_CATEGORIES, PARAGRAPH_LENGTHS, countWords } from '../../constants/theme';
+import { calculateAuthoritativeTimer, calculateCountdownRemaining, toEpochMilliseconds } from '../../lib/serverTimer';
 import { FiArrowLeft, FiPlay, FiSquare, FiClock, FiDelete, FiFileText, FiUsers, FiRefreshCw, FiAward, FiRadio, FiDollarSign, FiCheck, FiX, FiLock, FiUnlock, FiPlus, FiMinus, FiZap, FiShuffle } from 'react-icons/fi';
 
 export default function PlaygroundControl() {
@@ -33,6 +33,7 @@ export default function PlaygroundControl() {
     const [frozenIds, setFrozenIds] = useState(new Set()); // frozen participants
     const [leaderboardFrozen, setLeaderboardFrozen] = useState(false);
     const [adminTimeLeft, setAdminTimeLeft] = useState(0);
+    const [adminCountdownLeft, setAdminCountdownLeft] = useState(0);
     const [selectedAuditParticipant, setSelectedAuditParticipant] = useState(null);
     const [reviewLoading, setReviewLoading] = useState(false);
     const [studentPickerSearch, setStudentPickerSearch] = useState('');
@@ -82,6 +83,42 @@ export default function PlaygroundControl() {
     }, [settings?.status, settings?.startedAt, settings?.duration]);
 
     useEffect(() => {
+        if (settings?.status !== 'countdown' || !settings?.countdownStartedAt) return undefined;
+        const countdownStartedAt = toEpochMilliseconds(settings.countdownStartedAt);
+        const countdownSeconds = Number(settings.countdownSeconds) || 10;
+        if (!Number.isFinite(countdownStartedAt)) return undefined;
+
+        const plannedStart = countdownStartedAt + countdownSeconds * 1000;
+        const timeout = setTimeout(() => {
+            runTransaction(db, async transaction => {
+                const settingsRef = doc(db, 'settings', 'playground');
+                const snapshot = await transaction.get(settingsRef);
+                if (snapshot.data()?.status !== 'countdown' ||
+                    toEpochMilliseconds(snapshot.data()?.countdownStartedAt) !== countdownStartedAt) return;
+                transaction.update(settingsRef, {
+                    status: 'active',
+                    startedAt: new Date(plannedStart).toISOString(),
+                });
+            }).catch(error => console.error('Could not start the competition after countdown:', error));
+        }, Math.max(0, plannedStart - Date.now()));
+        return () => clearTimeout(timeout);
+    }, [settings?.status, settings?.countdownStartedAt, settings?.countdownSeconds]);
+
+    useEffect(() => {
+        if (settings?.status !== 'countdown' || !settings?.countdownStartedAt) {
+            setAdminCountdownLeft(0);
+            return undefined;
+        }
+        const updateCountdown = () => setAdminCountdownLeft(calculateCountdownRemaining(
+            settings.countdownStartedAt,
+            settings.countdownSeconds || 10
+        ));
+        updateCountdown();
+        const interval = setInterval(updateCountdown, 250);
+        return () => clearInterval(interval);
+    }, [settings?.status, settings?.countdownStartedAt, settings?.countdownSeconds]);
+
+    useEffect(() => {
         const unsub = onSnapshot(collection(db, 'playground_participants'), (snap) => {
             const parts = snap.docs.map(d => ({ id: d.id, ...d.data() }))
                 .sort((a, b) => (b.score || 0) - (a.score || 0))
@@ -125,17 +162,6 @@ export default function PlaygroundControl() {
         }
     };
 
-    const setWaiting = async () => {
-        const para = form.paragraph || getShuffledParagraph({ difficulty: form.difficulty, length: selectedLength, category: selectedCategory });
-        await updateSettings({
-            ...form,
-            paragraph: para,
-            status: 'waiting',
-            selectedStudentIds,
-            updatedAt: new Date().toISOString(),
-        });
-    };
-
     const clearPreviousParticipants = async () => {
         try {
             const snap = await getDocs(collection(db, 'playground_participants'));
@@ -158,10 +184,8 @@ export default function PlaygroundControl() {
             status: 'countdown',
             selectedStudentIds,
             countdownSeconds: form.countdownSeconds,
+            countdownStartedAt: new Date().toISOString(),
         });
-        setTimeout(async () => {
-            await updateSettings({ status: 'active', startedAt: new Date().toISOString() });
-        }, (form.countdownSeconds || 10) * 1000);
     };
 
     const startNow = async () => {
@@ -322,8 +346,6 @@ export default function PlaygroundControl() {
         setForm(prev => ({ ...prev, paragraph: newPara, difficulty: diff }));
     };
 
-    const randomParagraph = () => shuffleParagraph();
-
     const toggleStudentSelection = (sid) => {
         setSelectedStudentIds(prev => prev.includes(sid) ? prev.filter(s => s !== sid) : [...prev, sid]
         );
@@ -383,8 +405,6 @@ export default function PlaygroundControl() {
                (s.studentId || s.id || '').toLowerCase().includes(q) ||
                (s.phone || '').toLowerCase().includes(q);
     });
-    const visibleParticipants = leaderboardFrozen ? participants : participants.filter(p => !frozenIds.has(p.id));
-
     return (
         <div className="page-container fade-in">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
@@ -410,7 +430,7 @@ export default function PlaygroundControl() {
                         color: isActive ? 'var(--accent-success)' : isCountdown ? 'var(--accent-warning)' : 'var(--text-muted)',
                         border: `1px solid ${isActive ? 'rgba(5,150,105,0.3)' : isCountdown ? 'rgba(245,158,11,0.3)' : 'rgba(107,114,128,0.3)'}`,
                     }}>
-                        {isActive ? 'LIVE' : isCountdown ? ' COUNTDOWN' : ' WAITING'}
+                        {isActive ? 'LIVE' : isCountdown ? `COUNTDOWN ${adminCountdownLeft}` : ' WAITING'}
                     </span>
                     {isActive && (
                         <span style={{ fontSize: '14px', fontWeight: 500, color: adminTimeLeft <= 10 ? '#ef4444' : 'var(--accent-primary)', fontFamily: 'var(--font-mono)' }}> Remaining: {adminTimeLeft}s
@@ -738,7 +758,7 @@ export default function PlaygroundControl() {
                     <p style={{ color: 'var(--text-muted)', fontSize: '13px' }}>No students are currently active in the playground.</p>
                 ) : (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-                        {participants.map((p, i) => (
+                        {participants.map(p => (
                             <div key={p.id} style={{
                                 display: 'flex', alignItems: 'center', gap: '10px',
                                 padding: '8px 16px', borderRadius: 'var(--radius-full)',

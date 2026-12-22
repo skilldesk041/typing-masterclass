@@ -1,11 +1,13 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { doc, setDoc, onSnapshot } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
+import { db, functions } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
 import { calculateWPM, calculateAccuracy, calculateFinalScore, formatTime } from '../lib/ranking';
 import { blockCopyPaste, detectTabSwitch } from '../lib/antiCheat';
 import { paragraphs } from '../constants/theme';
+import { toEpochMilliseconds } from '../lib/serverTimer';
 import { FiZap, FiTarget, FiClock, FiAward, FiAlertTriangle } from 'react-icons/fi';
 
 export default function Compete() {
@@ -21,7 +23,6 @@ export default function Compete() {
     const [status, setStatus] = useState('loading'); // loading, waiting, countdown, active, finished
 
     // Typing state
-    const [typed, setTyped] = useState('');
     const [charIndex, setCharIndex] = useState(0);
     const [charStates, setCharStates] = useState([]); // 'correct' | 'incorrect' | 'pending'
     const [startTime, setStartTime] = useState(null);
@@ -33,16 +34,15 @@ export default function Compete() {
     const [accuracy, setAccuracy] = useState(100);
     const [correctChars, setCorrectChars] = useState(0);
     const [totalTyped, setTotalTyped] = useState(0);
-    const [correctWords, setCorrectWords] = useState(0);
     const [mistakes, setMistakes] = useState(0);
     const [backspaceCount, setBackspaceCount] = useState(0);
     const [score, setScore] = useState(0);
 
     // Logging
     const [keystrokeLog, setKeystrokeLog] = useState([]);
-    const [wrongWords, setWrongWords] = useState([]);
     const [tabSwitches, setTabSwitches] = useState(0);
     const [countdown, setCountdown] = useState(3);
+    const submittedRef = useRef(false);
 
     // Load competition data
     useEffect(() => {
@@ -55,9 +55,17 @@ export default function Compete() {
                 setDuration(data.duration || 60);
                 setTimeLeft(data.duration || 60);
                 if (data.status === 'active') {
-                    setStatus('waiting');
+                    const competitionStart = toEpochMilliseconds(data.startTime);
+                    if (Number.isFinite(competitionStart)) {
+                        setStartTime(competitionStart);
+                        setStatus(Date.now() >= competitionStart ? 'active' : 'countdown');
+                    } else {
+                        setStatus('waiting');
+                    }
                 } else if (data.status === 'ended') {
                     setStatus('finished');
+                } else {
+                    setStatus('waiting');
                 }
             }
         });
@@ -86,6 +94,18 @@ export default function Compete() {
 
     // Timer
     useEffect(() => {
+        if (status !== 'countdown' || !startTime) return undefined;
+        const updateCountdown = () => {
+            const remaining = Math.max(0, Math.ceil((startTime - Date.now()) / 1000));
+            setCountdown(remaining);
+            if (remaining === 0) setStatus('active');
+        };
+        updateCountdown();
+        const interval = setInterval(updateCountdown, 100);
+        return () => clearInterval(interval);
+    }, [status, startTime]);
+
+    useEffect(() => {
         if (status !== 'active' || !startTime) return;
         const interval = setInterval(() => {
             const elapsed = Math.floor((Date.now() - startTime) / 1000);
@@ -94,9 +114,9 @@ export default function Compete() {
             if (remaining <= 0) {
                 setStatus('finished');
                 clearInterval(interval);
-                submitResults();
+                setStatus('finished');
             }
-        }, 100);
+        }, 250);
         return () => clearInterval(interval);
     }, [status, startTime, duration]);
 
@@ -142,30 +162,19 @@ export default function Compete() {
 
     const submitResults = async () => {
         if (!user || !compId) return;
-        const elapsed = startTime ? Math.max(0.1, (Date.now() - startTime) / 1000) : duration;
-        const finalWPM = calculateWPM(correctChars, elapsed);
-        const finalAccuracy = calculateAccuracy(correctChars, totalTyped);
-        const finalScore = calculateFinalScore(finalWPM, finalAccuracy);
-
         try {
-            await setDoc(doc(db, 'competitions', compId, 'participants', user.uid), {
-                name: user.displayName || 'Anonymous',
-                wpm: finalWPM,
-                accuracy: finalAccuracy,
-                score: finalScore,
-                totalKeystrokes: totalTyped,
-                mistakes,
-                backspaceCount,
-                wrongWords,
-                keystrokeLog,
-                tabSwitches,
-                completedAt: new Date().toISOString(),
-                finished: true,
-            });
+            const submitCompetitionResult = httpsCallable(functions, 'submitCompetitionResult');
+            await submitCompetitionResult({ competitionId: compId, keystrokes: keystrokeLog });
         } catch (err) {
-            console.error('Error submitting results:', err);
+            console.error('Error submitting verified competition result:', err);
         }
     };
+
+    useEffect(() => {
+        if (status !== 'finished' || !startTime || !user || !competition || submittedRef.current) return;
+        submittedRef.current = true;
+        submitResults();
+    }, [status, startTime, user, competition, keystrokeLog]);
 
     const startCountdown = () => {
         setStatus('countdown');
@@ -213,7 +222,7 @@ export default function Compete() {
                     return newStates;
                 });
             }
-            setKeystrokeLog(prev => [...prev, { key: '⌫', timestamp, correct: null }]);
+            setKeystrokeLog(prev => [...prev, { key: 'Backspace', timestamp, correct: null }]);
             return;
         }
 
@@ -238,26 +247,12 @@ export default function Compete() {
             setMistakes(prev => prev + 1);
         }
 
-        // Word completion check
-        if (expected === ' ' || charIndex === paragraph.length - 1) {
-            const wordStart = paragraph.lastIndexOf(' ', charIndex - 1) + 1;
-            const word = paragraph.slice(wordStart, charIndex + 1).trim();
-            const wordStates = charStates.slice(wordStart, charIndex + 1);
-            const allCorrect = wordStates.every(s => s === 'correct') && isCorrect;
-            if (allCorrect) {
-                setCorrectWords(prev => prev + 1);
-            } else {
-                setWrongWords(prev => [...prev, { word, position: wordStart }]);
-            }
-        }
-
         setCharIndex(prev => prev + 1);
         setKeystrokeLog(prev => [...prev, { key, expected, timestamp, correct: isCorrect }]);
 
         // Check if finished typing all text
         if (charIndex + 1 >= paragraph.length) {
             setStatus('finished');
-            submitResults();
         }
     }, [status, charIndex, paragraph, charStates, competition]);
 
