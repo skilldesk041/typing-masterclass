@@ -150,7 +150,6 @@ export default function Compete() {
         try {
             await setDoc(doc(db, 'competitions', compId, 'participants', user.uid), {
                 name: user.displayName || 'Anonymous',
-                email: user.email,
                 wpm: finalWPM,
                 accuracy: finalAccuracy,
                 score: finalScore,

@@ -5,12 +5,11 @@ import { collection, deleteDoc, doc, onSnapshot, updateDoc, addDoc, writeBatch }
 import { db } from '../../lib/firebase';
 import { useAuth } from '../../context/AuthContext';
 import { hashPasswordWeb } from '../../lib/crypto';
-import { checkAndSeedFirestore } from '../../lib/firestoreSeeder';
 import {
   FiUsers, FiUserPlus, FiUpload, FiDownload,
   FiSearch, FiFilter, FiPlus, FiEye, FiEdit2, FiTrash2, FiMoreVertical,
   FiX, FiCheck, FiBarChart2, FiAward, FiPackage,
-  FiRefreshCw, FiChevronLeft, FiChevronRight, FiClock
+  FiChevronLeft, FiChevronRight, FiClock
 } from 'react-icons/fi';
 import { Chart as ChartJS, ArcElement, Tooltip as ChartTooltip, Legend as ChartLegend } from 'chart.js';
 import { Doughnut } from 'react-chartjs-2';
@@ -58,7 +57,6 @@ export default function StudentManager() {
   const [errorMsg, setErrorMsg] = useState('');
   const [selectedIds, setSelectedIds] = useState([]);
   const [openMenuId, setOpenMenuId] = useState(null);
-  const [isSeeding, setIsSeeding] = useState(false);
 
   // Filters, Tabs & Pagination
   const [activeTab, setActiveTab] = useState('All Students');
@@ -149,18 +147,6 @@ export default function StudentManager() {
     if (set.size === 0) set.add('Batch A - Morning');
     return Array.from(set).sort();
   }, [batches, students]);
-
-  // Manual Database Sync
-  const handleSeedDatabase = async () => {
-    setIsSeeding(true);
-    try {
-      await checkAndSeedFirestore(instituteId);
-      notify('Firestore database synced with student records.');
-    } catch (err) {
-      notify('Sync error: ' + err.message, true);
-    }
-    setIsSeeding(false);
-  };
 
   // Save / Update Student in Firestore
   const handleSaveStudent = async (e) => {
@@ -541,9 +527,6 @@ export default function StudentManager() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <button type="button" onClick={handleSeedDatabase} disabled={isSeeding} className="btn btn-secondary btn-sm" style={{ height: '38px' }}>
-            <FiRefreshCw size={14} className={isSeeding ? 'live-pulse' : ''} /> Sync DB
-          </button>
           <button type="button" onClick={handleExportCSV} className="btn btn-secondary btn-sm" style={{ height: '38px' }}>
             <FiUpload size={14} /> Export CSV
           </button>

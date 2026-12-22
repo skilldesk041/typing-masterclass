@@ -1313,3 +1313,43 @@ exports.reviewParticipantAntiCheat = onCall({ region: "asia-south1", cors: true 
 
     return { success: true, message: `Participant marked as ${decision}` };
 });
+
+/**
+ * Review missing event references without returning participant contact details.
+ * A missing event is a review finding because the registration may be legitimate.
+ */
+exports.scanEventData = onCall({ region: "asia-south1" }, async (request) => {
+    if (request.auth?.token.role !== "superadmin") {
+        throw new HttpsError("permission-denied", "Super administrator access is required.");
+    }
+
+    const cursor = request.data?.cursor;
+    if (cursor !== undefined && (typeof cursor !== "string" || !cursor || cursor.length > 1500 || cursor.includes("/"))) {
+        throw new HttpsError("invalid-argument", "Invalid scan cursor.");
+    }
+
+    const pageSize = 100;
+    const registrations = db.collection("event_enrollments").orderBy("__name__");
+    const snapshot = await (cursor ? registrations.startAfter(cursor) : registrations).limit(pageSize + 1).get();
+    const page = snapshot.docs.slice(0, pageSize);
+    const validEventId = id => typeof id === "string" && id.length > 0 && id.length <= 1500 && !id.includes("/");
+    const eventIds = [...new Set(page.map(item => item.data().eventId).filter(validEventId))];
+    const events = eventIds.length ? await db.getAll(...eventIds.map(id => db.collection("events").doc(id))) : [];
+    const existing = new Set(events.filter(event => event.exists).map(event => event.id));
+    const findings = page.flatMap(registration => {
+        const { eventId } = registration.data();
+        if (!validEventId(eventId)) {
+            return [{ id: registration.id, reason: "Invalid event reference" }];
+        }
+        if (!existing.has(eventId)) {
+            return [{ id: registration.id, eventId, reason: "Referenced event is missing" }];
+        }
+        return [];
+    });
+
+    return {
+        findings,
+        scanned: page.length,
+        nextCursor: snapshot.size > pageSize ? page.at(-1).id : null,
+    };
+});

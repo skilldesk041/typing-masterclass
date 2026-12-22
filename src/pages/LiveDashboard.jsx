@@ -73,7 +73,7 @@ export default function LiveDashboard() {
     // 3. Upcoming Events from events collection
     const qEvents = query(collection(db, 'events'), where('published', '==', true));
     const unsubEvents = onSnapshot(qEvents, (snapshot) => {
-      const evts = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      const evts = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })).filter(event => event.visibility !== 'private' && !['draft', 'archived', 'cancelled'].includes(event.status));
       evts.sort((a, b) => (a.eventDate || '').localeCompare(b.eventDate || ''));
       setUpcomingEvents(evts);
     }, (err) => {
@@ -123,19 +123,10 @@ export default function LiveDashboard() {
     return () => clearInterval(interval);
   }, [settings]);
 
-  // Default fallback or live demo participants if none are in Firestore
-  const displayParticipants = useMemo(() => {
-    if (participants.length > 0) {
-      return [...participants].sort((a, b) => (b.score || b.wpm || 0) - (a.score || a.wpm || 0));
-    }
-    return [
-      { id: 'p1', name: 'Aman Verma', studentId: 'ZT-101', wpm: 78, accuracy: 98, progress: 85, score: 764, avatar: 'S' },
-      { id: 'p2', name: 'Priya Singh', studentId: 'ZT-102', wpm: 72, accuracy: 97, progress: 80, score: 698, avatar: 'S' },
-      { id: 'p3', name: 'Rahul Sharma', studentId: 'ZT-103', wpm: 68, accuracy: 96, progress: 75, score: 652, avatar: 'S' },
-      { id: 'p4', name: 'Sneha Gupta', studentId: 'ZT-104', wpm: 62, accuracy: 95, progress: 70, score: 589, avatar: 'S' },
-      { id: 'p5', name: 'Vikash Yadav', studentId: 'ZT-105', wpm: 58, accuracy: 94, progress: 65, score: 545, avatar: 'S' },
-    ];
-  }, [participants]);
+  const displayParticipants = useMemo(
+    () => [...participants].sort((a, b) => (b.score || b.wpm || 0) - (a.score || a.wpm || 0)),
+    [participants]
+  );
 
   const selectedStudent = useMemo(() => {
     if (!selectedStudentId) return null;
@@ -149,35 +140,26 @@ export default function LiveDashboard() {
   };
 
   // KPIs
-  const activeTournamentsCount = (settings?.status === 'active' || settings?.status === 'countdown') ? 1 : (upcomingEvents.filter(e => e.status === 'live').length || 1);
-  const totalParticipantsOnline = participants.length > 0 ? participants.length : 126;
-  const testsCompletedToday = participants.filter(p => p.finished).length > 0 ? participants.filter(p => p.finished).length : 89;
+  const activeTournamentsCount = (settings?.status === 'active' || settings?.status === 'countdown') ? 1 : (upcomingEvents.filter(e => e.status === 'live').length);
+  const totalParticipantsOnline = participants.length;
+  const testsCompleted = participants.filter(p => p.finished).length;
   
   const avgWpm = participants.length 
     ? Math.round(participants.reduce((acc, p) => acc + (p.wpm || 0), 0) / participants.length)
-    : 45;
+    : 0;
 
   const avgAccuracy = participants.length 
     ? Math.round(participants.reduce((acc, p) => acc + (p.accuracy || 0), 0) / participants.length)
-    : 96;
+    : 0;
 
   // WPM Performance Chart Data
   const wpmChartData = useMemo(() => {
-    const timeLabels = ['09:30', '09:32', '09:34', '09:36', '09:38', '09:40', '09:42', '09:44'];
-    let dataPoints = [38, 42, 48, 41, 44, 42, 39, 45];
-
-    if (participants.length > 0) {
-      const firstHist = participants[0]?.wpmHistory || [];
-      if (firstHist.length > 0) {
-        dataPoints = firstHist.map(h => h.wpm);
-      }
-    }
-
+    const dataPoints = (participants[0]?.wpmHistory || []).map(sample => sample.wpm);
     return {
-      labels: timeLabels.slice(0, dataPoints.length),
+      labels: dataPoints.map((_, index) => String(index + 1)),
       datasets: [
         {
-          label: 'Avg WPM',
+          label: 'WPM',
           data: dataPoints,
           borderColor: '#4f46e5',
           backgroundColor: 'rgba(79, 70, 229, 0.08)',
@@ -196,18 +178,9 @@ export default function LiveDashboard() {
 
   // Accuracy Over Time Chart Data
   const accChartData = useMemo(() => {
-    const timeLabels = ['09:30', '09:32', '09:34', '09:36', '09:38', '09:40', '09:42', '09:44'];
-    let dataPoints = [92, 94, 91, 95, 93, 94, 95, 96];
-
-    if (participants.length > 0) {
-      const firstHist = participants[0]?.accuracyHistory || [];
-      if (firstHist.length > 0) {
-        dataPoints = firstHist.map(h => h.accuracy);
-      }
-    }
-
+    const dataPoints = (participants[0]?.accuracyHistory || []).map(sample => sample.accuracy);
     return {
-      labels: timeLabels.slice(0, dataPoints.length),
+      labels: dataPoints.map((_, index) => String(index + 1)),
       datasets: [
         {
           label: 'Accuracy %',
@@ -266,14 +239,6 @@ export default function LiveDashboard() {
     ];
   }, [upcomingEvents]);
 
-  // Recent activity items
-  const recentActivities = [
-    { id: 1, icon: <FiRadio style={{ color: '#6366f1' }} />, text: `${settings?.competitionTitle || 'National Speed Typing Championship 2026'} started`, time: '09:30 AM', bg: 'rgba(99, 102, 241, 0.1)' },
-    { id: 2, icon: <FiUsers style={{ color: '#10b981' }} />, text: '45 participants joined in the last 10 minutes', time: '09:35 AM', bg: 'rgba(16, 185, 129, 0.1)' },
-    { id: 3, icon: <FiAward style={{ color: '#f59e0b' }} />, text: 'New top score: Aman Verma - 78 WPM', time: '09:42 AM', bg: 'rgba(245, 158, 11, 0.1)' },
-    { id: 4, icon: <FiFileText style={{ color: '#3b82f6' }} />, text: 'Typing test completed by 12 participants', time: '09:44 AM', bg: 'rgba(59, 130, 246, 0.1)' },
-  ];
-
   return (
     <div style={{ backgroundColor: '#f8fafc', minHeight: '100vh', padding: '24px 32px 60px 32px', color: '#0f172a', fontFamily: 'var(--font-primary)' }}>
       <Seo title="Live Dashboard - Real-time Typing Tournament Overview" />
@@ -324,7 +289,7 @@ export default function LiveDashboard() {
             fontSize: '13px', fontWeight: 600, color: '#334155',
           }}>
             <FiCalendar size={14} style={{ color: '#64748b' }} />
-            {currentDateTime || '23 Aug 2026, 09:45 AM'}
+            {currentDateTime}
           </div>
         </div>
       </div>
@@ -364,8 +329,8 @@ export default function LiveDashboard() {
           </div>
           <div>
             <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>Tests Completed</div>
-            <div style={{ fontSize: '22px', fontWeight: 600, color: '#0f172a', lineHeight: 1.2 }}>{testsCompletedToday}</div>
-            <div style={{ fontSize: '11px', fontWeight: 600, color: '#2563eb', marginTop: '2px' }}>Today</div>
+            <div style={{ fontSize: '22px', fontWeight: 600, color: '#0f172a', lineHeight: 1.2 }}>{testsCompleted}</div>
+            <div style={{ fontSize: '11px', fontWeight: 600, color: '#2563eb', marginTop: '2px' }}>Current session</div>
           </div>
         </div>
 
@@ -413,7 +378,7 @@ export default function LiveDashboard() {
                     <span className="live-pulse" style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#6d28d9' }} /> LIVE
                   </span>
                   <h2 style={{ fontSize: '17px', fontWeight: 600, color: '#0f172a', margin: 0 }}>
-                    {settings?.competitionTitle || 'National Speed Typing Championship 2026'}
+                    {settings?.competitionTitle || 'Typing competition'}
                   </h2>
                 </div>
               </div>
@@ -481,7 +446,7 @@ export default function LiveDashboard() {
                   <div style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
                     <FiPlay size={12} /> Started At
                   </div>
-                  <div style={{ fontSize: '13px', fontWeight: 500, color: '#7c3aed' }}> 09:30 AM
+                  <div style={{ fontSize: '13px', fontWeight: 500, color: '#7c3aed' }}> {settings?.startedAt ? new Date(settings.startedAt?.toMillis?.() ?? settings.startedAt).toLocaleTimeString() : "—"}
                   </div>
                 </div>
               </div>
@@ -548,6 +513,7 @@ export default function LiveDashboard() {
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {displayParticipants.length === 0 && <p>No participants have joined this session.</p>}
               {displayParticipants.slice(0, 5).map((p, idx) => {
                 const rankColor = idx === 0 ? '#f59e0b' : idx === 1 ? '#94a3b8' : idx === 2 ? '#d97706' : '#cbd5e1';
                 const rankBg = idx === 0 ? '#fef3c7' : idx === 1 ? '#f1f5f9' : idx === 2 ? '#ffedd5' : '#f8fafc';
@@ -609,25 +575,7 @@ export default function LiveDashboard() {
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              {recentActivities.map((act) => (
-                <div key={act.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <div style={{
-                      width: '28px', height: '28px', borderRadius: '8px',
-                      background: act.bg, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      fontSize: '13px', flexShrink: 0
-                    }}>
-                      {act.icon}
-                    </div>
-                    <span style={{ fontSize: '12.5px', color: '#334155', fontWeight: 500 }}>
-                      {act.text}
-                    </span>
-                  </div>
-                  <span style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 600, flexShrink: 0 }}>
-                    {act.time}
-                  </span>
-                </div>
-              ))}
+              <p>No activity to display.</p>
             </div>
           </div>
 
@@ -736,10 +684,10 @@ export default function LiveDashboard() {
             <div style={{ marginBottom: '20px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>
                 <span>Tournament Progress</span>
-                <span>{selectedStudent.progress || 85}%</span>
+                <span>{selectedStudent.progress || 0}%</span>
               </div>
               <div style={{ height: '8px', background: '#f1f5f9', borderRadius: '9999px', overflow: 'hidden' }}>
-                <div style={{ width: `${selectedStudent.progress || 85}%`, height: '100%', background: '#10b981', borderRadius: '9999px' }} />
+                <div style={{ width: `${selectedStudent.progress || 0}%`, height: '100%', background: '#10b981', borderRadius: '9999px' }} />
               </div>
             </div>
 

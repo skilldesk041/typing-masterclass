@@ -53,7 +53,7 @@ export default function StudentDashboard() {
                     limit(3)
                 );
                 const eventsSnap = await getDocs(eventsQ);
-                const eventsList = eventsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+                const eventsList = eventsSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(event => event.visibility !== 'private' && !['draft', 'archived', 'cancelled'].includes(event.status));
                 setUpcomingEvents(eventsList);
 
                 // 4. Compute metrics

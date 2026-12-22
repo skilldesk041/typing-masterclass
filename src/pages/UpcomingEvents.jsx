@@ -131,7 +131,7 @@ export default function UpcomingEvents() {
     useEffect(() => {
         const q = query(collection(db, 'events'), where('published', '==', true));
         const unsub = onSnapshot(q, (snap) => {
-            const evts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            const evts = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(event => event.visibility !== 'private' && !['draft', 'archived', 'cancelled'].includes(event.status));
             evts.sort((a, b) => (a.eventDate || '').localeCompare(b.eventDate || ''));
             setEvents(evts);
             setLoading(false);
@@ -613,6 +613,11 @@ export default function UpcomingEvents() {
                                     )}
                                 </div>
 
+                                {(isLive || isCompleted) && ev.competitionId && (
+                                    <Link to={`/leaderboard/${ev.competitionId}`} className="btn btn-secondary">
+                                        <FiAward size={14} /> {isLive ? 'Live Standings' : 'Final Standings'}
+                                    </Link>
+                                )}
                                 {/* Footer Action */}
                                 <div style={{ paddingTop: '14px', borderTop: '1px solid var(--bg-glass-border)' }}>
                                     {isEnrolled ? (
@@ -630,10 +635,8 @@ export default function UpcomingEvents() {
                                                 </Link>
                                             )}
                                         </div>
-                                    ) : isCompleted ? (
-                                        <Link to="/winners" className="btn btn-secondary" style={{ width: '100%', justifyContent: 'center', height: '40px' }}>
-                                            <FiAward size={14} /> View Winners
-                                        </Link>
+                                    ) : isLive || isCompleted ? (
+                                        <span>{isLive ? 'Competition in progress' : 'Competition completed'}</span>
                                     ) : isFull ? (
                                         <button disabled className="btn btn-secondary" style={{ width: '100%', justifyContent: 'center', height: '40px', opacity: 0.6, cursor: 'not-allowed' }}>
                                             Seats Full

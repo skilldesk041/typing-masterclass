@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { FiAward, FiZap, FiTarget, FiUsers, FiSearch, FiPlay, FiRadio } from 'react-icons/fi';
@@ -7,6 +7,11 @@ import Seo from '../components/Seo';
 import Avatar from '../components/Avatar';
 
 export default function Leaderboard() {
+    const { compId } = useParams();
+    return <Rankings key={compId ?? 'playground'} compId={compId} />;
+}
+
+function Rankings({ compId }) {
     const [tab, setTab] = useState('live'); // 'live' | 'alltime'
     const [liveParticipants, setLiveParticipants] = useState([]);
     const [allStudents, setAllStudents] = useState([]);
@@ -16,20 +21,23 @@ export default function Leaderboard() {
     const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'finished' | 'active'
 
     useEffect(() => {
-        const unsubLive = onSnapshot(collection(db, 'playground_participants'), (snap) => {
+        const participants = compId
+            ? collection(db, 'competitions', compId, 'participants')
+            : collection(db, 'playground_participants');
+        const unsubLive = onSnapshot(participants, (snap) => {
             setLiveParticipants(snap.docs.map(d => ({ id: d.id, ...d.data() })));
             setLoading(false);
         }, () => setLoading(false));
 
-        const unsubStudents = onSnapshot(collection(db, 'students'), (snap) => {
+        const unsubStudents = compId ? null : onSnapshot(collection(db, 'students'), (snap) => {
             setAllStudents(snap.docs.map(d => ({ id: d.id, ...d.data() })));
         }, () => {});
 
         return () => {
             unsubLive();
-            unsubStudents();
+            unsubStudents?.();
         };
-    }, []);
+    }, [compId]);
 
     // Switch gracefully to All-Time if live has nobody on initial load? Keep user in control, show tab badge counts.
     const rankedList = useMemo(() => {
@@ -121,12 +129,12 @@ export default function Leaderboard() {
                         Rankings
                     </h1>
                     <p style={{ color: 'var(--text-secondary)', fontSize: '14.5px', marginTop: '6px', lineHeight: 1.5 }}>
-                        Compare real-time playground scores and overall student rankings.
+                        {compId ? 'Standings for this competition.' : 'Compare real-time playground scores and overall student rankings.'}
                     </p>
                 </div>
 
                 {/* Source Tabs */}
-                <div style={{
+                {!compId && (<div style={{
                     display: 'inline-flex', padding: '4px', borderRadius: '10px',
                     background: 'var(--bg-secondary)', border: '1px solid var(--bg-glass-border)', gap: '4px',
                 }}>
@@ -156,7 +164,7 @@ export default function Leaderboard() {
                     >
                         <FiUsers size={13} /> All Students ({allStudents.length})
                     </button>
-                </div>
+                </div>)}
             </div>
 
             {/* KPI Summary Row */}
@@ -278,14 +286,14 @@ export default function Leaderboard() {
                             <FiAward size={20} />
                         </div>
                         <h2 style={{ fontSize: '18px', fontWeight: 500, color: 'var(--text-primary)', margin: '0 0 6px' }}>
-                            {tab === 'live' ? 'No active live match rankings' : 'No students found'}
+                            {tab === 'live' ? (compId ? 'No competition scores yet' : 'No active live match rankings') : 'No students found'}
                         </h2>
                         <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', margin: '0 auto 18px', maxWidth: '380px', lineHeight: 1.55 }}>
                             {tab === 'live'
                                 ? 'Switch to All Students to see overall standings, or start a session in the Playground.'
                                 : 'Try clearing your search filter.'}
                         </p>
-                        <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                        {!compId && (<div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
                             {tab === 'live' && (
                                 <button type="button" onClick={() => setTab('alltime')} className="btn btn-primary btn-sm">
                                     View All Students
@@ -294,7 +302,7 @@ export default function Leaderboard() {
                             <Link to="/playground" className="btn btn-secondary btn-sm">
                                 <FiPlay size={13} /> Open Playground
                             </Link>
-                        </div>
+                        </div>)}
                     </div>
                 ) : (
                     <div style={{ overflowX: 'auto' }}>

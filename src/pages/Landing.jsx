@@ -250,10 +250,10 @@ export default function Landing() {
             }
         });
 
-        const unsubEvents = onSnapshot(collection(db, 'events'), snap => {
+        const unsubEvents = onSnapshot(query(collection(db, 'events'), where('published', '==', true)), snap => {
             const list = snap.docs
                 .map(d => ({ id: d.id, ...d.data() }))
-                .filter(e => e.published !== false && e.status !== 'completed' && e.status !== 'cancelled')
+                .filter(e => e.visibility !== 'private' && !['draft', 'completed', 'cancelled', 'archived'].includes(e.status))
                 .sort((a, b) => (a.eventDate || '').localeCompare(b.eventDate || ''));
             setEvents(list);
             setNextEvent(list[0] || null);

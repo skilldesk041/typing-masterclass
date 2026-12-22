@@ -1,21 +1,21 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { collection, query, where, onSnapshot, doc, setDoc, deleteDoc, addDoc, getDocs, updateDoc } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc, setDoc, deleteDoc, addDoc, runTransaction } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { EVENT_STATES, canTransitionEvent } from '../../lib/eventLifecycle';
-import { checkAndSeedFirestore } from '../../lib/firestoreSeeder';
 import { confirmDialog } from '../../components/ConfirmDialog';
 import {
   FiPlus, FiEdit2, FiTrash2, FiCalendar, FiDollarSign, FiUsers, FiClock,
   FiX, FiBarChart2, FiPlay, FiCheckCircle, FiCopy, FiAlertTriangle,
   FiCheck, FiCreditCard, FiImage, FiSearch, FiFilter, FiAward,
-  FiInfo, FiType, FiActivity, FiChevronDown, FiBell, FiMoreVertical,
-  FiRadio, FiFileText, FiDownload, FiSettings, FiVolume2, FiHelpCircle, FiRefreshCw
+  FiInfo, FiType, FiActivity, FiChevronDown, FiMoreVertical,
+  FiRadio, FiFileText, FiDownload, FiSettings
 } from 'react-icons/fi';
 import { Chart as ChartJS, ArcElement, Tooltip as ChartTooltip, Legend as ChartLegend } from 'chart.js';
 import { Doughnut } from 'react-chartjs-2';
 import Seo from '../../components/Seo';
+import EventDataMaintenance from './EventDataMaintenance';
 
 ChartJS.register(ArcElement, ChartTooltip, ChartLegend);
 
@@ -32,8 +32,6 @@ function EventModal({ event, onSave, onClose, saving }) {
   const [difficulty, setDifficulty] = useState(event?.difficulty || 'Medium');
   const [maxParticipants, setMaxParticipants] = useState(event?.maxParticipants || 100);
   const [entryFee, setEntryFee] = useState(event?.entryFee !== undefined ? event.entryFee : '');
-  const [published, setPublished] = useState(event?.published || false);
-  const [eventStatus, setEventStatus] = useState(event?.status || EVENT_STATES.REGISTRATION_OPEN);
 
   // Manual UPI details
   const [upiId, setUpiId] = useState(event?.upiId || '');
@@ -56,6 +54,7 @@ function EventModal({ event, onSave, onClose, saving }) {
   const handleSubmit = (e) => {
     if (e) e.preventDefault();
     if (!validate()) return;
+    const publish = e?.nativeEvent.submitter?.value === 'publish';
     onSave({
       title: title.trim(),
       description: description.trim(),
@@ -67,8 +66,7 @@ function EventModal({ event, onSave, onClose, saving }) {
       difficulty,
       maxParticipants: maxParticipants ? Number(maxParticipants) : 100,
       entryFee: entryFee !== '' ? Number(entryFee) : 0,
-      published,
-      status: eventStatus,
+      ...(!event && { published: publish, status: publish ? EVENT_STATES.PUBLISHED : EVENT_STATES.DRAFT }),
       upiId: upiId.trim(),
       qrCodeUrl,
       payeeName: payeeName.trim(),
@@ -234,8 +232,13 @@ function EventModal({ event, onSave, onClose, saving }) {
               type="submit" disabled={saving}
               style={{ padding: '10px 22px', borderRadius: '10px', border: 'none', background: '#2563eb', color: '#fff', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}
             >
-              {saving ? 'Saving...' : event ? 'Update Event' : 'Create Tournament'}
+              {saving ? 'Saving...' : event ? 'Update Event' : 'Save as Draft'}
             </button>
+            {!event && (
+              <button type="submit" value="publish" disabled={saving} className="btn btn-primary">
+                Publish Event
+              </button>
+            )}
           </div>
         </form>
       </div>
@@ -250,11 +253,11 @@ export default function EventManager() {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [maintenanceOpen, setMaintenanceOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState(null);
   const [saving, setSaving] = useState(false);
   const [actionMsg, setActionMsg] = useState('');
   const [openMenuId, setOpenMenuId] = useState(null);
-  const [isSeeding, setIsSeeding] = useState(false);
 
   // Filters & Tabs
   const [activeTab, setActiveTab] = useState('All');
@@ -263,10 +266,6 @@ export default function EventManager() {
   const [analyticsTimeframe, setAnalyticsTimeframe] = useState('This Year');
 
   const instituteId = userData?.instituteId || userData?.uid || 'default';
-
-  // 1. Initial Firestore Check & Seed
-  // Note: auto-seeding removed so deleted events stay permanently deleted.
-  // Admins can still manually click "Sync DB" if they want sample events.
 
   // 2. Real-time Firestore Events Subscription
   useEffect(() => {
@@ -282,19 +281,6 @@ export default function EventManager() {
 
     return () => unsub();
   }, []);
-
-  // Manual Seed Handler
-  const handleSeedDatabase = async () => {
-    setIsSeeding(true);
-    try {
-      await checkAndSeedFirestore(instituteId);
-      setActionMsg('✓ Live Firestore Database synced with real tournament records!');
-      setTimeout(() => setActionMsg(''), 4000);
-    } catch (err) {
-      alert('Seeding error: ' + err.message);
-    }
-    setIsSeeding(false);
-  };
 
   // Save Event Handler
   const handleSave = async (data, editId) => {
@@ -341,28 +327,79 @@ export default function EventManager() {
     }
   };
 
-  // Launch live competition
-  const handleLaunchLive = async (ev) => {
-    const ok = await confirmDialog(`Launch live arena for "${ev.title}"?`, {
-      title: 'Launch Live Event',
-      confirmText: 'Launch',
-      danger: false,
-    });
-    if (!ok) return;
+  const handleRegistrationStatus = async (event, targetStatus) => {
     try {
-      const compRef = doc(collection(db, 'competitions'));
-      await setDoc(compRef, {
-        title: ev.title,
-        eventId: ev.id,
-        duration: ev.duration || 600,
-        difficulty: ev.difficulty || 'Medium',
-        status: 'active',
-        startTime: new Date().toISOString(),
+      const eventRef = doc(db, 'events', event.id);
+      await runTransaction(db, async transaction => {
+        const snapshot = await transaction.get(eventRef);
+        if (!snapshot.exists() || snapshot.data().status !== event.status) {
+          throw new Error('The event status changed. Refresh and try again.');
+        }
+        const current = snapshot.data();
+        const unpublishing = targetStatus === EVENT_STATES.DRAFT;
+        const editablePublication = [EVENT_STATES.PUBLISHED, EVENT_STATES.REGISTRATION_OPEN,
+          EVENT_STATES.REGISTRATION_CLOSED, EVENT_STATES.SCHEDULED].includes(current.status);
+        if (!(unpublishing && editablePublication) && !canTransitionEvent(current.status, targetStatus)) {
+          throw new Error('This status change is unavailable.');
+        }
+        transaction.update(eventRef, {
+          status: targetStatus,
+          published: ![EVENT_STATES.DRAFT, EVENT_STATES.CANCELLED, EVENT_STATES.ARCHIVED].includes(targetStatus),
+          updatedAt: new Date().toISOString(),
+        });
       });
-      await updateDoc(doc(db, 'events', ev.id), { status: EVENT_STATES.LIVE });
-      navigate('/live');
-    } catch (err) {
-      navigate('/live');
+      setActionMsg('Event status updated.');
+    } catch (error) {
+      window.alert(error.message);
+    }
+  };
+
+  const handleCompetitionStatus = async (event, targetStatus) => {
+    const starting = targetStatus === EVENT_STATES.LIVE;
+    const action = starting ? 'Start competition' : 'End competition';
+    if (!await confirmDialog(`${action} for "${event.title}"?`, {
+      title: action,
+      confirmText: starting ? 'Start' : 'End',
+    })) return;
+
+    try {
+      const eventRef = doc(db, 'events', event.id);
+      const competitionId = await runTransaction(db, async transaction => {
+        const snapshot = await transaction.get(eventRef);
+        if (!snapshot.exists()) throw new Error('This event no longer exists.');
+        const current = snapshot.data();
+        if (current.status === targetStatus || !canTransitionEvent(current.status, targetStatus)) {
+          throw new Error('The event status changed. Refresh and try again.');
+        }
+
+        if (starting) {
+          if (current.competitionId) throw new Error('This event already has a competition.');
+          const competitionRef = doc(collection(db, 'competitions'));
+          transaction.set(competitionRef, {
+            title: current.title,
+            eventId: event.id,
+            duration: current.duration || 600,
+            difficulty: current.difficulty || 'Medium',
+            status: 'active',
+            startTime: new Date().toISOString(),
+          });
+          transaction.update(eventRef, { status: targetStatus, competitionId: competitionRef.id });
+          return competitionRef.id;
+        }
+
+        if (!current.competitionId) throw new Error('This event has no linked competition.');
+        const competitionRef = doc(db, 'competitions', current.competitionId);
+        const competition = await transaction.get(competitionRef);
+        if (competition.data()?.eventId !== event.id) {
+          throw new Error('The competition does not belong to this event.');
+        }
+        transaction.update(competitionRef, { status: 'ended', endedAt: new Date().toISOString() });
+        transaction.update(eventRef, { status: targetStatus });
+        return competitionRef.id;
+      });
+      navigate(`/leaderboard/${competitionId}`);
+    } catch (error) {
+      window.alert(error.message);
     }
   };
 
@@ -415,7 +452,8 @@ export default function EventManager() {
     const completedCount = events.filter(e => e.status === 'completed' || e.status === EVENT_STATES.COMPLETED).length;
     const totalParticipants = events.reduce((sum, e) => sum + (e.currentParticipants || 0), 0);
 
-    return { totalEvents, liveCount, upcomingCount, completedCount, totalParticipants };
+    const cancelledCount = events.filter(e => e.status === EVENT_STATES.CANCELLED).length;
+    return { totalEvents, liveCount, upcomingCount, completedCount, cancelledCount, totalParticipants };
   }, [events]);
 
   // Donut Chart Analytics Data from actual counts
@@ -424,11 +462,11 @@ export default function EventManager() {
     const livePercent = ((kpiStats.liveCount / total) * 100).toFixed(1);
     const upcomingPercent = ((kpiStats.upcomingCount / total) * 100).toFixed(1);
     const completedPercent = ((kpiStats.completedCount / total) * 100).toFixed(1);
-    const cancelledPercent = (0).toFixed(1);
+    const cancelledPercent = ((kpiStats.cancelledCount / total) * 100).toFixed(1);
 
     return {
       datasets: [{
-        data: [kpiStats.liveCount || 1, kpiStats.upcomingCount || 1, kpiStats.completedCount || 1, 0],
+        data: [kpiStats.liveCount, kpiStats.upcomingCount, kpiStats.completedCount, kpiStats.cancelledCount],
         backgroundColor: ['#10b981', '#f59e0b', '#3b82f6', '#94a3b8'],
         borderWidth: 0,
         cutout: '72%' }],
@@ -476,29 +514,13 @@ export default function EventManager() {
 
         {/* Top Right Admin Profile & Create Action */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <button
-            type="button" onClick={handleSeedDatabase}
-            disabled={isSeeding}
-            style={{
-              height: '40px', padding: '0 14px', borderRadius: '12px',
-              background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a',
-              fontSize: '12.5px', fontWeight: 500, cursor: 'pointer',
-              display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            title="Sync / Seed real database records to Firestore" >
-            <FiRefreshCw size={14} className={isSeeding ? 'live-pulse' : ''} style={{ color: '#4f46e5' }} /> Sync Real DB
-          </button>
+          {userData?.role === 'superadmin' && (
+            <button type="button" className="btn btn-secondary" aria-expanded={maintenanceOpen}
+              onClick={() => setMaintenanceOpen(open => !open)}>
+              Data Maintenance
+            </button>
+          )}
 
-          <div style={{
-            position: 'relative', width: '40px', height: '40px', borderRadius: '12px',
-            background: '#ffffff', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center',
-            justifyContent: 'center', color: '#475569', cursor: 'pointer' }}>
-            <FiBell size={18} />
-            <span style={{
-              position: 'absolute', top: '-4px', right: '-4px', width: '18px', height: '18px',
-              borderRadius: '50%', background: '#ef4444', color: '#ffffff', fontSize: '10px',
-              fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center' }}> 8
-            </span>
-          </div>
 
           <div style={{
             display: 'flex', alignItems: 'center', gap: '10px',
@@ -800,8 +822,8 @@ export default function EventManager() {
                       </td>
 
                       <td style={{ padding: '14px' }}>
-                        <div style={{ fontWeight: 500, color: '#0f172a' }}>{ev.eventDate || '23 Aug 2026'}</div>
-                        <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>{ev.eventTime || '10:00 AM'}</div>
+                        <div style={{ fontWeight: 500, color: '#0f172a' }}>{ev.eventDate || '—'}</div>
+                        <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>{ev.eventTime || '—'}</div>
                       </td>
 
                       <td style={{ padding: '14px', fontWeight: 500, color: '#475569' }}>
@@ -815,7 +837,7 @@ export default function EventManager() {
                       <td style={{ padding: '14px', textAlign: 'center' }}>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', position: 'relative' }}>
                           <button
-                            type="button" onClick={() => isLive ? navigate('/live') : navigate('/admin/analytics')}
+                            type="button" onClick={() => ev.competitionId ? navigate(/leaderboard/) : navigate('/admin/analytics')}
                             title="View Analytics / Live Arena" style={{
                               width: '32px', height: '32px', borderRadius: '8px',
                               background: '#eff6ff', border: '1px solid #bfdbfe', color: '#2563eb',
@@ -860,12 +882,47 @@ export default function EventManager() {
                               width: '180px', background: '#ffffff', borderRadius: '12px',
                               border: '1px solid #e2e8f0', boxShadow: '0 10px 25px rgba(0,0,0,0.1)',
                               padding: '6px', display: 'flex', flexDirection: 'column', gap: '4px', textAlign: 'left' }}>
-                              <button
-                                onClick={() => { handleLaunchLive(ev); setOpenMenuId(null); }}
+                              {ev.status === EVENT_STATES.DRAFT && (
+                                <button type="button" className="btn btn-secondary btn-sm"
+                                  onClick={() => { setOpenMenuId(null); handleRegistrationStatus(ev, EVENT_STATES.PUBLISHED); }}>
+                                  Publish Event
+                                </button>
+                              )}
+                              {ev.published && isUpcoming && (
+                                <button type="button" className="btn btn-secondary btn-sm"
+                                  onClick={() => { setOpenMenuId(null); handleRegistrationStatus(ev, EVENT_STATES.DRAFT); }}>
+                                  Unpublish Event
+                                </button>
+                              )}
+                              {ev.published && [EVENT_STATES.PUBLISHED, EVENT_STATES.REGISTRATION_OPEN].includes(ev.status) && (
+                                <button type="button" className="btn btn-secondary btn-sm"
+                                  onClick={() => { setOpenMenuId(null); handleRegistrationStatus(ev, EVENT_STATES.REGISTRATION_CLOSED); }}>
+                                  Close Registration
+                                </button>
+                              )}
+                              {[EVENT_STATES.COMPLETED, EVENT_STATES.CANCELLED].includes(ev.status) && (
+                                <button type="button" className="btn btn-secondary btn-sm"
+                                  onClick={() => { setOpenMenuId(null); handleRegistrationStatus(ev, EVENT_STATES.ARCHIVED); }}>
+                                  Archive Event
+                                </button>
+                              )}
+                              {(isUpcoming || ev.status === EVENT_STATES.DRAFT) && (
+                                <button type="button" className="btn btn-secondary btn-sm"
+                                  onClick={async () => {
+                                    setOpenMenuId(null);
+                                    if (await confirmDialog(`Cancel "${ev.title}"?`, { title: 'Cancel Event', confirmText: 'Cancel Event', danger: true })) {
+                                      handleRegistrationStatus(ev, EVENT_STATES.CANCELLED);
+                                    }
+                                  }}>
+                                  Cancel Event
+                                </button>
+                              )}
+                              {((!ev.competitionId && canTransitionEvent(ev.status, EVENT_STATES.LIVE) && !isLive) || (isLive && ev.competitionId)) && <button
+                                onClick={() => { handleCompetitionStatus(ev, isLive ? EVENT_STATES.COMPLETED : EVENT_STATES.LIVE); setOpenMenuId(null); }}
                                 style={{ padding: '8px 12px', border: 'none', background: 'none', fontSize: '12px', fontWeight: 500, color: '#059669', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', borderRadius: '6px' }}
                               >
-                                <FiPlay size={13} /> Launch Live Arena
-                              </button>
+                                <FiPlay size={13} /> {isLive ? 'End Competition' : 'Start Competition'}
+                              </button>}
                               <button
                                 onClick={() => { navigate('/admin/enrollments'); setOpenMenuId(null); }}
                                 style={{ padding: '8px 12px', border: 'none', background: 'none', fontSize: '12px', fontWeight: 600, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', borderRadius: '6px' }}
@@ -960,50 +1017,6 @@ export default function EventManager() {
           </div>
 
           <div style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0', padding: '22px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ fontSize: '15px', fontWeight: 600, margin: 0, color: '#0f172a' }}> Recent Activity
-              </h3>
-              <span style={{ fontSize: '12px', color: '#2563eb', fontWeight: 500, cursor: 'pointer' }}> View All
-              </span>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-                <div style={{ width: '30px', height: '30px', borderRadius: '8px', background: '#f5f3ff', color: '#7c3aed', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: '2px' }}>
-                  
-                </div>
-                <div>
-                  <div style={{ fontSize: '12.5px', fontWeight: 500, color: '#0f172a', lineHeight: 1.3 }}> National Speed Typing Championship 2026 started
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>10 min ago</div>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-                <div style={{ width: '30px', height: '30px', borderRadius: '8px', background: '#ecfdf5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: '2px' }}>
-                  
-                </div>
-                <div>
-                  <div style={{ fontSize: '12.5px', fontWeight: 500, color: '#0f172a', lineHeight: 1.3 }}> 45 participants joined in Inter Institute Typing Battle
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>25 min ago</div>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-                <div style={{ width: '30px', height: '30px', borderRadius: '8px', background: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: '2px' }}>
-                  
-                </div>
-                <div>
-                  <div style={{ fontSize: '12.5px', fontWeight: 500, color: '#0f172a', lineHeight: 1.3 }}> New top score in Pro Typing League by Aman Verma - 98 WPM
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>1 hour ago</div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0', padding: '22px' }}>
             <h3 style={{ fontSize: '15px', fontWeight: 600, margin: '0 0 14px 0', color: '#0f172a' }}> Quick Actions
             </h3>
 
@@ -1034,13 +1047,6 @@ export default function EventManager() {
                 style={{ padding: '12px 6px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', color: '#0f172a', fontSize: '11px', fontWeight: 500, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
               >
                 <FiSettings style={{ color: '#7c3aed' }} size={16} /> Settings
-              </button>
-
-              <button
-                type="button" onClick={() => alert('Announcement broadcast modal.')}
-                style={{ padding: '12px 6px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', color: '#0f172a', fontSize: '11px', fontWeight: 500, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
-              >
-                <FiVolume2 style={{ color: '#ea580c' }} size={16} /> Broadcast
               </button>
 
               <button
@@ -1080,6 +1086,8 @@ export default function EventManager() {
         </div>
 
       </div>
+
+      {maintenanceOpen && userData?.role === 'superadmin' && <EventDataMaintenance />}
 
       {showModal && (
         <EventModal

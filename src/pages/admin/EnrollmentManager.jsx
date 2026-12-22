@@ -4,11 +4,10 @@ import { useNavigate } from 'react-router-dom';
 import { collection, onSnapshot, doc, setDoc, updateDoc, deleteDoc, addDoc, writeBatch } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { useAuth } from '../../context/AuthContext';
-import { checkAndSeedFirestore } from '../../lib/firestoreSeeder';
 import {
   FiUsers, FiUserPlus, FiUpload, FiDownload, FiBell, FiChevronDown,
   FiSearch, FiFilter, FiPlus, FiEye, FiEdit2, FiTrash2, FiMoreVertical,
-  FiX, FiCheck, FiClock, FiFileText, FiRefreshCw, FiShield,
+  FiX, FiCheck, FiClock, FiFileText, FiShield,
   FiMail, FiPhone, FiCalendar, FiDollarSign, FiCheckCircle, FiAlertCircle, FiMessageSquare
 } from 'react-icons/fi';
 import { Chart as ChartJS, ArcElement, Tooltip as ChartTooltip, Legend as ChartLegend } from 'chart.js';
@@ -28,7 +27,6 @@ export default function EnrollmentManager() {
   const [actionMsg, setActionMsg] = useState('');
   const [selectedIds, setSelectedIds] = useState([]);
   const [openMenuId, setOpenMenuId] = useState(null);
-  const [isSeeding, setIsSeeding] = useState(false);
 
   // Filters & Tabs
   const [activeTab, setActiveTab] = useState('All Enrollments'); // 'All Enrollments' | 'Pending' | 'Approved' | 'Rejected' | 'Cancelled'
@@ -55,11 +53,6 @@ export default function EnrollmentManager() {
 
   const instituteId = userData?.instituteId || userData?.uid || 'default';
 
-  // 1. Initial Firestore Check & Seed
-  useEffect(() => {
-    checkAndSeedFirestore(instituteId).catch(() => {});
-  }, [instituteId]);
-
   // 2. Real-time Subscriptions (Enrollments, Events, Batches)
   useEffect(() => {
     const unsubEnrollments = onSnapshot(collection(db, 'enrollments'), (snap) => {
@@ -83,19 +76,6 @@ export default function EnrollmentManager() {
       unsubBatches();
     };
   }, []);
-
-  // Sync Database
-  const handleSeedDatabase = async () => {
-    setIsSeeding(true);
-    try {
-      await checkAndSeedFirestore(instituteId);
-      setActionMsg('✓ Live Firestore Database synced with real enrollment records!');
-      setTimeout(() => setActionMsg(''), 4000);
-    } catch (err) {
-      alert('Sync error: ' + err.message);
-    }
-    setIsSeeding(false);
-  };
 
   // Create New Enrollment (From Right Sidebar)
   const handleCreateEnrollment = async (e) => {
@@ -339,17 +319,6 @@ export default function EnrollmentManager() {
 
         {/* Top Right Action Controls */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <button
-            type="button" onClick={handleSeedDatabase}
-            disabled={isSeeding}
-            style={{
-              height: '40px', padding: '0 14px', borderRadius: '12px',
-              background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a',
-              fontSize: '12.5px', fontWeight: 500, cursor: 'pointer',
-              display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            title="Sync / Seed real database records to Firestore" >
-            <FiRefreshCw size={14} className={isSeeding ? 'live-pulse' : ''} style={{ color: '#4f46e5' }} /> Sync Real DB
-          </button>
 
           <button
             type="button" onClick={() => handleExportCSV(false)}
