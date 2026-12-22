@@ -1,74 +1,99 @@
-import { useState, useEffect } from 'react';
-import { collection, query, where, onSnapshot, addDoc, updateDoc, doc, getDoc, getDocs } from 'firebase/firestore';
+import { useState, useEffect, useMemo } from 'react';
+import { collection, query, where, onSnapshot, addDoc, updateDoc, doc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useStudentAuth } from '../context/StudentAuthContext';
-import { EVENT_STATES, ENROLLMENT_STATES, validateEnrollmentEligibility } from '../lib/eventLifecycle';
+import usePayment from '../hooks/usePayment';
+import { EVENT_STATES, validateEnrollmentEligibility } from '../lib/eventLifecycle';
+import Seo from '../components/Seo';
 import {
-    FiCalendar, FiClock, FiDollarSign, FiUsers, FiZap, FiAward, FiCheckCircle,
-    FiSearch, FiFilter, FiCreditCard, FiDownload, FiPlay, FiAlertCircle, FiX,
-    FiCopy, FiCheck, FiUpload, FiSmartphone, FiImage, FiUserPlus
+    FiCalendar, FiClock, FiUsers, FiAward, FiCheckCircle,
+    FiSearch, FiCreditCard, FiDownload, FiPlay, FiX,
+    FiCopy, FiCheck, FiSmartphone, FiImage, FiUserPlus, FiShield
 } from 'react-icons/fi';
 
-const downloadReceipt = ({ eventTitle, amount, paymentId, name, email, phone }) => {
+const downloadReceipt = ({ eventTitle, amount, paymentId, orderId, name, email, phone, method }) => {
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
         alert('Please allow popups to download the receipt');
         return;
     }
+    const date = new Date().toLocaleString('en-IN');
+    const isPaid = Number(amount) > 0;
     const receiptHtml = `
         <html>
         <head>
-            <title>Payment Receipt - Z Typers</title>
+            <title>Receipt - ${eventTitle} | Z Typers</title>
             <style>
-                body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 40px; color: #333; background-color: #fff; }
-                .receipt-container { max-width: 600px; margin: 0 auto; border: 1px solid #e0e0e0; padding: 30px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
-                .header { text-align: center; border-bottom: 2px solid #7c3aed; padding-bottom: 20px; margin-bottom: 30px; }
-                .logo { font-size: 28px; font-weight: 800; color: #7c3aed; margin-bottom: 5px; }
-                .title { font-size: 16px; color: #666; text-transform: uppercase; letter-spacing: 1px; }
-                .row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 14px; }
-                .label { color: #666; }
-                .value { font-weight: 600; color: #111; }
-                .total-row { border-top: 2px dashed #e0e0e0; padding-top: 15px; margin-top: 15px; }
-                .total-value { font-size: 20px; font-weight: 800; color: #10b981; }
+                body { font-family: Inter, -apple-system, sans-serif; padding: 40px 20px; color: #111827; background: #f9fafb; }
+                .box { max-width: 560px; margin: 0 auto; background: #fff; border: 1px solid #e5e7eb; padding: 32px; border-radius: 12px; }
+                .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid #e5e7eb; padding-bottom: 18px; margin-bottom: 22px; }
+                .brand { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+                .tag { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #059669; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 4px 10px; border-radius: 999px; }
+                .row { display: flex; justify-content: space-between; padding: 9px 0; font-size: 14px; border-bottom: 1px solid #f3f4f6; }
+                .label { color: #6b7280; }
+                .val { font-weight: 600; color: #111827; text-align: right; }
+                .mono { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12.5px; }
+                .total { display: flex; justify-content: space-between; padding-top: 16px; margin-top: 12px; font-size: 16px; font-weight: 800; }
+                .foot { text-align: center; margin-top: 28px; font-size: 12px; color: #9ca3af; }
             </style>
         </head>
         <body>
-            <div class="receipt-container">
-                <div class="header">
-                    <div class="logo">⚡ Z TYPERS</div>
-                    <div class="title">Official Tournament Enrollment Receipt</div>
+            <div class="box">
+                <div class="head">
+                    <div>
+                        <div class="brand">Z Typers</div>
+                        <div style="font-size:12px;color:#6b7280;margin-top:3px;">Official Tournament Enrollment Receipt</div>
+                    </div>
+                    <span class="tag">${isPaid ? (method === 'razorpay' ? 'PAID' : 'SUBMITTED') : 'CONFIRMED'}</span>
                 </div>
-                <div class="row"><span class="label">Event:</span><span class="value">${eventTitle}</span></div>
-                <div class="row"><span class="label">Participant Name:</span><span class="value">${name}</span></div>
-                <div class="row"><span class="label">Payment Reference:</span><span class="value">${paymentId}</span></div>
-                <div class="row total-row"><span class="label">Amount Paid:</span><span class="total-value">₹${amount}</span></div>
+                <div class="row"><span class="label">Event</span><span class="val">${eventTitle}</span></div>
+                <div class="row"><span class="label">Participant</span><span class="val">${name}</span></div>
+                ${phone ? `<div class="row"><span class="label">Phone</span><span class="val">${phone}</span></div>` : ''}
+                ${email ? `<div class="row"><span class="label">Email</span><span class="val">${email}</span></div>` : ''}
+                <div class="row"><span class="label">Date</span><span class="val">${date}</span></div>
+                ${paymentId ? `<div class="row"><span class="label">Payment ID</span><span class="val mono">${paymentId}</span></div>` : ''}
+                ${orderId ? `<div class="row"><span class="label">Order ID</span><span class="val mono">${orderId}</span></div>` : ''}
+                <div class="row"><span class="label">Method</span><span class="val">${method === 'razorpay' ? 'Razorpay Online' : method === 'manual_upi' ? 'Manual UPI' : 'Free Entry'}</span></div>
+                <div class="total"><span>Total Amount</span><span>${isPaid ? `₹${amount}` : 'FREE'}</span></div>
+                <div class="foot">Computer-generated receipt • © ${new Date().getFullYear()} Z Typers</div>
             </div>
+            <script>window.onload = function() { window.print(); };</script>
         </body>
         </html>
     `;
     printWindow.document.write(receiptHtml);
     printWindow.document.close();
-    printWindow.print();
 };
 
 function getCountdown(dateStr, timeStr) {
     if (!dateStr) return null;
-    const target = new Date(`${dateStr}T${timeStr || '00:00'}`);
-    const now = new Date();
-    const diff = target - now;
-    if (diff <= 0) return { label: 'Started', expired: true, days: 0, hours: 0, mins: 0, secs: 0 };
-    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-    const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-    const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-    const secs = Math.floor((diff % (1000 * 60)) / 1000);
-    return { expired: false, days, hours, mins, secs };
+    const normalizedTime = timeStr && /^\d{2}:\d{2}/.test(timeStr) ? timeStr.slice(0, 5) : '00:00';
+    const target = new Date(`${dateStr}T${normalizedTime}`);
+    if (isNaN(target.getTime())) return null;
+    const diff = target - new Date();
+    if (diff <= 0) return { expired: true, days: 0, hours: 0, mins: 0, secs: 0 };
+    return {
+        expired: false,
+        days: Math.floor(diff / 86400000),
+        hours: Math.floor((diff % 86400000) / 3600000),
+        mins: Math.floor((diff % 3600000) / 60000),
+        secs: Math.floor((diff % 60000) / 1000),
+    };
+}
+
+function formatEventDate(dateStr) {
+    if (!dateStr) return 'TBA';
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return dateStr;
+    return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
 export default function UpcomingEvents() {
     const { student } = useStudentAuth();
     const [searchParams] = useSearchParams();
     const registerParam = searchParams.get('register');
+
     const [events, setEvents] = useState([]);
     const [existingEnrollments, setExistingEnrollments] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -87,14 +112,22 @@ export default function UpcomingEvents() {
     });
 
     const [copiedUpi, setCopiedUpi] = useState(false);
-    const [enrollMsg, setEnrollMsg] = useState('');
+    const [enrollError, setEnrollError] = useState('');
     const [filterDifficulty, setFilterDifficulty] = useState('All');
     const [filterStatus, setFilterStatus] = useState('all');
     const [searchQuery, setSearchQuery] = useState('');
     const [countdowns, setCountdowns] = useState({});
     const [registrationDone, setRegistrationDone] = useState(null);
 
-    // 1. Subscribe to ONLY published admin-created events from Firestore
+    // Load admin's Razorpay credentials for the selected event's institute
+    const { isPaymentConfigured, activeGateway, paymentConfig, startRazorpayPayment, processing } = usePayment(
+        enrollTarget?.instituteId || null
+    );
+    const useRazorpay = Boolean(
+        enrollTarget && Number(enrollTarget.entryFee) > 0 && isPaymentConfigured && activeGateway === 'razorpay' && paymentConfig?.keyId
+    );
+
+    // 1. Subscribe to published events
     useEffect(() => {
         const q = query(collection(db, 'events'), where('published', '==', true));
         const unsub = onSnapshot(q, (snap) => {
@@ -109,45 +142,41 @@ export default function UpcomingEvents() {
         return () => unsub();
     }, []);
 
-    // Auto-open modal if URL search query contains ?register=
+    // Auto-open modal when ?register= is passed
     useEffect(() => {
         if (!registerParam || events.length === 0 || enrollTarget) return;
         let target = events.find(e => e.id === registerParam);
         if (!target && (registerParam === 'true' || registerParam === 'open')) {
             target = events.find(e => e.status !== 'completed' && e.status !== 'cancelled') || events[0];
         }
-        if (target) {
-            openEnrollModal(target);
-        }
+        if (target) openEnrollModal(target);
     }, [registerParam, events]);
 
-    // 2. Subscribe to student's enrollments
+    // 2. Subscribe to student enrollments
     useEffect(() => {
         const studentId = student?.id || student?.studentId;
         if (!studentId) return;
-
         const q = query(collection(db, 'event_enrollments'), where('studentId', '==', studentId));
-        const unsub = onSnapshot(q, snap => {
+        const unsub = onSnapshot(q, (snap) => {
             const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
             setExistingEnrollments(list);
-            const enrolledSet = new Set(list.map(e => e.eventId));
-            setEnrolledIds(enrolledSet);
+            setEnrolledIds(new Set(list.map(e => e.eventId)));
         });
         return () => unsub();
     }, [student?.id, student?.studentId]);
 
-    // 3. Live countdown timer
+    // 3. Countdown ticker
     useEffect(() => {
-        const updateCountdowns = () => {
-            const cd = {};
+        const tick = () => {
+            const next = {};
             events.forEach(ev => {
-                cd[ev.id] = getCountdown(ev.eventDate, ev.eventTime);
+                next[ev.id] = getCountdown(ev.eventDate, ev.eventTime);
             });
-            setCountdowns(cd);
+            setCountdowns(next);
         };
-        updateCountdowns();
-        const interval = setInterval(updateCountdowns, 1000);
-        return () => clearInterval(interval);
+        tick();
+        const id = setInterval(tick, 1000);
+        return () => clearInterval(id);
     }, [events]);
 
     const openEnrollModal = (event) => {
@@ -160,7 +189,7 @@ export default function UpcomingEvents() {
             utrNumber: '',
             screenshotUrl: '',
         });
-        setEnrollMsg('');
+        setEnrollError('');
     };
 
     const handleScreenshotUpload = (e) => {
@@ -180,127 +209,251 @@ export default function UpcomingEvents() {
         setTimeout(() => setCopiedUpi(false), 2000);
     };
 
-    // Submit Manual UPI Registration
+    // Unified Registration Submit: Free -> Direct | Paid + Razorpay -> Checkout | Paid Fallback -> Manual UPI
     const handleSubmitRegistration = async (e) => {
         e.preventDefault();
         if (!enrollTarget) return;
 
-        const isPaid = Number(enrollTarget.entryFee) > 0;
-        if (isPaid && !enrollForm.screenshotUrl) {
-            alert('Please upload your UPI payment screenshot to complete registration.');
+        const name = enrollForm.name.trim();
+        const phone = enrollForm.phone.trim();
+        const email = enrollForm.email.trim();
+        if (!name || !phone) {
+            setEnrollError('Please enter your full name and mobile number.');
             return;
         }
 
+        const fee = Number(enrollTarget.entryFee) || 0;
+        const isPaid = fee > 0;
+
         const studentProfile = student || {
-            id: enrollForm.studentId || enrollForm.phone || `GUEST_${Date.now()}`,
-            name: enrollForm.name.trim(),
+            id: enrollForm.studentId.trim().toUpperCase() || phone || `GUEST_${Date.now()}`,
+            name,
         };
 
-        // Enforce centralized eligibility checks
         const eligibility = validateEnrollmentEligibility({
             event: enrollTarget,
             student: studentProfile,
             existingEnrollments,
         });
-
         if (!eligibility.eligible) {
-            setEnrollMsg(`❌ ${eligibility.reason}`);
+            setEnrollError(eligibility.reason);
+            return;
+        }
+
+        if (isPaid && !useRazorpay && !enrollForm.screenshotUrl) {
+            setEnrollError('Please upload your UPI payment screenshot to continue.');
             return;
         }
 
         setEnrolling(true);
-        setEnrollMsg('');
+        setEnrollError('');
 
         try {
+            let paymentId = null;
+            let orderId = null;
+            let paymentMethod = 'free';
+            let paymentStatus = 'paid';
+            let status = 'confirmed';
+
+            if (isPaid && useRazorpay) {
+                const payRes = await startRazorpayPayment({
+                    amount: fee,
+                    description: `Entry Fee — ${enrollTarget.title}`,
+                    prefillName: name,
+                    prefillEmail: email,
+                    prefillPhone: phone,
+                    metadata: {
+                        eventId: enrollTarget.id,
+                        eventTitle: enrollTarget.title,
+                        studentId: studentProfile.id,
+                    },
+                    instituteId: enrollTarget.instituteId || null,
+                });
+                paymentId = payRes.paymentId;
+                orderId = payRes.orderId;
+                paymentMethod = 'razorpay';
+                paymentStatus = 'paid';
+                status = 'confirmed';
+
+                // Log payment record for admin finance tracking
+                const payRecord = {
+                    eventId: enrollTarget.id,
+                    eventTitle: enrollTarget.title,
+                    studentId: studentProfile.id,
+                    name,
+                    email,
+                    phone,
+                    amount: fee,
+                    currency: 'INR',
+                    gateway: 'razorpay',
+                    paymentId,
+                    orderId,
+                    status: 'paid',
+                    createdAt: new Date().toISOString(),
+                };
+                if (enrollTarget.instituteId) {
+                    await addDoc(collection(db, 'institutes', enrollTarget.instituteId, 'payments'), payRecord).catch(() => {});
+                } else {
+                    await addDoc(collection(db, 'payments'), payRecord).catch(() => {});
+                }
+            } else if (isPaid) {
+                paymentMethod = 'manual_upi';
+                paymentStatus = 'pending_verification';
+                status = 'pending_verification';
+            }
+
             const enrollmentData = {
                 eventId: enrollTarget.id,
                 eventTitle: enrollTarget.title,
                 studentId: studentProfile.id,
-                name: enrollForm.name.trim(),
-                phone: enrollForm.phone.trim(),
-                email: enrollForm.email.trim(),
-                amount: isPaid ? Number(enrollTarget.entryFee) : 0,
-                entryFee: isPaid ? Number(enrollTarget.entryFee) : 0,
-                paymentMethod: isPaid ? 'manual_upi' : 'free',
-                paymentStatus: isPaid ? 'pending_verification' : 'paid',
-                status: isPaid ? 'pending_verification' : 'confirmed',
+                name,
+                phone,
+                email,
+                amount: fee,
+                entryFee: fee,
+                paymentMethod,
+                paymentStatus,
+                status,
+                paymentId: paymentId || null,
+                orderId: orderId || null,
                 utrNumber: enrollForm.utrNumber.trim() || null,
-                screenshotUrl: enrollForm.screenshotUrl || null,
+                screenshotUrl: useRazorpay ? null : (enrollForm.screenshotUrl || null),
                 instituteId: enrollTarget.instituteId || null,
                 createdAt: new Date().toISOString(),
                 enrolledAt: new Date().toISOString(),
             };
 
             await addDoc(collection(db, 'event_enrollments'), enrollmentData);
-
-            // Increment participant counter
             await updateDoc(doc(db, 'events', enrollTarget.id), {
                 currentParticipants: (Number(enrollTarget.currentParticipants) || 0) + 1,
-            });
+            }).catch(() => {});
 
             setEnrolledIds(prev => new Set([...prev, enrollTarget.id]));
-            setRegistrationDone({
-                event: enrollTarget,
-                data: enrollmentData,
-            });
+            setRegistrationDone({ event: enrollTarget, data: enrollmentData });
             setEnrollTarget(null);
         } catch (err) {
-            console.error('Enrollment error:', err);
-            setEnrollMsg('Error: ' + err.message);
+            setEnrollError(err.message || 'Could not complete registration. Please try again.');
         } finally {
             setEnrolling(false);
         }
     };
 
-    const filteredEvents = events.filter(ev => {
-        if (filterDifficulty !== 'All' && ev.difficulty !== filterDifficulty) return false;
-        if (filterStatus !== 'all' && (ev.status || EVENT_STATES.PUBLISHED) !== filterStatus) return false;
-        if (searchQuery && !ev.title?.toLowerCase().includes(searchQuery.toLowerCase())) return false;
-        return true;
-    });
+    const filteredEvents = useMemo(() => {
+        return events.filter(ev => {
+            if (filterDifficulty !== 'All' && ev.difficulty !== filterDifficulty) return false;
+            if (filterStatus !== 'all' && (ev.status || EVENT_STATES.PUBLISHED) !== filterStatus) return false;
+            if (searchQuery && !ev.title?.toLowerCase().includes(searchQuery.toLowerCase())) return false;
+            return true;
+        });
+    }, [events, filterDifficulty, filterStatus, searchQuery]);
 
-    const CountdownBox = ({ value, label }) => (
-        <div style={{ textAlign: 'center' }}>
-            <div style={{
-                background: 'rgba(255,255,255,0.12)', backdropFilter: 'blur(6px)',
-                borderRadius: '8px', padding: '6px 10px', minWidth: '40px',
-                fontFamily: 'var(--font-mono)', fontSize: '16px', fontWeight: 800,
-                color: '#fff', border: '1px solid rgba(255,255,255,0.2)',
-            }}>{String(value).padStart(2, '0')}</div>
-            <div style={{ fontSize: '9px', fontWeight: 700, color: 'rgba(255,255,255,0.7)', marginTop: '2px', textTransform: 'uppercase' }}>{label}</div>
-        </div>
-    );
+    const liveCount = events.filter(e => e.status === EVENT_STATES.LIVE).length;
+    const openCount = events.filter(e => e.status === EVENT_STATES.REGISTRATION_OPEN || e.status === EVENT_STATES.PUBLISHED).length;
+
+    const statusMeta = (ev) => {
+        if (ev.status === EVENT_STATES.LIVE) {
+            return { label: 'Live Now', color: '#dc2626', bg: 'rgba(220,38,38,0.1)', border: 'rgba(220,38,38,0.28)' };
+        }
+        if (ev.status === EVENT_STATES.COMPLETED) {
+            return { label: 'Completed', color: 'var(--text-muted)', bg: 'var(--bg-input)', border: 'var(--bg-glass-border)' };
+        }
+        return { label: 'Open', color: 'var(--accent-success)', bg: 'rgba(5,150,105,0.1)', border: 'rgba(5,150,105,0.28)' };
+    };
+
+    const inputStyle = {
+        width: '100%',
+        height: '42px',
+        padding: '0 14px',
+        borderRadius: '10px',
+        background: 'var(--bg-input)',
+        border: '1px solid var(--bg-glass-border)',
+        color: 'var(--text-primary)',
+        fontSize: '14px',
+        outline: 'none',
+        boxSizing: 'border-box',
+    };
+
+    const labelStyle = {
+        display: 'block',
+        fontSize: '12.5px',
+        fontWeight: 600,
+        color: 'var(--text-secondary)',
+        marginBottom: '6px',
+    };
 
     return (
-        <div className="page-container fade-in" style={{ maxWidth: '1200px' }}>
-            <div style={{ textAlign: 'center', marginBottom: '36px' }}>
-                <span style={{ fontSize: '50px' }}>🏆</span>
-                <h1 className="page-title" style={{ fontSize: '32px', marginBottom: '8px' }}>Championship Events</h1>
-                <p className="page-subtitle" style={{ fontSize: '15px' }}>
-                    Compete in live typing tournaments, win cash prizes, and earn verified certificates
-                </p>
+        <div className="page-container fade-in" style={{ maxWidth: '1160px', padding: '32px 20px 64px' }}>
+            <Seo
+                title="Events & Tournaments | Z Typers"
+                description="Register for live typing championships and official academy events."
+            />
+
+            {/* Header */}
+            <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'flex-end',
+                flexWrap: 'wrap',
+                gap: '20px',
+                paddingBottom: '24px',
+                marginBottom: '24px',
+                borderBottom: '1px solid var(--bg-glass-border)',
+            }}>
+                <div>
+                    <div style={{ fontSize: '12px', fontWeight: 500, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--accent-primary)', marginBottom: '6px' }}>
+                        Competitions & Schedule
+                    </div>
+                    <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(26px, 4vw, 34px)', fontWeight: 600, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.02em' }}>
+                        Upcoming Events
+                    </h1>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '14.5px', marginTop: '6px', maxWidth: '560px', lineHeight: 1.55 }}>
+                        Browse active typing contests, register directly, and track results in real time.
+                    </p>
+                </div>
+
+                <div style={{ display: 'flex', gap: '24px', alignItems: 'center' }}>
+                    <div>
+                        <div style={{ fontSize: '22px', fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'var(--font-display)', lineHeight: 1.1 }}>{liveCount}</div>
+                        <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 500 }}>Live</div>
+                    </div>
+                    <div style={{ width: '1px', height: '28px', background: 'var(--bg-glass-border)' }} />
+                    <div>
+                        <div style={{ fontSize: '22px', fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'var(--font-display)', lineHeight: 1.1 }}>{openCount}</div>
+                        <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 500 }}>Open</div>
+                    </div>
+                    <div style={{ width: '1px', height: '28px', background: 'var(--bg-glass-border)' }} />
+                    <div>
+                        <div style={{ fontSize: '22px', fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'var(--font-display)', lineHeight: 1.1 }}>{events.length}</div>
+                        <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 500 }}>Total</div>
+                    </div>
+                </div>
             </div>
 
-            {/* Filter Bar */}
-            <div className="glass-card" style={{ marginBottom: '28px', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: '240px' }}>
-                    <FiSearch style={{ color: 'var(--text-muted)' }} />
+            {/* Filter Toolbar */}
+            <div style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: '12px',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: '28px',
+            }}>
+                <div style={{ position: 'relative', flex: '1 1 260px', maxWidth: '400px' }}>
+                    <FiSearch size={15} style={{ position: 'absolute', left: '13px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
                     <input
                         type="text"
-                        className="input"
-                        placeholder="Search tournament by name..."
+                        placeholder="Search events..."
                         value={searchQuery}
                         onChange={e => setSearchQuery(e.target.value)}
-                        style={{ border: 'none', background: 'transparent' }}
+                        style={{ ...inputStyle, paddingLeft: '38px', background: 'var(--bg-secondary)' }}
                     />
                 </div>
 
                 <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                     <select
-                        className="input"
-                        style={{ padding: '6px 12px', fontSize: '13px', minWidth: '130px' }}
                         value={filterDifficulty}
                         onChange={e => setFilterDifficulty(e.target.value)}
+                        style={{ ...inputStyle, width: 'auto', minWidth: '136px', background: 'var(--bg-secondary)', cursor: 'pointer' }}
                     >
                         <option value="All">All Levels</option>
                         <option value="Easy">Easy</option>
@@ -309,418 +462,411 @@ export default function UpcomingEvents() {
                     </select>
 
                     <select
-                        className="input"
-                        style={{ padding: '6px 12px', fontSize: '13px', minWidth: '150px' }}
                         value={filterStatus}
                         onChange={e => setFilterStatus(e.target.value)}
+                        style={{ ...inputStyle, width: 'auto', minWidth: '150px', background: 'var(--bg-secondary)', cursor: 'pointer' }}
                     >
                         <option value="all">All Status</option>
                         <option value={EVENT_STATES.REGISTRATION_OPEN}>Registration Open</option>
-                        <option value={EVENT_STATES.LIVE}>🔴 Live Now</option>
+                        <option value={EVENT_STATES.LIVE}>Live Now</option>
                         <option value={EVENT_STATES.COMPLETED}>Completed</option>
                     </select>
                 </div>
             </div>
 
-            {/* Events Grid */}
+            {/* Event Cards Grid */}
             {loading ? (
-                <div className="glass-card" style={{ padding: '60px', textAlign: 'center', color: 'var(--text-muted)' }}>
-                    Loading official tournament championships...
+                <div style={{
+                    padding: '64px 20px', textAlign: 'center', color: 'var(--text-muted)',
+                    background: 'var(--bg-secondary)', border: '1px solid var(--bg-glass-border)', borderRadius: '14px',
+                }}>
+                    Loading events...
                 </div>
             ) : filteredEvents.length === 0 ? (
-                <div className="glass-card" style={{ textAlign: 'center', padding: '64px 20px' }}>
-                    <div style={{ fontSize: '56px', marginBottom: '16px' }}>🏁</div>
-                    <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '22px', marginBottom: '8px' }}>
-                        No Upcoming Tournaments Right Now
+                <div style={{
+                    padding: '64px 24px', textAlign: 'center',
+                    background: 'var(--bg-secondary)', border: '1px solid var(--bg-glass-border)', borderRadius: '14px',
+                }}>
+                    <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: '20px', color: 'var(--text-primary)', marginBottom: '8px' }}>
+                        No events found
                     </h2>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: '14px', maxWidth: '440px', margin: '0 auto 24px' }}>
-                        Admin has not published any live events at this moment. Please check back soon or practice in the playground.
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '14px', maxWidth: '420px', margin: '0 auto 20px', lineHeight: 1.55 }}>
+                        No published events match your filters right now. You can still practice or view the live arena.
                     </p>
-                    <Link to="/practice" className="btn btn-primary">
-                        <FiPlay /> Practice Typing
-                    </Link>
+                    <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                        <Link to="/practice" className="btn btn-primary"><FiPlay size={14} /> Practice</Link>
+                        <Link to="/live" className="btn btn-secondary">Live Arena</Link>
+                    </div>
                 </div>
             ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '24px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))', gap: '20px' }}>
                     {filteredEvents.map(ev => {
                         const isEnrolled = enrolledIds.has(ev.id);
                         const isLive = ev.status === EVENT_STATES.LIVE;
-                        const isRegOpen = ev.status === EVENT_STATES.REGISTRATION_OPEN || ev.status === EVENT_STATES.PUBLISHED;
                         const isCompleted = ev.status === EVENT_STATES.COMPLETED;
+                        const isFull = ev.maxParticipants && (Number(ev.currentParticipants) || 0) >= Number(ev.maxParticipants);
                         const cd = countdowns[ev.id];
                         const fee = Number(ev.entryFee) || 0;
+                        const meta = statusMeta(ev);
+                        const participants = Number(ev.currentParticipants) || 0;
+                        const maxP = Number(ev.maxParticipants) || 0;
 
                         return (
-                            <div key={ev.id} className="glass-card" style={{
-                                display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
-                                padding: '24px', position: 'relative', overflow: 'hidden',
-                                border: isLive ? '1px solid rgba(239,68,68,0.4)' : undefined,
+                            <article key={ev.id} style={{
+                                display: 'flex',
+                                flexDirection: 'column',
+                                justifyContent: 'space-between',
+                                background: 'var(--bg-secondary)',
+                                border: `1px solid ${isLive ? 'rgba(220,38,38,0.35)' : 'var(--bg-glass-border)'}`,
+                                borderRadius: '14px',
+                                padding: '22px',
+                                boxShadow: 'var(--shadow-sm)',
                             }}>
-                                {isLive && (
-                                    <div style={{
-                                        position: 'absolute', top: 0, right: 0, background: '#ef4444', color: '#fff',
-                                        fontSize: '10px', fontWeight: 900, padding: '4px 12px', borderBottomLeftRadius: '10px',
-                                        letterSpacing: '1px',
-                                    }}>
-                                        🔴 LIVE MATCH
-                                    </div>
-                                )}
-
                                 <div>
-                                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '12px' }}>
+                                    {/* Top Row */}
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
                                         <span style={{
-                                            padding: '3px 10px', borderRadius: 'var(--radius-full)', fontSize: '11px', fontWeight: 800,
-                                            background: ev.difficulty === 'Hard' ? 'rgba(239,68,68,0.15)' : ev.difficulty === 'Medium' ? 'rgba(245,158,11,0.15)' : 'rgba(16,185,129,0.15)',
-                                            color: ev.difficulty === 'Hard' ? '#ef4444' : ev.difficulty === 'Medium' ? '#f59e0b' : '#10b981',
+                                            display: 'inline-flex', alignItems: 'center', gap: '6px',
+                                            padding: '3px 10px', borderRadius: '999px', fontSize: '11.5px', fontWeight: 500,
+                                            color: meta.color, background: meta.bg, border: `1px solid ${meta.border}`,
                                         }}>
-                                            {ev.difficulty || 'Medium'} Level
+                                            {isLive && <span className="live-pulse" style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#dc2626' }} />}
+                                            {meta.label}
                                         </span>
-                                        <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                                            ⏱️ {Math.round((ev.duration || 60) / 60)} min
+                                        <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)' }}>
+                                            {ev.difficulty || 'Medium'} • {Math.round((ev.duration || 600) / 60)} min
                                         </span>
                                     </div>
 
-                                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '20px', marginBottom: '8px' }}>
+                                    <h3 style={{
+                                        fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: '18.5px',
+                                        color: 'var(--text-primary)', margin: '0 0 8px', lineHeight: 1.3,
+                                    }}>
                                         {ev.title}
                                     </h3>
 
                                     {ev.description && (
-                                        <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '16px', lineHeight: 1.5 }}>
+                                        <p style={{
+                                            fontSize: '13.5px', color: 'var(--text-secondary)',
+                                            margin: '0 0 16px', lineHeight: 1.55,
+                                            display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+                                        }}>
                                             {ev.description}
                                         </p>
                                     )}
 
-                                    {/* Stats Highlights */}
+                                    {/* Schedule Metadata */}
                                     <div style={{
-                                        display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', padding: '14px',
-                                        background: 'var(--bg-input)', borderRadius: 'var(--radius-md)', marginBottom: '18px'
+                                        display: 'flex', flexWrap: 'wrap', gap: '14px',
+                                        fontSize: '12.5px', color: 'var(--text-secondary)',
+                                        marginBottom: '16px',
+                                    }}>
+                                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                                            <FiCalendar size={13} style={{ color: 'var(--text-muted)' }} /> {formatEventDate(ev.eventDate)}
+                                        </span>
+                                        {ev.eventTime && (
+                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                                                <FiClock size={13} style={{ color: 'var(--text-muted)' }} /> {ev.eventTime}
+                                            </span>
+                                        )}
+                                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                                            <FiUsers size={13} style={{ color: 'var(--text-muted)' }} /> {participants}{maxP ? ` / ${maxP}` : ''} joined
+                                        </span>
+                                    </div>
+
+                                    {/* Fee & Prize Strip */}
+                                    <div style={{
+                                        display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px',
+                                        padding: '12px 14px', borderRadius: '10px',
+                                        background: 'var(--bg-input)', border: '1px solid var(--bg-glass-border)',
+                                        marginBottom: '16px',
                                     }}>
                                         <div>
-                                            <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>💰 Prize Pool</div>
-                                            <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--accent-success)', fontFamily: 'var(--font-display)' }}>
-                                                {ev.prize ? `₹${ev.prize}` : 'Medal / Cert'}
+                                            <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600, marginBottom: '2px' }}>Prize Pool</div>
+                                            <div style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'var(--font-display)' }}>
+                                                {ev.prize ? `₹${Number(ev.prize).toLocaleString('en-IN')}` : 'Certificate'}
                                             </div>
                                         </div>
-
-                                        <div>
-                                            <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>🎟️ Entry Fee</div>
-                                            <div style={{ fontSize: '18px', fontWeight: 800, color: fee > 0 ? 'var(--accent-warning)' : 'var(--text-primary)', fontFamily: 'var(--font-display)' }}>
-                                                {fee > 0 ? `₹${fee}` : 'FREE'}
+                                        <div style={{ borderLeft: '1px solid var(--bg-glass-border)', paddingLeft: '12px' }}>
+                                            <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600, marginBottom: '2px' }}>Entry Fee</div>
+                                            <div style={{ fontSize: '16px', fontWeight: 600, color: fee > 0 ? 'var(--accent-primary)' : 'var(--accent-success)', fontFamily: 'var(--font-display)' }}>
+                                                {fee > 0 ? `₹${fee}` : 'Free'}
                                             </div>
                                         </div>
                                     </div>
 
-                                    {/* Countdown Box if scheduled */}
-                                    {cd && !cd.expired && (
+                                    {/* Countdown */}
+                                    {cd && !cd.expired && !isCompleted && (
                                         <div style={{
-                                            padding: '12px', background: 'rgba(124,58,237,0.12)', borderRadius: 'var(--radius-md)',
-                                            display: 'flex', justifyContent: 'space-around', alignItems: 'center', marginBottom: '18px'
+                                            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                                            fontSize: '12px', color: 'var(--text-secondary)',
+                                            padding: '8px 12px', borderRadius: '8px',
+                                            border: '1px dashed var(--bg-glass-border)',
+                                            marginBottom: '16px',
+                                            fontFamily: 'var(--font-mono)',
                                         }}>
-                                            <CountdownBox value={cd.days} label="Days" />
-                                            <CountdownBox value={cd.hours} label="Hours" />
-                                            <CountdownBox value={cd.mins} label="Mins" />
-                                            <CountdownBox value={cd.secs} label="Secs" />
+                                            <span style={{ fontFamily: 'var(--font-primary)', fontWeight: 600 }}>Starts in</span>
+                                            <strong style={{ color: 'var(--text-primary)' }}>
+                                                {cd.days}d : {String(cd.hours).padStart(2, '0')}h : {String(cd.mins).padStart(2, '0')}m : {String(cd.secs).padStart(2, '0')}s
+                                            </strong>
                                         </div>
                                     )}
                                 </div>
 
-                                <div style={{ borderTop: '1px solid var(--bg-glass-border)', paddingTop: '16px' }}>
+                                {/* Footer Action */}
+                                <div style={{ paddingTop: '14px', borderTop: '1px solid var(--bg-glass-border)' }}>
                                     {isEnrolled ? (
-                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                        <div style={{ display: 'flex', gap: '8px' }}>
                                             <div style={{
-                                                padding: '10px', textAlign: 'center', background: 'rgba(16,185,129,0.15)',
-                                                color: '#10b981', fontWeight: 800, fontSize: '13px', borderRadius: 'var(--radius-md)'
+                                                flex: 1, height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
+                                                borderRadius: '10px', background: 'rgba(5,150,105,0.1)', border: '1px solid rgba(5,150,105,0.25)',
+                                                color: 'var(--accent-success)', fontSize: '13px', fontWeight: 500,
                                             }}>
-                                                ✓ Registered & Ready
+                                                <FiCheckCircle size={14} /> Enrolled
                                             </div>
                                             {isLive && (
-                                                <Link to="/playground" className="btn btn-primary" style={{ width: '100%', justifyContent: 'center', background: '#ef4444', borderColor: '#ef4444' }}>
-                                                    <FiPlay /> Enter Live Match Arena (Login Required)
+                                                <Link to="/playground" className="btn btn-primary" style={{ height: '40px', padding: '0 16px' }}>
+                                                    <FiPlay size={14} /> Join
                                                 </Link>
                                             )}
                                         </div>
                                     ) : isCompleted ? (
-                                        <Link to="/winners" className="btn btn-secondary" style={{ width: '100%', justifyContent: 'center' }}>
-                                            <FiAward /> View Final Winners
+                                        <Link to="/winners" className="btn btn-secondary" style={{ width: '100%', justifyContent: 'center', height: '40px' }}>
+                                            <FiAward size={14} /> View Winners
                                         </Link>
+                                    ) : isFull ? (
+                                        <button disabled className="btn btn-secondary" style={{ width: '100%', justifyContent: 'center', height: '40px', opacity: 0.6, cursor: 'not-allowed' }}>
+                                            Seats Full
+                                        </button>
                                     ) : (
                                         <button
+                                            type="button"
                                             onClick={() => openEnrollModal(ev)}
                                             className="btn btn-primary"
-                                            style={{ width: '100%', justifyContent: 'center', background: 'linear-gradient(135deg, #10b981, #059669)', border: 'none' }}
+                                            style={{ width: '100%', justifyContent: 'center', height: '42px' }}
                                         >
-                                            <FiUserPlus /> {isLive ? 'Join Live Championship' : 'Enroll Now / Register'} ({fee > 0 ? `₹${fee}` : 'Free'})
+                                            <FiUserPlus size={15} /> {isLive ? 'Join Live Event' : 'Enroll Now'}{fee > 0 ? ` • ₹${fee}` : ' • Free'}
                                         </button>
                                     )}
                                 </div>
-                            </div>
+                            </article>
                         );
                     })}
                 </div>
             )}
 
-            {/* ════════════════════ MANUAL UPI REGISTRATION MODAL ════════════════════ */}
+            {/* ════════════════════ ENROLLMENT & CHECKOUT MODAL ════════════════════ */}
             {enrollTarget && (
-                <div style={{
-                    position: 'fixed', inset: 0, zIndex: 9999,
-                    background: 'rgba(15, 23, 42, 0.75)', backdropFilter: 'blur(8px)',
-                    display: 'flex', justifyContent: 'center', alignItems: 'center',
-                    padding: '24px 16px', animation: 'fadeIn 0.2s ease-out',
-                }} onClick={() => setEnrollTarget(null)}>
-                    <div onClick={e => e.stopPropagation()} style={{
-                        maxWidth: '620px', width: '100%', maxHeight: '92vh', overflowY: 'auto',
-                        background: '#ffffff',
-                        border: '1px solid #e2e8f0', borderRadius: '24px',
-                        boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.25), 0 0 0 1px rgba(15, 23, 42, 0.05)',
-                        overflow: 'hidden', animation: 'scaleUp 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
-                    }}>
-                        {/* Header */}
+                <div
+                    style={{
+                        position: 'fixed', inset: 0, zIndex: 9999,
+                        background: 'rgba(0, 0, 0, 0.58)', backdropFilter: 'blur(4px)',
+                        display: 'flex', justifyContent: 'center', alignItems: 'center',
+                        padding: '20px 16px',
+                    }}
+                    onClick={() => !enrolling && !processing && setEnrollTarget(null)}
+                >
+                    <div
+                        onClick={e => e.stopPropagation()}
+                        style={{
+                            maxWidth: '540px', width: '100%', maxHeight: '90vh', overflowY: 'auto',
+                            background: 'var(--bg-secondary)',
+                            border: '1px solid var(--bg-glass-border)',
+                            borderRadius: '16px',
+                            boxShadow: 'var(--shadow-lg)',
+                        }}
+                    >
+                        {/* Modal Header */}
                         <div style={{
-                            padding: '22px 28px', borderBottom: '1px solid #f1f5f9',
-                            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                            background: '#ffffff',
+                            padding: '20px 24px',
+                            borderBottom: '1px solid var(--bg-glass-border)',
+                            display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px',
                         }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                                <div style={{
-                                    width: '44px', height: '44px', borderRadius: '14px',
-                                    background: 'linear-gradient(135deg, rgba(37, 99, 235, 0.1) 0%, rgba(79, 70, 229, 0.15) 100%)',
-                                    border: '1px solid rgba(79, 70, 229, 0.2)',
-                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                    color: '#2563eb', flexShrink: 0,
-                                }}>
-                                    <FiAward size={22} />
-                                </div>
-                                <div>
-                                    <h2 style={{
-                                        fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '20px',
-                                        color: '#0f172a', margin: 0, letterSpacing: '-0.02em',
-                                    }}>
-                                        Tournament Registration
-                                    </h2>
-                                    <p style={{ fontSize: '13px', color: '#64748b', margin: '3px 0 0 0', fontWeight: 500 }}>
-                                        {enrollTarget.title}
-                                    </p>
-                                </div>
+                            <div>
+                                <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '19px', color: 'var(--text-primary)', margin: 0 }}>
+                                    Event Enrollment
+                                </h2>
+                                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: '4px 0 0' }}>
+                                    {enrollTarget.title}
+                                </p>
                             </div>
                             <button
-                                onClick={() => setEnrollTarget(null)}
                                 type="button"
+                                onClick={() => setEnrollTarget(null)}
                                 style={{
-                                    width: '36px', height: '36px', borderRadius: '50%',
-                                    border: '1px solid #e2e8f0', background: '#f8fafc',
-                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                    color: '#64748b', cursor: 'pointer',
+                                    width: '32px', height: '32px', borderRadius: '8px',
+                                    border: '1px solid var(--bg-glass-border)', background: 'var(--bg-input)',
+                                    color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                    cursor: 'pointer', flexShrink: 0,
                                 }}
                             >
-                                <FiX size={18} />
+                                <FiX size={16} />
                             </button>
                         </div>
 
-                        {enrollMsg && (
-                            <div style={{
-                                margin: '18px 28px 0 28px',
-                                padding: '12px 16px', background: '#fef2f2', color: '#ef4444',
-                                border: '1px solid #fecaca', borderRadius: '12px', fontSize: '13px', fontWeight: 600,
-                            }}>
-                                {enrollMsg}
-                            </div>
-                        )}
+                        <form onSubmit={handleSubmitRegistration} style={{ padding: '22px 24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                            {enrollError && (
+                                <div style={{
+                                    padding: '10px 14px', borderRadius: '10px',
+                                    background: 'rgba(220,38,38,0.1)', border: '1px solid rgba(220,38,38,0.28)',
+                                    color: 'var(--accent-danger)', fontSize: '13px', fontWeight: 600,
+                                }}>
+                                    {enrollError}
+                                </div>
+                            )}
 
-                        <form onSubmit={handleSubmitRegistration} style={{ padding: '24px 28px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
                             <div>
-                                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13.5px', fontWeight: 700, color: '#1e293b', marginBottom: '7px' }}>
-                                    <FiUsers size={14} style={{ color: '#2563eb' }} />
-                                    Participant Full Name <span style={{ color: '#ef4444' }}>*</span>
-                                </label>
+                                <label style={labelStyle}>Full Name *</label>
                                 <input
                                     type="text"
-                                    placeholder="Enter your full name"
+                                    placeholder="Enter participant name"
                                     value={enrollForm.name}
                                     onChange={e => setEnrollForm(prev => ({ ...prev, name: e.target.value }))}
                                     required
-                                    style={{
-                                        width: '100%', height: '44px', padding: '0 16px',
-                                        borderRadius: '12px', background: '#ffffff',
-                                        border: '1.5px solid #cbd5e1', fontSize: '14.5px', color: '#0f172a',
-                                        outline: 'none',
-                                    }}
+                                    style={inputStyle}
                                 />
                             </div>
 
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px' }}>
                                 <div>
-                                    <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13.5px', fontWeight: 700, color: '#1e293b', marginBottom: '7px' }}>
-                                        <FiSmartphone size={14} style={{ color: '#2563eb' }} />
-                                        WhatsApp / Mobile Number <span style={{ color: '#ef4444' }}>*</span>
-                                    </label>
+                                    <label style={labelStyle}>Mobile / WhatsApp *</label>
                                     <input
                                         type="tel"
-                                        placeholder="e.g. 9876543210"
+                                        placeholder="10-digit mobile number"
                                         value={enrollForm.phone}
                                         onChange={e => setEnrollForm(prev => ({ ...prev, phone: e.target.value }))}
                                         required
-                                        style={{
-                                            width: '100%', height: '44px', padding: '0 16px',
-                                            borderRadius: '12px', background: '#ffffff',
-                                            border: '1.5px solid #cbd5e1', fontSize: '14.5px', color: '#0f172a',
-                                            outline: 'none',
-                                        }}
+                                        style={inputStyle}
                                     />
                                 </div>
-
                                 <div>
-                                    <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13.5px', fontWeight: 700, color: '#1e293b', marginBottom: '7px' }}>
-                                        Email Address (Optional)
-                                    </label>
+                                    <label style={labelStyle}>Email (optional)</label>
                                     <input
                                         type="email"
-                                        placeholder="yourname@gmail.com"
+                                        placeholder="name@example.com"
                                         value={enrollForm.email}
                                         onChange={e => setEnrollForm(prev => ({ ...prev, email: e.target.value }))}
-                                        style={{
-                                            width: '100%', height: '44px', padding: '0 16px',
-                                            borderRadius: '12px', background: '#ffffff',
-                                            border: '1.5px solid #cbd5e1', fontSize: '14.5px', color: '#0f172a',
-                                            outline: 'none',
-                                        }}
+                                        style={inputStyle}
                                     />
                                 </div>
                             </div>
 
-                            {/* Manual UPI Payment Box if Paid Event */}
-                            {Number(enrollTarget.entryFee) > 0 ? (
-                                <div style={{
-                                    padding: '20px', background: '#f8fafc',
-                                    border: '1px solid #e2e8f0', borderRadius: '16px',
-                                }}>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                                        <span style={{ fontWeight: 800, fontSize: '14.5px', color: '#1e293b', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                            💳 Manual UPI Payment
-                                        </span>
-                                        <span style={{
-                                            fontWeight: 800, fontSize: '15px', color: '#059669',
-                                            background: '#ecfdf5', padding: '3px 10px', borderRadius: '9999px',
-                                            border: '1px solid #a7f3d0'
-                                        }}>
-                                            Fee: ₹{enrollTarget.entryFee}
-                                        </span>
-                                    </div>
+                            <div>
+                                <label style={labelStyle}>Student ID (if already enrolled)</label>
+                                <input
+                                    type="text"
+                                    placeholder="e.g. STU2408001 (optional)"
+                                    value={enrollForm.studentId}
+                                    onChange={e => setEnrollForm(prev => ({ ...prev, studentId: e.target.value }))}
+                                    style={{ ...inputStyle, fontFamily: 'var(--font-mono)' }}
+                                />
+                            </div>
 
-                                    {/* Admin UPI Details */}
-                                    <div style={{ marginBottom: '14px', background: '#ffffff', padding: '14px', borderRadius: '12px', border: '1px solid #cbd5e1' }}>
-                                        <div style={{ fontSize: '11.5px', color: '#64748b', marginBottom: '4px', fontWeight: 600 }}>Pay directly to UPI ID:</div>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                            <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, fontSize: '15px', color: '#0f172a' }}>
-                                                {enrollTarget.upiId || 'academy@upi'}
+                            {/* Payment Section */}
+                            {Number(enrollTarget.entryFee) > 0 ? (
+                                useRazorpay ? (
+                                    <div style={{
+                                        padding: '16px', borderRadius: '12px',
+                                        background: 'var(--bg-input)', border: '1px solid var(--bg-glass-border)',
+                                    }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontWeight: 500, fontSize: '13.5px', color: 'var(--text-primary)' }}>
+                                                <FiCreditCard size={15} style={{ color: 'var(--accent-primary)' }} /> Razorpay Checkout
                                             </span>
-                                            <button
-                                                type="button"
-                                                onClick={() => handleCopyUpi(enrollTarget.upiId || 'academy@upi')}
-                                                style={{
-                                                    padding: '5px 12px', fontSize: '12px', fontWeight: 600,
-                                                    borderRadius: '8px', border: '1px solid #cbd5e1',
-                                                    background: '#f8fafc', color: '#334155', cursor: 'pointer',
-                                                    display: 'inline-flex', alignItems: 'center', gap: '4px'
-                                                }}
-                                            >
-                                                {copiedUpi ? <><FiCheck style={{ color: '#059669' }} /> Copied</> : <><FiCopy /> Copy UPI</>}
-                                            </button>
+                                            <span style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '16px', color: 'var(--text-primary)' }}>
+                                                ₹{enrollTarget.entryFee}
+                                            </span>
                                         </div>
-                                        {enrollTarget.payeeName && (
-                                            <div style={{ fontSize: '12px', color: '#475569', marginTop: '6px' }}>
-                                                Receiver Name: <strong>{enrollTarget.payeeName}</strong>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+                                            <FiShield size={13} style={{ color: 'var(--accent-success)', flexShrink: 0 }} />
+                                            Checkout uses the admin&apos;s connected Razorpay account ({paymentConfig?.paymentMode === 'live' ? 'Live' : 'Test'} mode). Supports UPI, Cards & NetBanking.
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div style={{
+                                        padding: '16px', borderRadius: '12px',
+                                        background: 'var(--bg-input)', border: '1px solid var(--bg-glass-border)',
+                                        display: 'flex', flexDirection: 'column', gap: '12px',
+                                    }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                            <span style={{ fontWeight: 500, fontSize: '13.5px', color: 'var(--text-primary)' }}>Manual UPI Payment</span>
+                                            <span style={{ fontWeight: 600, fontSize: '15px', color: 'var(--accent-success)' }}>₹{enrollTarget.entryFee}</span>
+                                        </div>
+
+                                        <div style={{
+                                            display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px',
+                                            padding: '10px 12px', borderRadius: '8px',
+                                            background: 'var(--bg-secondary)', border: '1px solid var(--bg-glass-border)',
+                                        }}>
+                                            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', fontWeight: 500, color: 'var(--text-primary)' }}>
+                                                {enrollTarget.upiId || 'Not configured'}
+                                            </span>
+                                            {enrollTarget.upiId && (
+                                                <button type="button" onClick={() => handleCopyUpi(enrollTarget.upiId)} className="btn btn-secondary btn-sm">
+                                                    {copiedUpi ? <><FiCheck size={12} /> Copied</> : <><FiCopy size={12} /> Copy</>}
+                                                </button>
+                                            )}
+                                        </div>
+
+                                        {enrollTarget.qrCodeUrl && (
+                                            <div style={{ textAlign: 'center' }}>
+                                                <img
+                                                    src={enrollTarget.qrCodeUrl}
+                                                    alt="UPI QR Code"
+                                                    style={{ maxWidth: '150px', borderRadius: '10px', border: '1px solid var(--bg-glass-border)', background: '#fff', padding: '6px' }}
+                                                />
                                             </div>
                                         )}
-                                    </div>
 
-                                    {/* Admin QR Code if present */}
-                                    {enrollTarget.qrCodeUrl && (
-                                        <div style={{ textAlign: 'center', marginBottom: '16px' }}>
-                                            <div style={{ fontSize: '12px', color: '#475569', marginBottom: '8px', fontWeight: 600 }}>
-                                                Scan QR Code with any UPI App (GPay / PhonePe / Paytm):
-                                            </div>
-                                            <img
-                                                src={enrollTarget.qrCodeUrl}
-                                                alt="UPI QR Code"
-                                                style={{ maxWidth: '170px', maxHeight: '170px', borderRadius: '12px', border: '2px solid #2563eb', background: '#fff', padding: '6px', boxShadow: '0 4px 12px rgba(0,0,0,0.08)' }}
+                                        <div>
+                                            <label style={{ ...labelStyle, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                                <FiImage size={13} /> Payment Screenshot *
+                                            </label>
+                                            <input type="file" accept="image/*" onChange={handleScreenshotUpload} style={{ fontSize: '13px', color: 'var(--text-secondary)' }} />
+                                            {enrollForm.screenshotUrl && (
+                                                <div style={{ marginTop: '6px', fontSize: '12px', color: 'var(--accent-success)', fontWeight: 600 }}>
+                                                    Screenshot attached
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        <div>
+                                            <label style={labelStyle}>UTR / Reference Number (optional)</label>
+                                            <input
+                                                type="text"
+                                                placeholder="12-digit UTR number"
+                                                value={enrollForm.utrNumber}
+                                                onChange={e => setEnrollForm(prev => ({ ...prev, utrNumber: e.target.value }))}
+                                                style={{ ...inputStyle, fontFamily: 'var(--font-mono)', background: 'var(--bg-secondary)' }}
                                             />
                                         </div>
-                                    )}
-
-                                    {/* Screenshot Upload Requirement */}
-                                    <div style={{ marginBottom: '12px' }}>
-                                        <label style={{ fontSize: '12.5px', color: '#b45309', fontWeight: 800, marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                            <FiImage size={14} /> Upload Payment Screenshot (Mandatory) *
-                                        </label>
-                                        <input
-                                            type="file"
-                                            accept="image/*"
-                                            onChange={handleScreenshotUpload}
-                                            required
-                                            style={{ fontSize: '13px' }}
-                                        />
-                                        {enrollForm.screenshotUrl && (
-                                            <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                <img src={enrollForm.screenshotUrl} alt="Preview" style={{ width: '40px', height: '40px', borderRadius: '6px', objectFit: 'cover', border: '1px solid #cbd5e1' }} />
-                                                <span style={{ fontSize: '12px', color: '#059669', fontWeight: 700 }}>✓ Screenshot attached</span>
-                                            </div>
-                                        )}
                                     </div>
-
-                                    {/* UTR Reference Input */}
-                                    <div>
-                                        <label style={{ fontSize: '12.5px', fontWeight: 700, color: '#334155', marginBottom: '6px', display: 'block' }}>
-                                            UTR / UPI Ref Number (12 Digits)
-                                        </label>
-                                        <input
-                                            type="text"
-                                            placeholder="e.g. 328491823902"
-                                            value={enrollForm.utrNumber}
-                                            onChange={e => setEnrollForm(prev => ({ ...prev, utrNumber: e.target.value }))}
-                                            style={{
-                                                width: '100%', height: '40px', padding: '0 12px',
-                                                borderRadius: '8px', border: '1px solid #cbd5e1',
-                                                fontFamily: 'var(--font-mono)', fontSize: '13.5px',
-                                            }}
-                                        />
-                                    </div>
-                                </div>
+                                )
                             ) : (
                                 <div style={{
-                                    padding: '14px 18px', background: '#ecfdf5', borderRadius: '12px',
-                                    border: '1px solid #a7f3d0', color: '#059669', fontWeight: 700, fontSize: '13.5px',
-                                    display: 'flex', alignItems: 'center', gap: '8px'
+                                    padding: '12px 14px', borderRadius: '10px',
+                                    background: 'rgba(5,150,105,0.08)', border: '1px solid rgba(5,150,105,0.25)',
+                                    color: 'var(--accent-success)', fontSize: '13px', fontWeight: 600,
+                                    display: 'flex', alignItems: 'center', gap: '8px',
                                 }}>
-                                    <FiCheckCircle size={16} /> Free Tournament — Instant confirmation upon registration.
+                                    <FiCheckCircle size={15} /> Free event — instant confirmation on submit.
                                 </div>
                             )}
 
                             {/* Footer */}
-                            <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end', paddingTop: '12px', borderTop: '1px solid #f1f5f9' }}>
-                                <button
-                                    type="button"
-                                    onClick={() => setEnrollTarget(null)}
-                                    style={{
-                                        height: '44px', padding: '0 20px', borderRadius: '12px',
-                                        background: '#ffffff', border: '1.5px solid #cbd5e1',
-                                        color: '#334155', fontWeight: 600, cursor: 'pointer'
-                                    }}
-                                >
+                            <div style={{
+                                display: 'flex', justifyContent: 'flex-end', gap: '10px',
+                                paddingTop: '14px', borderTop: '1px solid var(--bg-glass-border)',
+                            }}>
+                                <button type="button" onClick={() => setEnrollTarget(null)} className="btn btn-secondary" disabled={enrolling || processing}>
                                     Cancel
                                 </button>
-                                <button
-                                    type="submit"
-                                    disabled={enrolling}
-                                    style={{
-                                        height: '44px', padding: '0 24px', borderRadius: '12px',
-                                        background: 'linear-gradient(135deg, #2563eb 0%, #4f46e5 100%)',
-                                        color: '#ffffff', fontWeight: 700, border: 'none',
-                                        cursor: enrolling ? 'not-allowed' : 'pointer',
-                                        display: 'inline-flex', alignItems: 'center', gap: '8px',
-                                        boxShadow: '0 4px 14px rgba(37, 99, 235, 0.35)',
-                                    }}
-                                >
-                                    {enrolling ? 'Submitting...' : <><FiCheck /> Submit Registration</>}
+                                <button type="submit" className="btn btn-primary" disabled={enrolling || processing}>
+                                    {enrolling || processing
+                                        ? 'Processing...'
+                                        : Number(enrollTarget.entryFee) > 0 && useRazorpay
+                                            ? <><FiCreditCard size={15} /> Pay ₹{enrollTarget.entryFee} with Razorpay</>
+                                            : <><FiCheck size={15} /> Submit Enrollment</>}
                                 </button>
                             </div>
                         </form>
@@ -728,51 +874,83 @@ export default function UpcomingEvents() {
                 </div>
             )}
 
-            {/* ════════════════════ REGISTRATION SUCCESS MODAL ════════════════════ */}
+            {/* ════════════════════ SUCCESS MODAL ════════════════════ */}
             {registrationDone && (
-                <div className="modal-overlay" onClick={() => setRegistrationDone(null)}>
-                    <div className="modal" onClick={e => e.stopPropagation()} style={{
-                        maxWidth: '480px', width: '100%', textAlign: 'center',
-                        background: 'var(--bg-glass)', backdropFilter: 'blur(24px)',
-                        border: '1px solid var(--accent-success)', borderRadius: '20px',
-                        padding: '32px',
-                    }}>
-                        <div style={{ fontSize: '56px', marginBottom: '12px' }}>🎉</div>
-                        <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '22px', marginBottom: '8px' }}>
-                            Registration Submitted!
+                <div
+                    style={{
+                        position: 'fixed', inset: 0, zIndex: 9999,
+                        background: 'rgba(0, 0, 0, 0.58)', backdropFilter: 'blur(4px)',
+                        display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px',
+                    }}
+                    onClick={() => setRegistrationDone(null)}
+                >
+                    <div
+                        onClick={e => e.stopPropagation()}
+                        style={{
+                            maxWidth: '460px', width: '100%', textAlign: 'center',
+                            background: 'var(--bg-secondary)', border: '1px solid var(--bg-glass-border)',
+                            borderRadius: '16px', padding: '32px 26px', boxShadow: 'var(--shadow-lg)',
+                        }}
+                    >
+                        <div style={{
+                            width: '52px', height: '52px', borderRadius: '50%', margin: '0 auto 14px',
+                            background: 'rgba(5,150,105,0.12)', color: 'var(--accent-success)',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        }}>
+                            <FiCheckCircle size={26} />
+                        </div>
+                        <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '21px', color: 'var(--text-primary)', margin: '0 0 8px' }}>
+                            {registrationDone.data.paymentStatus === 'paid' ? 'Enrollment Confirmed' : 'Enrollment Submitted'}
                         </h2>
-                        <p style={{ fontSize: '14px', color: 'var(--text-secondary)', marginBottom: '20px', lineHeight: 1.5 }}>
-                            {registrationDone.data.amount > 0 ? (
-                                <>
-                                    Your registration for <strong>{registrationDone.event.title}</strong> has been received!
-                                    <br />
-                                    <span style={{ color: 'var(--accent-primary)', fontWeight: 700, display: 'inline-block', marginTop: '6px' }}>
-                                        Admin will verify your payment and provide your Official Student ID & Password to log in and participate.
-                                    </span>
-                                </>
-                            ) : (
-                                <>
-                                    You are officially registered for <strong>{registrationDone.event.title}</strong>! Use your assigned Student ID & Password to log in.
-                                </>
+                        <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', margin: '0 0 20px', lineHeight: 1.55 }}>
+                            Registered for <strong style={{ color: 'var(--text-primary)' }}>{registrationDone.event.title}</strong>.
+                            {registrationDone.data.paymentId && (
+                                <span style={{ display: 'block', marginTop: '6px', fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--text-muted)' }}>
+                                    Payment ID: {registrationDone.data.paymentId}
+                                </span>
+                            )}
+                            {registrationDone.data.paymentStatus === 'pending_verification' && (
+                                <span style={{ display: 'block', marginTop: '6px' }}>
+                                    Admin will verify your payment proof and confirm your slot.
+                                </span>
                             )}
                         </p>
 
-                        {/* WhatsApp Action Button if phone is configured */}
-                        {registrationDone.event.whatsappPhone && (
-                            <a
-                                href={`https://wa.me/${registrationDone.event.whatsappPhone.replace(/[^0-9]/g, '')}?text=Hello,%20I%20have%20submitted%20registration%20for%20event%20${encodeURIComponent(registrationDone.event.title)}.%20Name:%20${encodeURIComponent(registrationDone.data.name)}`}
-                                target="_blank"
-                                rel="noreferrer"
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                            <button
+                                type="button"
                                 className="btn btn-primary"
-                                style={{ width: '100%', justifyContent: 'center', background: '#25D366', borderColor: '#25D366', color: '#fff', marginBottom: '10px' }}
+                                style={{ width: '100%', justifyContent: 'center' }}
+                                onClick={() => downloadReceipt({
+                                    eventTitle: registrationDone.event.title,
+                                    amount: registrationDone.data.amount,
+                                    paymentId: registrationDone.data.paymentId || registrationDone.data.utrNumber,
+                                    orderId: registrationDone.data.orderId,
+                                    name: registrationDone.data.name,
+                                    email: registrationDone.data.email,
+                                    phone: registrationDone.data.phone,
+                                    method: registrationDone.data.paymentMethod,
+                                })}
                             >
-                                <FiSmartphone /> WhatsApp Admin Payment Proof
-                            </a>
-                        )}
+                                <FiDownload size={14} /> Download Receipt
+                            </button>
 
-                        <button onClick={() => setRegistrationDone(null)} className="btn btn-secondary" style={{ width: '100%' }}>
-                            Close
-                        </button>
+                            {registrationDone.event.whatsappPhone && (
+                                <a
+                                    href={`https://wa.me/${registrationDone.event.whatsappPhone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Hello, I enrolled for ${registrationDone.event.title}. Name: ${registrationDone.data.name}`)}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="btn btn-secondary"
+                                    style={{ width: '100%', justifyContent: 'center' }}
+                                >
+                                    <FiSmartphone size={14} /> Contact Admin on WhatsApp
+                                </a>
+                            )}
+
+                            <button type="button" onClick={() => setRegistrationDone(null)} className="btn btn-secondary" style={{ width: '100%', justifyContent: 'center' }}>
+                                Close
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}

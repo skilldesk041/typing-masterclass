@@ -41,13 +41,12 @@ export default function Register() {
         }}>
             <div className="glass-card fade-in" style={{ maxWidth: '440px', width: '100%', padding: '40px' }}>
                 <div style={{ textAlign: 'center', marginBottom: '32px' }}>
-                    <span style={{ fontSize: '48px', display: 'block' }}>⚡</span>
+                    <span style={{ fontSize: '48px', display: 'block' }}></span>
                     <h1 style={{
-                        fontFamily: 'var(--font-display)', fontSize: '28px', fontWeight: 800, marginTop: '12px',
+                        fontFamily: 'var(--font-display)', fontSize: '28px', fontWeight: 600, marginTop: '12px',
                         background: 'var(--accent-gradient)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
                     }}>Admin Registration</h1>
-                    <p style={{ color: 'var(--text-secondary)', marginTop: '8px', fontSize: '14px' }}>
-                        Create an admin account to manage competitions
+                    <p style={{ color: 'var(--text-secondary)', marginTop: '8px', fontSize: '14px' }}> Create an admin account to manage competitions
                     </p>
                 </div>
 
@@ -64,23 +63,19 @@ export default function Register() {
                 <form onSubmit={handleSubmit}>
                     <div className="form-group">
                         <label className="input-label"><FiUser style={{ marginRight: '6px' }} />Full Name</label>
-                        <input type="text" className="input" placeholder="Your name"
-                            value={name} onChange={e => setName(e.target.value)} required />
+                        <input type="text" className="input" placeholder="Your name" value={name} onChange={e => setName(e.target.value)} required />
                     </div>
                     <div className="form-group">
                         <label className="input-label"><FiMail style={{ marginRight: '6px' }} />Email</label>
-                        <input type="email" className="input" placeholder="admin@example.com"
-                            value={email} onChange={e => setEmail(e.target.value)} required />
+                        <input type="email" className="input" placeholder="admin@example.com" value={email} onChange={e => setEmail(e.target.value)} required />
                     </div>
                     <div className="form-group">
                         <label className="input-label"><FiLock style={{ marginRight: '6px' }} />Password</label>
-                        <input type="password" className="input" placeholder="••••••••"
-                            value={password} onChange={e => setPassword(e.target.value)} required />
+                        <input type="password" className="input" placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} required />
                     </div>
                     <div className="form-group">
                         <label className="input-label"><FiLock style={{ marginRight: '6px' }} />Confirm Password</label>
-                        <input type="password" className="input" placeholder="••••••••"
-                            value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required />
+                        <input type="password" className="input" placeholder="••••••••" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required />
                     </div>
                     <button type="submit" className="btn btn-primary" disabled={loading}
                         style={{ width: '100%', marginTop: '8px', padding: '14px' }}>
@@ -88,10 +83,8 @@ export default function Register() {
                     </button>
                 </form>
 
-                <p style={{ textAlign: 'center', marginTop: '24px', color: 'var(--text-secondary)', fontSize: '14px' }}>
-                    Already have an account?{' '}
-                    <Link to="/login" style={{ color: 'var(--accent-primary)', textDecoration: 'none', fontWeight: 600 }}>
-                        Login here
+                <p style={{ textAlign: 'center', marginTop: '24px', color: 'var(--text-secondary)', fontSize: '14px' }}> Already have an account?{' '}
+                    <Link to="/login" style={{ color: 'var(--accent-primary)', textDecoration: 'none', fontWeight: 600 }}> Login here
                     </Link>
                 </p>
             </div>

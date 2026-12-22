@@ -62,7 +62,7 @@ export default function BatchHistory() {
                     <FiArrowLeft /> Back to Dashboard
                 </button>
                 <div className="page-header" style={{ marginBottom: '24px' }}>
-                    <h1 className="page-title">📊 Batch History</h1>
+                    <h1 className="page-title"> Batch History</h1>
                     <p className="page-subtitle">View competition history organized by batches</p>
                 </div>
 
@@ -70,8 +70,8 @@ export default function BatchHistory() {
                     <div className="glass-card" style={{ textAlign: 'center', padding: '40px' }}>Loading...</div>
                 ) : batches.length === 0 ? (
                     <div className="glass-card" style={{ textAlign: 'center', padding: '48px' }}>
-                        <div style={{ fontSize: '48px', marginBottom: '16px' }}>📊</div>
-                        <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>No Batches</h2>
+                        <div style={{ fontSize: '48px', marginBottom: '16px' }}></div>
+                        <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 500 }}>No Batches</h2>
                         <p style={{ color: 'var(--text-secondary)', fontSize: '14px' }}>Create batches first to see history here.</p>
                     </div>
                 ) : (
@@ -85,8 +85,8 @@ export default function BatchHistory() {
                                     onMouseLeave={e => e.currentTarget.style.transform = 'none'}>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                         <div>
-                                            <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '18px', fontWeight: 700 }}>
-                                                📦 {batch.name}
+                                            <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '18px', fontWeight: 500 }}>
+                                                 {batch.name}
                                             </h3>
                                             <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginTop: '4px' }}>
                                                 <FiUsers size={12} /> {(batch.studentIds || []).length} students •
@@ -115,19 +115,18 @@ export default function BatchHistory() {
                     <FiArrowLeft /> Back to Batches
                 </button>
                 <div className="page-header" style={{ marginBottom: '24px' }}>
-                    <h1 className="page-title">📦 {selectedBatch.name}</h1>
+                    <h1 className="page-title"> {selectedBatch.name}</h1>
                     <p className="page-subtitle">{batchComps.length} competitions • {batchStudents.length} students</p>
                 </div>
 
                 {/* Students in Batch */}
                 <div className="glass-card" style={{ marginBottom: '24px' }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '16px' }}>
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 500, marginBottom: '16px' }}>
                         <FiUsers style={{ marginRight: '8px' }} /> Students
                     </h3>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                         {batchStudents.map(s => (
-                            <button key={s.id} onClick={() => setSelectedStudent(s)} className="btn btn-sm btn-secondary"
-                                style={{ cursor: 'pointer' }}>
+                            <button key={s.id} onClick={() => setSelectedStudent(s)} className="btn btn-sm btn-secondary" style={{ cursor: 'pointer' }}>
                                 {s.name} <FiBarChart2 size={12} />
                             </button>
                         ))}
@@ -138,11 +137,11 @@ export default function BatchHistory() {
                 {/* Competition History */}
                 <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
                     <div style={{ padding: '16px 24px', borderBottom: '1px solid var(--bg-glass-border)' }}>
-                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>Competition History</h3>
+                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 500 }}>Competition History</h3>
                     </div>
                     {batchComps.length === 0 ? (
                         <div className="empty-state" style={{ padding: '40px' }}>
-                            <div className="empty-state-icon">🏆</div>
+                            <div className="empty-state-icon"></div>
                             <div className="empty-state-title">No competitions yet</div>
                         </div>
                     ) : (
@@ -163,7 +162,7 @@ export default function BatchHistory() {
                                     return (
                                         <tr key={comp.id}>
                                             <td style={{ fontSize: '13px' }}>{comp.endedAt ? new Date(comp.endedAt).toLocaleDateString() : '-'}</td>
-                                            <td style={{ fontWeight: 600 }}>🏆 {winner?.name || '-'}</td>
+                                            <td style={{ fontWeight: 600 }}> {winner?.name || '-'}</td>
                                             <td style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)' }}>{winner?.wpm || 0}</td>
                                             <td>{comp.participants?.length || 0}</td>
                                             <td style={{ fontFamily: 'var(--font-mono)' }}>{comp.duration || 60}s</td>
@@ -184,8 +183,7 @@ export default function BatchHistory() {
                 {/* Expanded Competition Details */}
                 {selectedComp && (
                     <div className="glass-card fade-in" style={{ marginTop: '16px' }}>
-                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '16px' }}>
-                            📊 Competition Results — {selectedComp.endedAt ? new Date(selectedComp.endedAt).toLocaleDateString() : ''}
+                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 500, marginBottom: '16px' }}> Competition Results — {selectedComp.endedAt ? new Date(selectedComp.endedAt).toLocaleDateString() : ''}
                         </h3>
                         <table className="data-table">
                             <thead>
@@ -197,15 +195,15 @@ export default function BatchHistory() {
                                     .map((p, i) => (
                                         <tr key={i} style={{ background: i === 0 ? 'rgba(251,191,36,0.06)' : undefined }}>
                                             <td style={{
-                                                fontFamily: 'var(--font-display)', fontWeight: 800,
+                                                fontFamily: 'var(--font-display)', fontWeight: 600,
                                                 color: i < 3 ? ['var(--rank-gold)', 'var(--rank-silver)', 'var(--rank-bronze)'][i] : 'var(--text-muted)',
                                             }}>
-                                                {i < 3 ? ['🥇', '🥈', '🥉'][i] : `#${i + 1}`}
+                                                {i < 3 ? ['#1', '#2', '#3'][i] : `#${i + 1}`}
                                             </td>
                                             <td style={{ fontWeight: 600 }}>{p.name}</td>
                                             <td style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)' }}>{p.wpm || 0}</td>
                                             <td style={{ fontFamily: 'var(--font-mono)', color: (p.accuracy || 0) >= 90 ? 'var(--accent-success)' : 'var(--accent-warning)' }}>{p.accuracy || 0}%</td>
-                                            <td style={{ fontFamily: 'var(--font-display)', fontWeight: 800, color: 'var(--rank-gold)' }}>{p.score || 0}</td>
+                                            <td style={{ fontFamily: 'var(--font-display)', fontWeight: 600, color: 'var(--rank-gold)' }}>{p.score || 0}</td>
                                             <td style={{ color: 'var(--accent-danger)' }}>{p.mistakes || 0}</td>
                                         </tr>
                                     ))}
@@ -271,21 +269,21 @@ export default function BatchHistory() {
                 </button>
 
                 <div className="page-header" style={{ marginBottom: '24px' }}>
-                    <h1 className="page-title">📊 {selectedStudent.name}'s Performance</h1>
+                    <h1 className="page-title"> {selectedStudent.name}'s Performance</h1>
                     <p className="page-subtitle">ID: {selectedStudent.studentId} • {studentComps.length} competitions</p>
                 </div>
 
                 {/* Stats Cards */}
                 <div className="grid-4" style={{ marginBottom: '24px' }}>
                     {[
-                        { label: 'Avg WPM', value: avgWPM, color: '#00d4ff', icon: '⚡' },
-                        { label: 'Best WPM', value: bestWPM, color: '#fbbf24', icon: '🏆' },
-                        { label: 'Avg Accuracy', value: `${avgAcc}%`, color: '#10b981', icon: '🎯' },
-                        { label: 'Competitions', value: studentComps.length, color: '#7c3aed', icon: '📊' },
+                        { label: 'Avg WPM', value: avgWPM, color: '#00d4ff', icon: '' },
+                        { label: 'Best WPM', value: bestWPM, color: '#fbbf24', icon: '' },
+                        { label: 'Avg Accuracy', value: `${avgAcc}%`, color: '#10b981', icon: '' },
+                        { label: 'Competitions', value: studentComps.length, color: '#7c3aed', icon: '' },
                     ].map((s, i) => (
                         <div key={i} className="glass-card" style={{ textAlign: 'center' }}>
                             <div style={{ fontSize: '24px', marginBottom: '4px' }}>{s.icon}</div>
-                            <div style={{ fontFamily: 'var(--font-display)', fontSize: '24px', fontWeight: 800, color: s.color }}>{s.value}</div>
+                            <div style={{ fontFamily: 'var(--font-display)', fontSize: '24px', fontWeight: 600, color: s.color }}>{s.value}</div>
                             <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>{s.label}</div>
                         </div>
                     ))}
@@ -295,7 +293,7 @@ export default function BatchHistory() {
                 {studentPerformances.length > 0 ? (
                     <div className="grid-2" style={{ marginBottom: '24px' }}>
                         <div className="glass-card">
-                            <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '16px' }}>📈 WPM & Score Progress</h3>
+                            <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 500, marginBottom: '16px' }}> WPM & Score Progress</h3>
                             <Bar data={chartData} options={{
                                 responsive: true,
                                 plugins: { legend: { labels: { color: 'var(--text-secondary)' } } },
@@ -306,7 +304,7 @@ export default function BatchHistory() {
                             }} />
                         </div>
                         <div className="glass-card">
-                            <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '16px' }}>🎯 Average Accuracy</h3>
+                            <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 500, marginBottom: '16px' }}> Average Accuracy</h3>
                             <div style={{ maxWidth: '250px', margin: '0 auto' }}>
                                 <Doughnut data={accuracyData} options={{
                                     responsive: true,
@@ -325,18 +323,18 @@ export default function BatchHistory() {
                 {studentPerformances.length > 0 && (
                     <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
                         <div style={{ padding: '16px 24px', borderBottom: '1px solid var(--bg-glass-border)' }}>
-                            <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>All Results</h3>
+                            <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 500 }}>All Results</h3>
                         </div>
                         <table className="data-table">
                             <thead><tr><th>#</th><th>Date</th><th>WPM</th><th>Accuracy</th><th>Score</th><th>Mistakes</th></tr></thead>
                             <tbody>
                                 {studentPerformances.map((p, i) => (
                                     <tr key={i}>
-                                        <td style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>{i + 1}</td>
+                                        <td style={{ fontFamily: 'var(--font-display)', fontWeight: 500 }}>{i + 1}</td>
                                         <td style={{ fontSize: '13px' }}>{p.date ? new Date(p.date).toLocaleDateString() : '-'}</td>
-                                        <td style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)', fontWeight: 700 }}>{p.wpm}</td>
+                                        <td style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)', fontWeight: 500 }}>{p.wpm}</td>
                                         <td style={{ fontFamily: 'var(--font-mono)', color: p.accuracy >= 90 ? 'var(--accent-success)' : 'var(--accent-warning)' }}>{p.accuracy}%</td>
-                                        <td style={{ fontFamily: 'var(--font-display)', fontWeight: 800, color: 'var(--rank-gold)' }}>{p.score}</td>
+                                        <td style={{ fontFamily: 'var(--font-display)', fontWeight: 600, color: 'var(--rank-gold)' }}>{p.score}</td>
                                         <td style={{ color: 'var(--accent-danger)' }}>{p.mistakes}</td>
                                     </tr>
                                 ))}

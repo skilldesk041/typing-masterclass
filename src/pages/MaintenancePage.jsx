@@ -53,7 +53,7 @@ export default function MaintenancePage({ message }) {
                 </div>
 
                 <h1 style={{
-                    fontSize: '36px', fontWeight: 900, marginBottom: '12px',
+                    fontSize: '36px', fontWeight: 600, marginBottom: '12px',
                     background: 'linear-gradient(135deg, #7c3aed, #3b82f6)',
                     WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
                     letterSpacing: '-0.5px',

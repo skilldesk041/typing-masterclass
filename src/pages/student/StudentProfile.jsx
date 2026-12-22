@@ -58,37 +58,37 @@ export default function StudentProfile() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
                 {/* Account Details Card */}
                 <div className="glass-card" style={{ padding: '24px' }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '16px', fontWeight: 700, marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '16px', fontWeight: 500, marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <FiUser style={{ color: 'var(--accent-primary)' }} /> Student Information
                     </h3>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--bg-glass-border)' }}>
                             <span style={{ color: 'var(--text-secondary)' }}>Full Name</span>
-                            <span style={{ fontWeight: 700 }}>{student?.name}</span>
+                            <span style={{ fontWeight: 500 }}>{student?.name}</span>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--bg-glass-border)' }}>
                             <span style={{ color: 'var(--text-secondary)' }}>Student ID / Roll No</span>
-                            <span style={{ fontWeight: 700, fontFamily: 'var(--font-mono)' }}>{student?.studentId || student?.id}</span>
+                            <span style={{ fontWeight: 500, fontFamily: 'var(--font-mono)' }}>{student?.studentId || student?.id}</span>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--bg-glass-border)' }}>
                             <span style={{ color: 'var(--text-secondary)' }}>Assigned Batch</span>
-                            <span style={{ fontWeight: 700 }}>{student?.batch || 'General'}</span>
+                            <span style={{ fontWeight: 500 }}>{student?.batch || 'General'}</span>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--bg-glass-border)' }}>
                             <span style={{ color: 'var(--text-secondary)' }}>Account Status</span>
-                            <span style={{ fontWeight: 700, color: 'var(--accent-success)' }}>● Active</span>
+                            <span style={{ fontWeight: 500, color: 'var(--accent-success)' }}>● Active</span>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0' }}>
                             <span style={{ color: 'var(--text-secondary)' }}>Authentication</span>
-                            <span style={{ fontWeight: 600, fontSize: '12px', color: 'var(--accent-primary)' }}>🔒 PBKDF2 Salted Hash</span>
+                            <span style={{ fontWeight: 600, fontSize: '12px', color: 'var(--accent-primary)' }}> PBKDF2 Salted Hash</span>
                         </div>
                     </div>
                 </div>
 
                 {/* Secure Password Update Card */}
                 <div className="glass-card" style={{ padding: '24px' }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '16px', fontWeight: 700, marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '16px', fontWeight: 500, marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <FiLock style={{ color: 'var(--accent-warning)' }} /> Change Password
                     </h3>
 
@@ -98,8 +98,7 @@ export default function StudentProfile() {
                             display: 'flex', alignItems: 'center', gap: '8px',
                             background: msg.type === 'success' ? 'rgba(5,150,105,0.15)' : 'rgba(239,68,68,0.15)',
                             color: msg.type === 'success' ? 'var(--accent-success)' : 'var(--accent-danger)',
-                            border: `1px solid ${msg.type === 'success' ? 'rgba(5,150,105,0.3)' : 'rgba(239,68,68,0.3)'}`
-                        }}>
+                            border: `1px solid ${msg.type === 'success' ? 'rgba(5,150,105,0.3)' : 'rgba(239,68,68,0.3)'}` }}>
                             {msg.type === 'success' ? <FiCheck /> : <FiAlertCircle />} {msg.text}
                         </div>
                     )}
@@ -108,10 +107,7 @@ export default function StudentProfile() {
                         <div className="form-group">
                             <label className="input-label" style={{ fontSize: '12px' }}>New Password</label>
                             <input
-                                type="password"
-                                className="input"
-                                placeholder="Enter new password"
-                                value={newPassword}
+                                type="password" className="input" placeholder="Enter new password" value={newPassword}
                                 onChange={e => setNewPassword(e.target.value)}
                                 required
                             />
@@ -119,19 +115,14 @@ export default function StudentProfile() {
                         <div className="form-group">
                             <label className="input-label" style={{ fontSize: '12px' }}>Confirm New Password</label>
                             <input
-                                type="password"
-                                className="input"
-                                placeholder="Re-enter new password"
-                                value={confirmPassword}
+                                type="password" className="input" placeholder="Re-enter new password" value={confirmPassword}
                                 onChange={e => setConfirmPassword(e.target.value)}
                                 required
                             />
                         </div>
                         <button
-                            type="submit"
-                            disabled={submitting}
-                            className="btn btn-primary"
-                            style={{ marginTop: '8px', justifyContent: 'center' }}>
+                            type="submit" disabled={submitting}
+                            className="btn btn-primary" style={{ marginTop: '8px', justifyContent: 'center' }}>
                             {submitting ? 'Updating...' : 'Update Password Securely'}
                         </button>
                     </form>

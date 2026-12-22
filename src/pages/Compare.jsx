@@ -54,7 +54,7 @@ const DEFAULT_SAMPLE_PARTICIPANTS = [
   {
     id: 'p-1', name: 'Aman Verma', studentId: 'ZT-101', wpm: 98, peakWpm: 104, accuracy: 98, score: 960,
     progress: 95, mistakes: 1, backspaceCount: 2, totalTyped: 490, correctChars: 485,
-    updatedAt: new Date().toISOString(), finished: false, testsCompleted: 3, avatar: '👨‍💼',
+    updatedAt: new Date().toISOString(), finished: false, testsCompleted: 3, avatar: 'S',
     wpmHistory: [
       { time: 0, wpm: 0 }, { time: 5, wpm: 65 }, { time: 10, wpm: 78 },
       { time: 15, wpm: 88 }, { time: 20, wpm: 94 }, { time: 25, wpm: 98 }
@@ -67,7 +67,7 @@ const DEFAULT_SAMPLE_PARTICIPANTS = [
   {
     id: 'p-2', name: 'Priya Singh', studentId: 'ZT-102', wpm: 95, peakWpm: 99, accuracy: 97, score: 921,
     progress: 90, mistakes: 2, backspaceCount: 4, totalTyped: 475, correctChars: 468,
-    updatedAt: new Date().toISOString(), finished: false, testsCompleted: 3, avatar: '👩‍💼',
+    updatedAt: new Date().toISOString(), finished: false, testsCompleted: 3, avatar: 'S',
     wpmHistory: [
       { time: 0, wpm: 0 }, { time: 5, wpm: 60 }, { time: 10, wpm: 75 },
       { time: 15, wpm: 84 }, { time: 20, wpm: 90 }, { time: 25, wpm: 95 }
@@ -80,7 +80,7 @@ const DEFAULT_SAMPLE_PARTICIPANTS = [
   {
     id: 'p-3', name: 'Rahul Sharma', studentId: 'ZT-103', wpm: 92, peakWpm: 96, accuracy: 96, score: 883,
     progress: 88, mistakes: 3, backspaceCount: 5, totalTyped: 460, correctChars: 450,
-    updatedAt: new Date().toISOString(), finished: false, testsCompleted: 3, avatar: '👨‍💻',
+    updatedAt: new Date().toISOString(), finished: false, testsCompleted: 3, avatar: 'S',
     wpmHistory: [
       { time: 0, wpm: 0 }, { time: 5, wpm: 55 }, { time: 10, wpm: 70 },
       { time: 15, wpm: 80 }, { time: 20, wpm: 88 }, { time: 25, wpm: 92 }
@@ -93,7 +93,7 @@ const DEFAULT_SAMPLE_PARTICIPANTS = [
   {
     id: 'p-4', name: 'Sneha Gupta', studentId: 'ZT-104', wpm: 89, peakWpm: 93, accuracy: 95, score: 845,
     progress: 85, mistakes: 3, backspaceCount: 6, totalTyped: 445, correctChars: 435,
-    updatedAt: new Date(Date.now() - 10000).toISOString(), finished: false, testsCompleted: 3, avatar: '👩‍🎓',
+    updatedAt: new Date(Date.now() - 10000).toISOString(), finished: false, testsCompleted: 3, avatar: 'S',
     wpmHistory: [
       { time: 0, wpm: 0 }, { time: 5, wpm: 50 }, { time: 10, wpm: 68 },
       { time: 15, wpm: 76 }, { time: 20, wpm: 84 }, { time: 25, wpm: 89 }
@@ -102,7 +102,7 @@ const DEFAULT_SAMPLE_PARTICIPANTS = [
   {
     id: 'p-5', name: 'Vikash Yadav', studentId: 'ZT-105', wpm: 87, peakWpm: 90, accuracy: 94, score: 817,
     progress: 82, mistakes: 4, backspaceCount: 7, totalTyped: 435, correctChars: 420,
-    updatedAt: new Date(Date.now() - 12000).toISOString(), finished: false, testsCompleted: 3, avatar: '👨‍🎓',
+    updatedAt: new Date(Date.now() - 12000).toISOString(), finished: false, testsCompleted: 3, avatar: 'S',
     wpmHistory: [
       { time: 0, wpm: 0 }, { time: 5, wpm: 48 }, { time: 10, wpm: 64 },
       { time: 15, wpm: 75 }, { time: 20, wpm: 82 }, { time: 25, wpm: 87 }
@@ -111,18 +111,15 @@ const DEFAULT_SAMPLE_PARTICIPANTS = [
   {
     id: 'p-6', name: 'Arjun Mehta', studentId: 'ZT-106', wpm: 82, peakWpm: 86, accuracy: 93, score: 762,
     progress: 75, mistakes: 4, backspaceCount: 5, totalTyped: 410, correctChars: 395,
-    updatedAt: new Date(Date.now() - 15000).toISOString(), finished: false, testsCompleted: 2, avatar: '👨‍💼'
-  },
+    updatedAt: new Date(Date.now() - 15000).toISOString(), finished: false, testsCompleted: 2, avatar: 'S' },
   {
     id: 'p-7', name: 'Neha Kumari', studentId: 'ZT-107', wpm: 79, peakWpm: 84, accuracy: 92, score: 726,
     progress: 70, mistakes: 5, backspaceCount: 8, totalTyped: 395, correctChars: 378,
-    updatedAt: new Date(Date.now() - 18000).toISOString(), finished: false, testsCompleted: 2, avatar: '👩‍💼'
-  },
+    updatedAt: new Date(Date.now() - 18000).toISOString(), finished: false, testsCompleted: 2, avatar: 'S' },
   {
     id: 'p-8', name: 'Rohit Kumar', studentId: 'ZT-108', wpm: 76, peakWpm: 80, accuracy: 91, score: 691,
     progress: 100, mistakes: 6, backspaceCount: 9, totalTyped: 380, correctChars: 362,
-    updatedAt: new Date(Date.now() - 21000).toISOString(), finished: true, testsCompleted: 3, avatar: '👨‍💻'
-  }
+    updatedAt: new Date(Date.now() - 21000).toISOString(), finished: true, testsCompleted: 3, avatar: 'S' }
 ];
 
 export default function Compare() {
@@ -284,8 +281,7 @@ export default function Compare() {
     }).map((p, idx) => ({
       ...p,
       authoritativeRank: idx + 1,
-      id: p.id || p.studentId || `p-${idx + 1}`
-    }));
+      id: p.id || p.studentId || `p-${idx + 1}` }));
   }, [allContenders]);
 
   // Currently Selected Contenders for Comparison (2 to 10)
@@ -416,8 +412,7 @@ export default function Compare() {
         labels: {
           boxWidth: 12,
           font: { family: 'Inter, system-ui', size: 12, weight: 600 },
-          color: '#334155'
-        }
+          color: '#334155' }
       },
       tooltip: {
         backgroundColor: '#0f172a',
@@ -456,35 +451,28 @@ export default function Compare() {
       fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
       padding: '24px 32px',
       width: '100%',
-      boxSizing: 'border-box'
-    }}>
+      boxSizing: 'border-box' }}>
       <Seo
-        title="Live Tournament Competitor Comparison | Z Typers"
-        description="Compare real-time typing performance, speed, accuracy, and progression between any tournament participants side-by-side."
-      />
+        title="Live Tournament Competitor Comparison | Z Typers" description="Compare real-time typing performance, speed, accuracy, and progression between any tournament participants side-by-side." />
 
       {/* ════════════════════ TOP HEADER BAR ════════════════════ */}
       <div style={{
         display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-        marginBottom: '20px', flexWrap: 'wrap', gap: '16px'
-      }}>
+        marginBottom: '20px', flexWrap: 'wrap', gap: '16px' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <h1 style={{ fontSize: '24px', fontWeight: 900, color: '#0f172a', margin: 0, letterSpacing: '-0.02em' }}>
-              Competitor Comparison
+            <h1 style={{ fontSize: '24px', fontWeight: 600, color: '#0f172a', margin: 0, letterSpacing: '-0.02em' }}> Competitor Comparison
             </h1>
             <span style={{
               background: compareMode === 'live' ? '#ecfdf5' : '#eff6ff',
               color: compareMode === 'live' ? '#059669' : '#2563eb',
-              fontSize: '11px', fontWeight: 800, padding: '3px 10px',
+              fontSize: '11px', fontWeight: 600, padding: '3px 10px',
               borderRadius: '9999px', letterSpacing: '0.04em', textTransform: 'uppercase',
-              border: `1px solid ${compareMode === 'live' ? '#a7f3d0' : '#bfdbfe'}`
-            }}>
-              {compareMode === 'live' ? '● LIVE MODE' : '📁 HISTORY ARCHIVE'}
+              border: `1px solid ${compareMode === 'live' ? '#a7f3d0' : '#bfdbfe'}` }}>
+              {compareMode === 'live' ? '● LIVE MODE' : ' HISTORY ARCHIVE'}
             </span>
           </div>
-          <p style={{ fontSize: '13px', color: '#64748b', margin: '4px 0 0 0', fontWeight: 500 }}>
-            Side-by-side real-time telemetry comparison • Independent per-device selection (up to 10 contenders)
+          <p style={{ fontSize: '13px', color: '#64748b', margin: '4px 0 0 0', fontWeight: 500 }}> Side-by-side real-time telemetry comparison • Independent per-device selection (up to 10 contenders)
           </p>
         </div>
 
@@ -493,72 +481,59 @@ export default function Compare() {
           {/* Mode Switcher */}
           <div style={{ display: 'flex', background: '#e2e8f0', padding: '3px', borderRadius: '12px' }}>
             <button
-              type="button"
-              onClick={() => setCompareMode('live')}
+              type="button" onClick={() => setCompareMode('live')}
               style={{
                 padding: '6px 14px', borderRadius: '9px', border: 'none',
                 background: compareMode === 'live' ? '#ffffff' : 'transparent',
                 color: compareMode === 'live' ? '#0f172a' : '#64748b',
-                fontWeight: 700, fontSize: '12px', cursor: 'pointer',
-                boxShadow: compareMode === 'live' ? '0 2px 4px rgba(0,0,0,0.06)' : 'none'
-              }}
-            >
-              Live Arena
+                fontWeight: 500, fontSize: '12px', cursor: 'pointer',
+                boxShadow: compareMode === 'live' ? '0 2px 4px rgba(0,0,0,0.06)' : 'none' }}
+            > Live Arena
             </button>
             <button
-              type="button"
-              onClick={() => setCompareMode('history')}
+              type="button" onClick={() => setCompareMode('history')}
               style={{
                 padding: '6px 14px', borderRadius: '9px', border: 'none',
                 background: compareMode === 'history' ? '#ffffff' : 'transparent',
                 color: compareMode === 'history' ? '#0f172a' : '#64748b',
-                fontWeight: 700, fontSize: '12px', cursor: 'pointer',
-                boxShadow: compareMode === 'history' ? '0 2px 4px rgba(0,0,0,0.06)' : 'none'
-              }}
-            >
-              Past Competitions
+                fontWeight: 500, fontSize: '12px', cursor: 'pointer',
+                boxShadow: compareMode === 'history' ? '0 2px 4px rgba(0,0,0,0.06)' : 'none' }}
+            > Past Competitions
             </button>
           </div>
 
           <button
-            type="button"
-            onClick={() => setIsAddModalOpen(true)}
+            type="button" onClick={() => setIsAddModalOpen(true)}
             style={{
               height: '38px', padding: '0 16px', borderRadius: '12px',
               background: '#4f46e5', border: 'none', color: '#ffffff',
-              fontSize: '13px', fontWeight: 700, cursor: 'pointer',
+              fontSize: '13px', fontWeight: 500, cursor: 'pointer',
               display: 'inline-flex', alignItems: 'center', gap: '6px',
-              boxShadow: '0 2px 8px rgba(79,70,229,0.25)'
-            }}
+              boxShadow: '0 2px 8px rgba(79,70,229,0.25)' }}
           >
             <FiPlus size={16} /> Add Participant ({comparedParticipants.length}/10)
           </button>
 
           {comparedParticipants.length > 0 && (
             <button
-              type="button"
-              onClick={handleClearAll}
+              type="button" onClick={handleClearAll}
               style={{
                 height: '38px', padding: '0 14px', borderRadius: '12px',
                 background: '#ffffff', border: '1px solid #cbd5e1', color: '#64748b',
-                fontSize: '13px', fontWeight: 700, cursor: 'pointer',
-                display: 'inline-flex', alignItems: 'center', gap: '6px'
-              }}
-              title="Clear comparison selection (does not delete participant records)"
-            >
+                fontSize: '13px', fontWeight: 500, cursor: 'pointer',
+                display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              title="Clear comparison selection (does not delete participant records)" >
               <FiTrash2 size={14} /> Clear All
             </button>
           )}
 
           <button
-            type="button"
-            onClick={() => setShowShareModal(true)}
+            type="button" onClick={() => setShowShareModal(true)}
             style={{
               height: '38px', padding: '0 14px', borderRadius: '12px',
               background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a',
-              fontSize: '13px', fontWeight: 700, cursor: 'pointer',
-              display: 'inline-flex', alignItems: 'center', gap: '6px'
-            }}
+              fontSize: '13px', fontWeight: 500, cursor: 'pointer',
+              display: 'inline-flex', alignItems: 'center', gap: '6px' }}
           >
             <FiShare2 size={14} style={{ color: '#4f46e5' }} /> Share
           </button>
@@ -570,8 +545,7 @@ export default function Compare() {
         <div style={{
           background: '#fffbeb', border: '1px solid #fde68a', color: '#b45309',
           padding: '10px 16px', borderRadius: '12px', marginBottom: '16px',
-          fontSize: '13px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px'
-        }}>
+          fontSize: '13px', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '8px' }}>
           <FiAlertCircle size={16} /> {limitWarning}
         </div>
       )}
@@ -581,13 +555,12 @@ export default function Compare() {
         background: '#ffffff', borderRadius: '16px', border: '1px solid #e2e8f0',
         padding: '14px 20px', marginBottom: '20px',
         display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-        flexWrap: 'wrap', gap: '14px'
-      }}>
+        flexWrap: 'wrap', gap: '14px' }}>
         {compareMode === 'live' ? (
           <>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
               <span className="live-pulse" style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#059669' }} />
-              <span style={{ fontWeight: 800, fontSize: '14px', color: '#0f172a' }}>
+              <span style={{ fontWeight: 600, fontSize: '14px', color: '#0f172a' }}>
                 {settings?.competitionTitle || 'National Speed Typing Championship 2026'}
               </span>
               <span style={{ color: '#64748b', fontSize: '12.5px', fontWeight: 600 }}>
@@ -597,8 +570,7 @@ export default function Compare() {
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px', fontSize: '12.5px', color: '#64748b', fontWeight: 600 }}>
               <span>Time Remaining: <strong style={{ color: '#059669', fontFamily: 'var(--font-mono)' }}>{formatTime(timeRemaining)}</strong></span>
-              <Link to="/live" style={{ color: '#4f46e5', fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                View Full Live Arena <FiExternalLink size={12} />
+              <Link to="/live" style={{ color: '#4f46e5', fontWeight: 500, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '4px' }}> View Full Live Arena <FiExternalLink size={12} />
               </Link>
             </div>
           </>
@@ -606,16 +578,14 @@ export default function Compare() {
           <>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <FiCalendar size={16} style={{ color: '#4f46e5' }} />
-              <label style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
-                Select Tournament Archive:
+              <label style={{ fontSize: '13px', fontWeight: 500, color: '#0f172a' }}> Select Tournament Archive:
               </label>
               <select
                 value={selectedHistoryCompId}
                 onChange={e => setSelectedHistoryCompId(e.target.value)}
                 style={{
                   padding: '6px 12px', borderRadius: '8px', border: '1px solid #cbd5e1',
-                  fontSize: '13px', fontWeight: 600, color: '#0f172a', outline: 'none'
-                }}
+                  fontSize: '13px', fontWeight: 600, color: '#0f172a', outline: 'none' }}
               >
                 {historyCompetitions.map(c => (
                   <option key={c.id} value={c.id}>
@@ -625,8 +595,7 @@ export default function Compare() {
               </select>
             </div>
 
-            <span style={{ fontSize: '12.5px', color: '#64748b', fontWeight: 600 }}>
-              Loaded <strong style={{ color: '#0f172a' }}>{historyParticipants.length}</strong> verified participant runs
+            <span style={{ fontSize: '12.5px', color: '#64748b', fontWeight: 600 }}> Loaded <strong style={{ color: '#0f172a' }}>{historyParticipants.length}</strong> verified participant runs
             </span>
           </>
         )}
@@ -637,25 +606,24 @@ export default function Compare() {
         <div style={{
           display: 'grid',
           gridTemplateColumns: `repeat(auto-fit, minmax(220px, 1fr))`,
-          gap: '14px', marginBottom: '22px'
-        }}>
+          gap: '14px', marginBottom: '22px' }}>
           {comparedParticipants.map((p) => {
             const isStale = isParticipantStale(p.updatedAt);
             let statusBadge = (
-              <span style={{ background: '#ecfdf5', color: '#059669', fontSize: '10.5px', fontWeight: 800, padding: '2px 7px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <span style={{ background: '#ecfdf5', color: '#059669', fontSize: '10.5px', fontWeight: 600, padding: '2px 7px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                 <span style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#059669' }} /> Typing
               </span>
             );
 
             if (p.finished) {
               statusBadge = (
-                <span style={{ background: '#eff6ff', color: '#2563eb', fontSize: '10.5px', fontWeight: 800, padding: '2px 7px', borderRadius: '6px' }}>
+                <span style={{ background: '#eff6ff', color: '#2563eb', fontSize: '10.5px', fontWeight: 600, padding: '2px 7px', borderRadius: '6px' }}>
                   ✓ Completed
                 </span>
               );
             } else if (isStale) {
               statusBadge = (
-                <span style={{ background: '#f1f5f9', color: '#64748b', fontSize: '10.5px', fontWeight: 800, padding: '2px 7px', borderRadius: '6px' }}>
+                <span style={{ background: '#f1f5f9', color: '#64748b', fontSize: '10.5px', fontWeight: 600, padding: '2px 7px', borderRadius: '6px' }}>
                   ○ Offline
                 </span>
               );
@@ -669,8 +637,7 @@ export default function Compare() {
                   border: `1.5px solid ${p.palette.border}`,
                   padding: '16px', position: 'relative',
                   boxShadow: '0 2px 10px rgba(0,0,0,0.02)',
-                  display: 'flex', flexDirection: 'column', gap: '10px'
-                }}
+                  display: 'flex', flexDirection: 'column', gap: '10px' }}
               >
                 {/* Header with remove button */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -679,29 +646,24 @@ export default function Compare() {
                       width: '36px', height: '36px', borderRadius: '50%',
                       background: p.palette.bg, color: p.palette.stroke,
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      fontSize: '16px', fontWeight: 800, border: `1px solid ${p.palette.border}`
-                    }}>
-                      {p.avatar || p.name?.charAt(0) || '👤'}
+                      fontSize: '16px', fontWeight: 600, border: `1px solid ${p.palette.border}` }}>
+                      {p.avatar || p.name?.charAt(0) || 'S'}
                     </div>
                     <div>
-                      <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>
+                      <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#0f172a', lineHeight: 1.2 }}>
                         {p.name}
                       </div>
-                      <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>
-                        Rank #{p.authoritativeRank} • ID: {p.studentId || p.id?.slice(0, 6)}
+                      <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}> Rank #{p.authoritativeRank} • ID: {p.studentId || p.id?.slice(0, 6)}
                       </div>
                     </div>
                   </div>
 
                   <button
-                    type="button"
-                    onClick={() => handleRemoveParticipant(p.id)}
-                    title="Remove from comparison"
-                    style={{
+                    type="button" onClick={() => handleRemoveParticipant(p.id)}
+                    title="Remove from comparison" style={{
                       background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '50%',
                       width: '24px', height: '24px', display: 'flex', alignItems: 'center',
-                      justifyContent: 'center', color: '#64748b', cursor: 'pointer'
-                    }}
+                      justifyContent: 'center', color: '#64748b', cursor: 'pointer' }}
                   >
                     <FiX size={13} />
                   </button>
@@ -709,13 +671,13 @@ export default function Compare() {
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div>
-                    <span style={{ fontSize: '22px', fontWeight: 900, color: p.palette.stroke, fontFamily: 'var(--font-mono)' }}>
+                    <span style={{ fontSize: '22px', fontWeight: 600, color: p.palette.stroke, fontFamily: 'var(--font-mono)' }}>
                       {p.wpm || 0}
                     </span>
-                    <span style={{ fontSize: '11px', fontWeight: 700, color: '#64748b', marginLeft: '4px' }}>WPM</span>
+                    <span style={{ fontSize: '11px', fontWeight: 500, color: '#64748b', marginLeft: '4px' }}>WPM</span>
                   </div>
                   <div>
-                    <span style={{ fontSize: '16px', fontWeight: 800, color: '#10b981', fontFamily: 'var(--font-mono)' }}>
+                    <span style={{ fontSize: '16px', fontWeight: 600, color: '#10b981', fontFamily: 'var(--font-mono)' }}>
                       {p.accuracy || 0}%
                     </span>
                     <span style={{ fontSize: '11px', fontWeight: 600, color: '#64748b', marginLeft: '3px' }}>Acc</span>
@@ -727,7 +689,7 @@ export default function Compare() {
 
                 {/* Progress Mini Bar */}
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', fontWeight: 700, color: '#64748b', marginBottom: '4px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', fontWeight: 500, color: '#64748b', marginBottom: '4px' }}>
                     <span>Progress</span>
                     <span>{p.progress || 0}%</span>
                   </div>
@@ -738,15 +700,12 @@ export default function Compare() {
 
                 {/* Quick inspect button */}
                 <button
-                  type="button"
-                  onClick={() => setSelectedDetailStudent(p)}
+                  type="button" onClick={() => setSelectedDetailStudent(p)}
                   style={{
                     background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px',
-                    padding: '5px', fontSize: '11px', fontWeight: 700, color: '#4f46e5',
-                    cursor: 'pointer', textAlign: 'center', marginTop: '2px'
-                  }}
-                >
-                  View Telemetry Stats
+                    padding: '5px', fontSize: '11px', fontWeight: 500, color: '#4f46e5',
+                    cursor: 'pointer', textAlign: 'center', marginTop: '2px' }}
+                > View Telemetry Stats
                 </button>
               </div>
             );
@@ -756,28 +715,22 @@ export default function Compare() {
         /* Empty selection callout */
         <div style={{
           background: '#ffffff', borderRadius: '20px', border: '1px dashed #cbd5e1',
-          padding: '48px 24px', textAlign: 'center', marginBottom: '24px'
-        }}>
+          padding: '48px 24px', textAlign: 'center', marginBottom: '24px' }}>
           <div style={{
             width: '56px', height: '56px', borderRadius: '50%',
             background: '#ede9fe', color: '#6d28d9', margin: '0 auto 16px auto',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px'
-          }}>
+            display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px' }}>
             <FiUsers />
           </div>
-          <h2 style={{ fontSize: '18px', fontWeight: 800, color: '#0f172a', margin: '0 0 6px 0' }}>
-            Select Contenders to Compare
+          <h2 style={{ fontSize: '18px', fontWeight: 600, color: '#0f172a', margin: '0 0 6px 0' }}> Select Contenders to Compare
           </h2>
-          <p style={{ fontSize: '13px', color: '#64748b', maxWidth: '440px', margin: '0 auto 20px auto' }}>
-            Choose any 2 to 10 participants from the active tournament to monitor their typing telemetry, WPM curves, and performance metrics side-by-side.
+          <p style={{ fontSize: '13px', color: '#64748b', maxWidth: '440px', margin: '0 auto 20px auto' }}> Choose any 2 to 10 participants from the active tournament to monitor their typing telemetry, WPM curves, and performance metrics side-by-side.
           </p>
           <button
-            type="button"
-            onClick={() => setIsAddModalOpen(true)}
+            type="button" onClick={() => setIsAddModalOpen(true)}
             style={{
               padding: '10px 22px', borderRadius: '12px', background: '#4f46e5',
-              border: 'none', color: '#fff', fontWeight: 700, fontSize: '13px', cursor: 'pointer'
-            }}
+              border: 'none', color: '#fff', fontWeight: 500, fontSize: '13px', cursor: 'pointer' }}
           >
             + Add Contenders
           </button>
@@ -788,61 +741,48 @@ export default function Compare() {
       {comparedParticipants.length > 0 && (
         <div style={{
           background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0',
-          padding: '24px', marginBottom: '24px'
-        }}>
+          padding: '24px', marginBottom: '24px' }}>
           <div style={{
             display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-            marginBottom: '18px', flexWrap: 'wrap', gap: '12px'
-          }}>
+            marginBottom: '18px', flexWrap: 'wrap', gap: '12px' }}>
             <div>
-              <h2 style={{ fontSize: '16px', fontWeight: 800, margin: 0, color: '#0f172a' }}>
-                Real-Time Performance Curve
+              <h2 style={{ fontSize: '16px', fontWeight: 600, margin: 0, color: '#0f172a' }}> Real-Time Performance Curve
               </h2>
-              <p style={{ fontSize: '12px', color: '#64748b', margin: '2px 0 0 0' }}>
-                Streaming live keystroke telemetry and curve trajectories
+              <p style={{ fontSize: '12px', color: '#64748b', margin: '2px 0 0 0' }}> Streaming live keystroke telemetry and curve trajectories
               </p>
             </div>
 
             {/* Metric Tab Selector */}
             <div style={{ display: 'flex', background: '#f1f5f9', padding: '3px', borderRadius: '10px' }}>
               <button
-                type="button"
-                onClick={() => setActiveChartTab('wpm')}
+                type="button" onClick={() => setActiveChartTab('wpm')}
                 style={{
                   padding: '5px 12px', borderRadius: '8px', border: 'none',
                   background: activeChartTab === 'wpm' ? '#ffffff' : 'transparent',
                   color: activeChartTab === 'wpm' ? '#4f46e5' : '#64748b',
-                  fontWeight: 700, fontSize: '12px', cursor: 'pointer',
-                  boxShadow: activeChartTab === 'wpm' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none'
-                }}
-              >
-                Speed (WPM)
+                  fontWeight: 500, fontSize: '12px', cursor: 'pointer',
+                  boxShadow: activeChartTab === 'wpm' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none' }}
+              > Speed (WPM)
               </button>
               <button
-                type="button"
-                onClick={() => setActiveChartTab('accuracy')}
+                type="button" onClick={() => setActiveChartTab('accuracy')}
                 style={{
                   padding: '5px 12px', borderRadius: '8px', border: 'none',
                   background: activeChartTab === 'accuracy' ? '#ffffff' : 'transparent',
                   color: activeChartTab === 'accuracy' ? '#059669' : '#64748b',
-                  fontWeight: 700, fontSize: '12px', cursor: 'pointer',
-                  boxShadow: activeChartTab === 'accuracy' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none'
-                }}
-              >
-                Accuracy (%)
+                  fontWeight: 500, fontSize: '12px', cursor: 'pointer',
+                  boxShadow: activeChartTab === 'accuracy' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none' }}
+              > Accuracy (%)
               </button>
               <button
-                type="button"
-                onClick={() => setActiveChartTab('progress')}
+                type="button" onClick={() => setActiveChartTab('progress')}
                 style={{
                   padding: '5px 12px', borderRadius: '8px', border: 'none',
                   background: activeChartTab === 'progress' ? '#ffffff' : 'transparent',
                   color: activeChartTab === 'progress' ? '#7c3aed' : '#64748b',
-                  fontWeight: 700, fontSize: '12px', cursor: 'pointer',
-                  boxShadow: activeChartTab === 'progress' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none'
-                }}
-              >
-                Progress (%)
+                  fontWeight: 500, fontSize: '12px', cursor: 'pointer',
+                  boxShadow: activeChartTab === 'progress' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none' }}
+              > Progress (%)
               </button>
             </div>
           </div>
@@ -857,17 +797,14 @@ export default function Compare() {
       {comparedParticipants.length >= 2 && (
         <div style={{
           background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0',
-          padding: '24px', marginBottom: '24px'
-        }}>
+          padding: '24px', marginBottom: '24px' }}>
           <div style={{
             display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-            marginBottom: '18px', flexWrap: 'wrap', gap: '10px'
-          }}>
-            <h2 style={{ fontSize: '16px', fontWeight: 800, margin: 0, color: '#0f172a' }}>
-              📊 Head-to-Head Detailed Comparison
+            marginBottom: '18px', flexWrap: 'wrap', gap: '10px' }}>
+            <h2 style={{ fontSize: '16px', fontWeight: 600, margin: 0, color: '#0f172a' }}> Head-to-Head Detailed Comparison
             </h2>
             <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>
-              <span style={{ background: '#ecfdf5', color: '#059669', padding: '2px 6px', borderRadius: '4px', fontWeight: 700, marginRight: '4px' }}>BEST</span> indicates top performing metric
+              <span style={{ background: '#ecfdf5', color: '#059669', padding: '2px 6px', borderRadius: '4px', fontWeight: 500, marginRight: '4px' }}>BEST</span> indicates top performing metric
             </span>
           </div>
 
@@ -875,9 +812,9 @@ export default function Compare() {
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
               <thead>
                 <tr style={{ borderBottom: '2px solid #f1f5f9' }}>
-                  <th style={{ padding: '12px 14px', fontWeight: 800, color: '#64748b', width: '180px' }}>METRIC</th>
+                  <th style={{ padding: '12px 14px', fontWeight: 600, color: '#64748b', width: '180px' }}>METRIC</th>
                   {comparedParticipants.map(p => (
-                    <th key={p.id} style={{ padding: '12px 14px', fontWeight: 800, color: p.palette.stroke, minWidth: '130px', textAlign: 'center' }}>
+                    <th key={p.id} style={{ padding: '12px 14px', fontWeight: 600, color: p.palette.stroke, minWidth: '130px', textAlign: 'center' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', justifyContent: 'center' }}>
                         <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: p.palette.stroke }} />
                         {p.name}
@@ -889,27 +826,27 @@ export default function Compare() {
               <tbody>
                 {/* 1. Rank */}
                 <tr style={{ borderBottom: '1px solid #f8fafc' }}>
-                  <td style={{ padding: '12px 14px', fontWeight: 700, color: '#475569' }}>Current Rank</td>
+                  <td style={{ padding: '12px 14px', fontWeight: 500, color: '#475569' }}>Current Rank</td>
                   {comparedParticipants.map(p => (
-                    <td key={p.id} style={{ padding: '12px 14px', textAlign: 'center', fontWeight: 800, color: p.authoritativeRank <= 3 ? '#b45309' : '#0f172a' }}>
-                      {p.authoritativeRank === 1 ? '🥇 #1' : p.authoritativeRank === 2 ? '🥈 #2' : p.authoritativeRank === 3 ? '🥉 #3' : `#${p.authoritativeRank}`}
+                    <td key={p.id} style={{ padding: '12px 14px', textAlign: 'center', fontWeight: 600, color: p.authoritativeRank <= 3 ? '#b45309' : '#0f172a' }}>
+                      {p.authoritativeRank === 1 ? '#1' : p.authoritativeRank === 2 ? '#2' : p.authoritativeRank === 3 ? '#3' : `#${p.authoritativeRank}`}
                     </td>
                   ))}
                 </tr>
 
                 {/* 2. Status */}
                 <tr style={{ borderBottom: '1px solid #f8fafc' }}>
-                  <td style={{ padding: '12px 14px', fontWeight: 700, color: '#475569' }}>Status</td>
+                  <td style={{ padding: '12px 14px', fontWeight: 500, color: '#475569' }}>Status</td>
                   {comparedParticipants.map(p => {
                     const isStale = isParticipantStale(p.updatedAt);
                     return (
                       <td key={p.id} style={{ padding: '12px 14px', textAlign: 'center' }}>
                         {p.finished ? (
-                          <span style={{ background: '#eff6ff', color: '#2563eb', fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '6px' }}>Completed</span>
+                          <span style={{ background: '#eff6ff', color: '#2563eb', fontSize: '11px', fontWeight: 500, padding: '2px 8px', borderRadius: '6px' }}>Completed</span>
                         ) : isStale ? (
-                          <span style={{ background: '#f1f5f9', color: '#64748b', fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '6px' }}>Offline</span>
+                          <span style={{ background: '#f1f5f9', color: '#64748b', fontSize: '11px', fontWeight: 500, padding: '2px 8px', borderRadius: '6px' }}>Offline</span>
                         ) : (
-                          <span style={{ background: '#ecfdf5', color: '#059669', fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '6px' }}>Typing</span>
+                          <span style={{ background: '#ecfdf5', color: '#059669', fontSize: '11px', fontWeight: 500, padding: '2px 8px', borderRadius: '6px' }}>Typing</span>
                         )}
                       </td>
                     );
@@ -921,11 +858,11 @@ export default function Compare() {
                   const best = getBestValue('wpm');
                   return (
                     <tr style={{ borderBottom: '1px solid #f8fafc' }}>
-                      <td style={{ padding: '12px 14px', fontWeight: 700, color: '#475569' }}>Velocity (WPM)</td>
+                      <td style={{ padding: '12px 14px', fontWeight: 500, color: '#475569' }}>Velocity (WPM)</td>
                       {comparedParticipants.map(p => {
                         const isBest = (p.wpm || 0) === best && best > 0;
                         return (
-                          <td key={p.id} style={{ padding: '12px 14px', textAlign: 'center', fontFamily: 'var(--font-mono)', fontWeight: 800, fontSize: '14px', color: p.palette.stroke }}>
+                          <td key={p.id} style={{ padding: '12px 14px', textAlign: 'center', fontFamily: 'var(--font-mono)', fontWeight: 600, fontSize: '14px', color: p.palette.stroke }}>
                             {p.wpm || 0}
                             {isBest && <span style={{ marginLeft: '6px', fontSize: '9.5px', background: '#ecfdf5', color: '#059669', padding: '1px 5px', borderRadius: '4px' }}>BEST</span>}
                           </td>
@@ -940,11 +877,11 @@ export default function Compare() {
                   const best = getBestValue('accuracy');
                   return (
                     <tr style={{ borderBottom: '1px solid #f8fafc' }}>
-                      <td style={{ padding: '12px 14px', fontWeight: 700, color: '#475569' }}>Accuracy (%)</td>
+                      <td style={{ padding: '12px 14px', fontWeight: 500, color: '#475569' }}>Accuracy (%)</td>
                       {comparedParticipants.map(p => {
                         const isBest = (p.accuracy || 0) === best && best > 0;
                         return (
-                          <td key={p.id} style={{ padding: '12px 14px', textAlign: 'center', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#10b981' }}>
+                          <td key={p.id} style={{ padding: '12px 14px', textAlign: 'center', fontFamily: 'var(--font-mono)', fontWeight: 500, color: '#10b981' }}>
                             {p.accuracy || 0}%
                             {isBest && <span style={{ marginLeft: '6px', fontSize: '9.5px', background: '#ecfdf5', color: '#059669', padding: '1px 5px', borderRadius: '4px' }}>BEST</span>}
                           </td>
@@ -956,9 +893,9 @@ export default function Compare() {
 
                 {/* 5. Score */}
                 <tr style={{ borderBottom: '1px solid #f8fafc' }}>
-                  <td style={{ padding: '12px 14px', fontWeight: 700, color: '#475569' }}>Total Score</td>
+                  <td style={{ padding: '12px 14px', fontWeight: 500, color: '#475569' }}>Total Score</td>
                   {comparedParticipants.map(p => (
-                    <td key={p.id} style={{ padding: '12px 14px', textAlign: 'center', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#0f172a' }}>
+                    <td key={p.id} style={{ padding: '12px 14px', textAlign: 'center', fontFamily: 'var(--font-mono)', fontWeight: 500, color: '#0f172a' }}>
                       {p.score || 0}
                     </td>
                   ))}
@@ -969,11 +906,11 @@ export default function Compare() {
                   const best = getBestValue('mistakes', true);
                   return (
                     <tr style={{ borderBottom: '1px solid #f8fafc' }}>
-                      <td style={{ padding: '12px 14px', fontWeight: 700, color: '#475569' }}>Mistakes / Errors</td>
+                      <td style={{ padding: '12px 14px', fontWeight: 500, color: '#475569' }}>Mistakes / Errors</td>
                       {comparedParticipants.map(p => {
                         const isBest = (p.mistakes || 0) === best;
                         return (
-                          <td key={p.id} style={{ padding: '12px 14px', textAlign: 'center', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#ef4444' }}>
+                          <td key={p.id} style={{ padding: '12px 14px', textAlign: 'center', fontFamily: 'var(--font-mono)', fontWeight: 500, color: '#ef4444' }}>
                             {p.mistakes || 0}
                             {isBest && <span style={{ marginLeft: '6px', fontSize: '9.5px', background: '#ecfdf5', color: '#059669', padding: '1px 5px', borderRadius: '4px' }}>BEST</span>}
                           </td>
@@ -985,7 +922,7 @@ export default function Compare() {
 
                 {/* 7. Correct Characters */}
                 <tr style={{ borderBottom: '1px solid #f8fafc' }}>
-                  <td style={{ padding: '12px 14px', fontWeight: 700, color: '#475569' }}>Correct Chars</td>
+                  <td style={{ padding: '12px 14px', fontWeight: 500, color: '#475569' }}>Correct Chars</td>
                   {comparedParticipants.map(p => (
                     <td key={p.id} style={{ padding: '12px 14px', textAlign: 'center', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
                       {p.correctChars || 0}
@@ -995,7 +932,7 @@ export default function Compare() {
 
                 {/* 8. Total Keystrokes */}
                 <tr style={{ borderBottom: '1px solid #f8fafc' }}>
-                  <td style={{ padding: '12px 14px', fontWeight: 700, color: '#475569' }}>Total Typed</td>
+                  <td style={{ padding: '12px 14px', fontWeight: 500, color: '#475569' }}>Total Typed</td>
                   {comparedParticipants.map(p => (
                     <td key={p.id} style={{ padding: '12px 14px', textAlign: 'center', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
                       {p.totalTyped || 0}
@@ -1005,17 +942,17 @@ export default function Compare() {
 
                 {/* 9. Progress */}
                 <tr style={{ borderBottom: '1px solid #f8fafc' }}>
-                  <td style={{ padding: '12px 14px', fontWeight: 700, color: '#475569' }}>Completion Progress</td>
+                  <td style={{ padding: '12px 14px', fontWeight: 500, color: '#475569' }}>Completion Progress</td>
                   {comparedParticipants.map(p => (
                     <td key={p.id} style={{ padding: '12px 14px', textAlign: 'center' }}>
-                      <span style={{ fontWeight: 700, fontSize: '12.5px', color: '#0f172a' }}>{p.progress || 0}%</span>
+                      <span style={{ fontWeight: 500, fontSize: '12.5px', color: '#0f172a' }}>{p.progress || 0}%</span>
                     </td>
                   ))}
                 </tr>
 
                 {/* 10. Tests Completed */}
                 <tr>
-                  <td style={{ padding: '12px 14px', fontWeight: 700, color: '#475569' }}>Tests Completed</td>
+                  <td style={{ padding: '12px 14px', fontWeight: 500, color: '#475569' }}>Tests Completed</td>
                   {comparedParticipants.map(p => (
                     <td key={p.id} style={{ padding: '12px 14px', textAlign: 'center', fontWeight: 600, color: '#64748b' }}>
                       {p.testsCompleted || (p.finished ? 1 : 0)}
@@ -1033,23 +970,20 @@ export default function Compare() {
         <div style={{
           position: 'fixed', inset: 0, zIndex: 9999,
           background: 'rgba(15, 23, 42, 0.75)', backdropFilter: 'blur(8px)',
-          display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px'
-        }} onClick={() => setIsAddModalOpen(false)}>
+          display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px' }} onClick={() => setIsAddModalOpen(false)}>
           <div onClick={e => e.stopPropagation()} style={{
             maxWidth: '560px', width: '100%', maxHeight: '85vh',
             background: '#ffffff', borderRadius: '24px',
             border: '1px solid #e2e8f0', padding: '28px',
             boxShadow: '0 25px 50px rgba(0,0,0,0.2)',
-            display: 'flex', flexDirection: 'column', gap: '16px'
-          }}>
+            display: 'flex', flexDirection: 'column', gap: '16px' }}>
             {/* Modal Header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
-                <h3 style={{ fontSize: '18px', fontWeight: 800, margin: 0, color: '#0f172a' }}>
+                <h3 style={{ fontSize: '18px', fontWeight: 600, margin: 0, color: '#0f172a' }}>
                   + Add Contenders to Compare
                 </h3>
-                <p style={{ fontSize: '12.5px', color: '#64748b', margin: '2px 0 0 0' }}>
-                  Select any active or completed tournament contender ({selectedParticipantIds.length}/10 selected)
+                <p style={{ fontSize: '12.5px', color: '#64748b', margin: '2px 0 0 0' }}> Select any active or completed tournament contender ({selectedParticipantIds.length}/10 selected)
                 </p>
               </div>
               <button onClick={() => setIsAddModalOpen(false)} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '50%', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
@@ -1061,15 +995,12 @@ export default function Compare() {
             <div style={{ position: 'relative' }}>
               <FiSearch style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
               <input
-                type="text"
-                placeholder="Search participant by name or ID (e.g. Aman, ZT-101)..."
-                value={modalSearch}
+                type="text" placeholder="Search participant by name or ID (e.g. Aman, ZT-101)..." value={modalSearch}
                 onChange={e => setModalSearch(e.target.value)}
                 style={{
                   width: '100%', padding: '10px 12px 10px 36px', borderRadius: '12px',
                   border: '1.5px solid #cbd5e1', fontSize: '13px', outline: 'none',
-                  boxSizing: 'border-box'
-                }}
+                  boxSizing: 'border-box' }}
               />
             </div>
 
@@ -1083,15 +1014,13 @@ export default function Compare() {
               ].map(f => (
                 <button
                   key={f.id}
-                  type="button"
-                  onClick={() => setModalFilter(f.id)}
+                  type="button" onClick={() => setModalFilter(f.id)}
                   style={{
                     padding: '5px 12px', borderRadius: '8px', border: '1px solid',
                     borderColor: modalFilter === f.id ? '#4f46e5' : '#e2e8f0',
                     background: modalFilter === f.id ? '#eff6ff' : '#ffffff',
                     color: modalFilter === f.id ? '#4f46e5' : '#64748b',
-                    fontSize: '11.5px', fontWeight: 700, cursor: 'pointer'
-                  }}
+                    fontSize: '11.5px', fontWeight: 500, cursor: 'pointer' }}
                 >
                   {f.label}
                 </button>
@@ -1101,8 +1030,7 @@ export default function Compare() {
             {/* Contender List */}
             <div style={{ overflowY: 'auto', maxHeight: '360px', display: 'flex', flexDirection: 'column', gap: '8px', paddingRight: '4px' }}>
               {modalContenderList.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '30px', color: '#94a3b8', fontSize: '13px' }}>
-                  No participants matched your search.
+                <div style={{ textAlign: 'center', padding: '30px', color: '#94a3b8', fontSize: '13px' }}> No participants matched your search.
                 </div>
               ) : (
                 modalContenderList.map((p) => {
@@ -1118,41 +1046,37 @@ export default function Compare() {
                         padding: '10px 14px', borderRadius: '12px',
                         border: `1.5px solid ${isSelected ? '#818cf8' : '#f1f5f9'}`,
                         background: isSelected ? '#f5f3ff' : '#ffffff',
-                        cursor: 'pointer', transition: 'all 0.15s ease'
-                      }}
+                        cursor: 'pointer', transition: 'all 0.15s ease' }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                         <div style={{
                           width: '34px', height: '34px', borderRadius: '50%',
-                          background: '#ede9fe', color: '#6d28d9', fontSize: '14px', fontWeight: 800,
-                          display: 'flex', alignItems: 'center', justifyContent: 'center'
-                        }}>
-                          {p.avatar || p.name?.charAt(0) || '👤'}
+                          background: '#ede9fe', color: '#6d28d9', fontSize: '14px', fontWeight: 600,
+                          display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          {p.avatar || p.name?.charAt(0) || 'S'}
                         </div>
                         <div>
-                          <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#0f172a' }}>
+                          <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#0f172a' }}>
                             {p.name}
                           </div>
-                          <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 600 }}>
-                            #{p.authoritativeRank} • <span style={{ color: '#4f46e5', fontWeight: 700 }}>{p.wpm || 0} WPM</span> • {p.accuracy || 0}% Acc
+                          <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 600 }}> #{p.authoritativeRank} • <span style={{ color: '#4f46e5', fontWeight: 500 }}>{p.wpm || 0} WPM</span> • {p.accuracy || 0}% Acc
                           </div>
                         </div>
                       </div>
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         {p.finished ? (
-                          <span style={{ fontSize: '11px', color: '#2563eb', fontWeight: 700 }}>Done</span>
+                          <span style={{ fontSize: '11px', color: '#2563eb', fontWeight: 500 }}>Done</span>
                         ) : isStale ? (
-                          <span style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 700 }}>Offline</span>
+                          <span style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 500 }}>Offline</span>
                         ) : (
-                          <span style={{ fontSize: '11px', color: '#059669', fontWeight: 700 }}>Typing</span>
+                          <span style={{ fontSize: '11px', color: '#059669', fontWeight: 500 }}>Typing</span>
                         )}
 
                         <span style={{
-                          padding: '4px 10px', borderRadius: '8px', fontSize: '11.5px', fontWeight: 800,
+                          padding: '4px 10px', borderRadius: '8px', fontSize: '11.5px', fontWeight: 600,
                           background: isSelected ? '#4f46e5' : '#f1f5f9',
-                          color: isSelected ? '#ffffff' : '#0f172a'
-                        }}>
+                          color: isSelected ? '#ffffff' : '#0f172a' }}>
                           {isSelected ? '✓ Added' : '+ Add'}
                         </span>
                       </div>
@@ -1165,14 +1089,11 @@ export default function Compare() {
             {/* Modal Footer */}
             <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '8px', borderTop: '1px solid #f1f5f9' }}>
               <button
-                type="button"
-                onClick={() => setIsAddModalOpen(false)}
+                type="button" onClick={() => setIsAddModalOpen(false)}
                 style={{
                   padding: '10px 20px', borderRadius: '10px', background: '#4f46e5',
-                  border: 'none', color: '#fff', fontWeight: 700, fontSize: '13px', cursor: 'pointer'
-                }}
-              >
-                Done ({selectedParticipantIds.length} Selected)
+                  border: 'none', color: '#fff', fontWeight: 500, fontSize: '13px', cursor: 'pointer' }}
+              > Done ({selectedParticipantIds.length} Selected)
               </button>
             </div>
           </div>
@@ -1184,29 +1105,25 @@ export default function Compare() {
         <div style={{
           position: 'fixed', inset: 0, zIndex: 9999,
           background: 'rgba(15, 23, 42, 0.75)', backdropFilter: 'blur(8px)',
-          display: 'flex', justifyContent: 'flex-end'
-        }} onClick={() => setSelectedDetailStudent(null)}>
+          display: 'flex', justifyContent: 'flex-end' }} onClick={() => setSelectedDetailStudent(null)}>
           <div onClick={e => e.stopPropagation()} style={{
             maxWidth: '500px', width: '100%', height: '100%', overflowY: 'auto',
             background: '#ffffff', borderLeft: '1px solid #e2e8f0',
             boxShadow: '-10px 0 40px rgba(0,0,0,0.15)', padding: '32px 28px',
-            display: 'flex', flexDirection: 'column', gap: '20px'
-          }}>
+            display: 'flex', flexDirection: 'column', gap: '20px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <div style={{
                   width: '46px', height: '46px', borderRadius: '50%',
-                  background: '#e0e7ff', color: '#4338ca', fontSize: '18px', fontWeight: 800,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center'
-                }}>
-                  {selectedDetailStudent.avatar || selectedDetailStudent.name?.charAt(0) || '👤'}
+                  background: '#e0e7ff', color: '#4338ca', fontSize: '18px', fontWeight: 600,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  {selectedDetailStudent.avatar || selectedDetailStudent.name?.charAt(0) || 'S'}
                 </div>
                 <div>
-                  <h2 style={{ fontSize: '18px', fontWeight: 900, color: '#0f172a', margin: 0 }}>
+                  <h2 style={{ fontSize: '18px', fontWeight: 600, color: '#0f172a', margin: 0 }}>
                     {selectedDetailStudent.name}
                   </h2>
-                  <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
-                    Rank #{selectedDetailStudent.authoritativeRank} • ID: {selectedDetailStudent.studentId || 'ZT-101'}
+                  <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}> Rank #{selectedDetailStudent.authoritativeRank} • ID: {selectedDetailStudent.studentId || 'ZT-101'}
                   </div>
                 </div>
               </div>
@@ -1219,33 +1136,33 @@ export default function Compare() {
             {/* 6 Grid Stats */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px' }}>
               <div style={{ padding: '14px', background: '#eff6ff', borderRadius: '14px', border: '1px solid #bfdbfe' }}>
-                <div style={{ fontSize: '11px', color: '#1e40af', fontWeight: 700 }}>SPEED (WPM)</div>
-                <div style={{ fontSize: '24px', fontWeight: 900, color: '#2563eb' }}>{selectedDetailStudent.wpm || 0}</div>
+                <div style={{ fontSize: '11px', color: '#1e40af', fontWeight: 500 }}>SPEED (WPM)</div>
+                <div style={{ fontSize: '24px', fontWeight: 600, color: '#2563eb' }}>{selectedDetailStudent.wpm || 0}</div>
               </div>
               <div style={{ padding: '14px', background: '#ecfdf5', borderRadius: '14px', border: '1px solid #a7f3d0' }}>
-                <div style={{ fontSize: '11px', color: '#065f46', fontWeight: 700 }}>ACCURACY</div>
-                <div style={{ fontSize: '24px', fontWeight: 900, color: '#10b981' }}>{selectedDetailStudent.accuracy || 0}%</div>
+                <div style={{ fontSize: '11px', color: '#065f46', fontWeight: 500 }}>ACCURACY</div>
+                <div style={{ fontSize: '24px', fontWeight: 600, color: '#10b981' }}>{selectedDetailStudent.accuracy || 0}%</div>
               </div>
               <div style={{ padding: '14px', background: '#f8fafc', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
-                <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>TOTAL SCORE</div>
-                <div style={{ fontSize: '20px', fontWeight: 900, color: '#0f172a' }}>{selectedDetailStudent.score || 0}</div>
+                <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 500 }}>TOTAL SCORE</div>
+                <div style={{ fontSize: '20px', fontWeight: 600, color: '#0f172a' }}>{selectedDetailStudent.score || 0}</div>
               </div>
               <div style={{ padding: '14px', background: '#fef2f2', borderRadius: '14px', border: '1px solid #fecaca' }}>
-                <div style={{ fontSize: '11px', color: '#991b1b', fontWeight: 700 }}>MISTAKES</div>
-                <div style={{ fontSize: '20px', fontWeight: 900, color: '#ef4444' }}>{selectedDetailStudent.mistakes || 0}</div>
+                <div style={{ fontSize: '11px', color: '#991b1b', fontWeight: 500 }}>MISTAKES</div>
+                <div style={{ fontSize: '20px', fontWeight: 600, color: '#ef4444' }}>{selectedDetailStudent.mistakes || 0}</div>
               </div>
               <div style={{ padding: '14px', background: '#f8fafc', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
-                <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>CORRECT CHARS</div>
-                <div style={{ fontSize: '20px', fontWeight: 900, color: '#10b981' }}>{selectedDetailStudent.correctChars || 0}</div>
+                <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 500 }}>CORRECT CHARS</div>
+                <div style={{ fontSize: '20px', fontWeight: 600, color: '#10b981' }}>{selectedDetailStudent.correctChars || 0}</div>
               </div>
               <div style={{ padding: '14px', background: '#f8fafc', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
-                <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>TOTAL TYPED</div>
-                <div style={{ fontSize: '20px', fontWeight: 900, color: '#0f172a' }}>{selectedDetailStudent.totalTyped || 0}</div>
+                <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 500 }}>TOTAL TYPED</div>
+                <div style={{ fontSize: '20px', fontWeight: 600, color: '#0f172a' }}>{selectedDetailStudent.totalTyped || 0}</div>
               </div>
             </div>
 
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 700, color: '#64748b', marginBottom: '6px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 500, color: '#64748b', marginBottom: '6px' }}>
                 <span>Tournament Progress</span>
                 <span>{selectedDetailStudent.progress || 0}%</span>
               </div>
@@ -1255,14 +1172,11 @@ export default function Compare() {
             </div>
 
             <button
-              type="button"
-              onClick={() => setSelectedDetailStudent(null)}
+              type="button" onClick={() => setSelectedDetailStudent(null)}
               style={{
                 width: '100%', height: '44px', borderRadius: '12px',
-                background: '#4f46e5', color: '#ffffff', fontWeight: 800, fontSize: '13.5px', border: 'none', cursor: 'pointer', marginTop: 'auto'
-              }}
-            >
-              Close Telemetry
+                background: '#4f46e5', color: '#ffffff', fontWeight: 600, fontSize: '13.5px', border: 'none', cursor: 'pointer', marginTop: 'auto' }}
+            > Close Telemetry
             </button>
           </div>
         </div>
@@ -1272,32 +1186,26 @@ export default function Compare() {
       {showShareModal && (
         <div style={{
           position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(15, 23, 42, 0.75)',
-          backdropFilter: 'blur(8px)', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px'
-        }} onClick={() => setShowShareModal(false)}>
+          backdropFilter: 'blur(8px)', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px' }} onClick={() => setShowShareModal(false)}>
           <div onClick={e => e.stopPropagation()} style={{
             maxWidth: '460px', width: '100%', background: '#ffffff', borderRadius: '24px',
-            border: '1px solid #e2e8f0', padding: '28px', boxShadow: '0 25px 50px rgba(0,0,0,0.2)'
-          }}>
+            border: '1px solid #e2e8f0', padding: '28px', boxShadow: '0 25px 50px rgba(0,0,0,0.2)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
-              <h3 style={{ fontSize: '18px', fontWeight: 800, margin: 0, color: '#0f172a' }}>
-                🔗 Share Competitor Comparison
+              <h3 style={{ fontSize: '18px', fontWeight: 600, margin: 0, color: '#0f172a' }}> Share Competitor Comparison
               </h3>
               <button onClick={() => setShowShareModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><FiX size={20} /></button>
             </div>
 
-            <p style={{ fontSize: '13px', color: '#64748b', margin: '0 0 18px 0' }}>
-              Share this live comparison dashboard with students or tournament spectators:
+            <p style={{ fontSize: '13px', color: '#64748b', margin: '0 0 18px 0' }}> Share this live comparison dashboard with students or tournament spectators:
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <button
-                type="button"
-                onClick={handleCopyShareLink}
+                type="button" onClick={handleCopyShareLink}
                 style={{
                   padding: '12px 16px', borderRadius: '12px', border: '1px solid #cbd5e1',
-                  background: '#f8fafc', color: '#0f172a', fontWeight: 700, fontSize: '13.5px',
-                  display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer'
-                }}
+                  background: '#f8fafc', color: '#0f172a', fontWeight: 500, fontSize: '13.5px',
+                  display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
               >
                 <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <FiCopy style={{ color: '#4f46e5' }} /> Copy Comparison Link
@@ -1307,25 +1215,19 @@ export default function Compare() {
 
               <a
                 href={`https://wa.me/?text=${encodeURIComponent(`Check out this live typing comparison on Z Typers: ${window.location.href}`)}`}
-                target="_blank"
-                rel="noreferrer"
-                style={{
+                target="_blank" rel="noreferrer" style={{
                   padding: '12px 16px', borderRadius: '12px', border: 'none',
-                  background: '#25D366', color: '#ffffff', fontWeight: 700, fontSize: '13.5px',
-                  display: 'flex', alignItems: 'center', gap: '8px', textDecoration: 'none', justifyContent: 'center'
-                }}
-              >
-                Share via WhatsApp
+                  background: '#25D366', color: '#ffffff', fontWeight: 500, fontSize: '13.5px',
+                  display: 'flex', alignItems: 'center', gap: '8px', textDecoration: 'none', justifyContent: 'center' }}
+              > Share via WhatsApp
               </a>
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '20px' }}>
               <button
-                type="button"
-                onClick={() => setShowShareModal(false)}
-                style={{ padding: '10px 22px', borderRadius: '10px', border: 'none', background: '#4f46e5', color: '#fff', fontWeight: 700, cursor: 'pointer' }}
-              >
-                Done
+                type="button" onClick={() => setShowShareModal(false)}
+                style={{ padding: '10px 22px', borderRadius: '10px', border: 'none', background: '#4f46e5', color: '#fff', fontWeight: 500, cursor: 'pointer' }}
+              > Done
               </button>
             </div>
           </div>
@@ -1337,9 +1239,8 @@ export default function Compare() {
         <div style={{
           position: 'fixed', bottom: '24px', right: '24px', zIndex: 10000,
           background: '#0f172a', color: '#ffffff', padding: '12px 20px', borderRadius: '12px',
-          fontWeight: 700, fontSize: '13.5px', boxShadow: '0 10px 25px rgba(0,0,0,0.2)',
-          display: 'flex', alignItems: 'center', gap: '8px'
-        }}>
+          fontWeight: 500, fontSize: '13.5px', boxShadow: '0 10px 25px rgba(0,0,0,0.2)',
+          display: 'flex', alignItems: 'center', gap: '8px' }}>
           <FiCheck style={{ color: '#10b981' }} /> Link copied to clipboard!
         </div>
       )}

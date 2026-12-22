@@ -140,7 +140,7 @@ export default function Playground() {
                 const ses = snap.data();
                 if (ses.deviceToken && ses.deviceToken !== deviceToken) {
                     // Another device logged in
-                    alert('⚠️ Your account was logged in from another device. You have been disconnected.');
+                    alert('Your account was logged in from another device. You have been disconnected.');
                     handleLogout(false);
                 }
             }
@@ -289,10 +289,20 @@ export default function Playground() {
                     }
                 }
 
-                // Password Verification (Salted Hash or Plaintext Auto-Migration)
+                // Password Verification (Salted Hash, Legacy Object Hash, or Plaintext Auto-Migration)
                 let pwdOk = false;
-                if (studentDoc.passwordHash && studentDoc.passwordSalt) {
+                if (typeof studentDoc.passwordHash === 'string' && studentDoc.passwordSalt) {
                     pwdOk = await verifyPasswordWeb(trimmedPassword, studentDoc.passwordHash, studentDoc.passwordSalt);
+                } else if (studentDoc.passwordHash && typeof studentDoc.passwordHash === 'object' && studentDoc.passwordHash.hash && studentDoc.passwordHash.salt) {
+                    pwdOk = await verifyPasswordWeb(trimmedPassword, studentDoc.passwordHash.hash, studentDoc.passwordHash.salt);
+                    if (pwdOk) {
+                        // Auto-migrate nested { hash, salt } object to flat string fields
+                        await updateDoc(doc(db, 'students', studentDocId), {
+                            passwordHash: studentDoc.passwordHash.hash,
+                            passwordSalt: studentDoc.passwordHash.salt,
+                            migratedAt: new Date().toISOString(),
+                        }).catch(() => {});
+                    }
                 } else if (studentDoc.password) {
                     if (studentDoc.password.trim() === trimmedPassword) {
                         pwdOk = true;
@@ -514,16 +524,45 @@ export default function Playground() {
     const accuracyHistoryRef = useRef([]);
     const peakWpmRef = useRef(0);
     const broadcastCycleRef = useRef(0);
+    const charStatesRef = useRef([]);
+    const scrollRafRef = useRef(null);
+    const liveStatsRef = useRef({
+        correctChars: 0,
+        totalTyped: 0,
+        mistakes: 0,
+        backspaceCount: 0,
+        charIndex: 0,
+        studentStartTime: null,
+        startTime: null,
+    });
 
-    // Live stats update & Adaptive Telemetry Broadcaster (500ms high-frequency stream)
+    // Keep refs in sync without recreating intervals or handlers
+    useEffect(() => {
+        charStatesRef.current = charStates;
+    }, [charStates]);
+
+    useEffect(() => {
+        liveStatsRef.current = {
+            correctChars,
+            totalTyped,
+            mistakes,
+            backspaceCount,
+            charIndex,
+            studentStartTime,
+            startTime,
+        };
+    }, [correctChars, totalTyped, mistakes, backspaceCount, charIndex, studentStartTime, startTime]);
+
+    // Live stats update & Adaptive Telemetry Broadcaster (stable interval, zero churn on keypress)
     useEffect(() => {
         if (!typingActive || !student) return;
         broadcastCycleRef.current = 0;
         const interval = setInterval(() => {
-            const sStart = studentStartTime || startTime || Date.now();
+            const st = liveStatsRef.current;
+            const sStart = st.studentStartTime || st.startTime || Date.now();
             const elapsed = Math.max(0.5, (Date.now() - sStart) / 1000);
-            const liveWpm = totalTyped > 0 ? calculateWPM(correctChars, elapsed) : 0;
-            const liveAcc = totalTyped > 0 ? calculateAccuracy(correctChars, totalTyped) : 100;
+            const liveWpm = st.totalTyped > 0 ? calculateWPM(st.correctChars, elapsed) : 0;
+            const liveAcc = st.totalTyped > 0 ? calculateAccuracy(st.correctChars, st.totalTyped) : 100;
             const liveScore = calculateFinalScore(liveWpm, liveAcc);
             setWpm(liveWpm);
             setAccuracy(liveAcc);
@@ -542,15 +581,12 @@ export default function Playground() {
                 if (accuracyHistoryRef.current.length > 60) accuracyHistoryRef.current.shift();
             }
 
-            // Track peak WPM
             if (liveWpm > peakWpmRef.current) peakWpmRef.current = liveWpm;
 
             const acReport = antiCheatTrackerRef.current?.getReport(keystrokeLogRef.current, liveWpm);
 
-            // Performance: only send heavy charStates payload every 6th cycle (~3s) to avoid Firestore write lag on long paragraphs
-            broadcastCycleRef.current += 1;
-            const includeCharStates = broadcastCycleRef.current % 6 === 0;
-
+            // Compact payload only (~200 bytes) — never ship huge raw charStates arrays to Firestore
+            const paraLen = settings?.paragraph?.length || 0;
             const payload = {
                 name: student.name,
                 studentId: student.id,
@@ -558,31 +594,25 @@ export default function Playground() {
                 wpm: liveWpm,
                 accuracy: liveAcc,
                 score: liveScore,
-                mistakes,
-                backspaceCount,
-                totalTyped,
-                correctChars,
-                charIndex,
+                mistakes: st.mistakes,
+                backspaceCount: st.backspaceCount,
+                totalTyped: st.totalTyped,
+                correctChars: st.correctChars,
+                charIndex: st.charIndex,
                 wpmHistory: wpmHistoryRef.current,
                 accuracyHistory: accuracyHistoryRef.current,
                 peakWpm: peakWpmRef.current,
-                progress: settings?.paragraph ? Math.min(100, Math.round((correctChars / settings.paragraph.length) * 100)) : 0,
+                progress: paraLen > 0 ? Math.min(100, Math.round((st.correctChars / paraLen) * 100)) : 0,
                 finished: false,
                 antiCheatRiskScore: acReport?.antiCheatRiskScore || 0,
                 antiCheatSeverity: acReport?.antiCheatSeverity || 'LOW',
                 antiCheatFlags: acReport?.antiCheatFlags || [],
             };
 
-            // Only attach charStates every ~3 seconds to avoid bloating Firestore writes
-            if (includeCharStates) {
-                payload.charStates = charStates || [];
-            }
-
-            // Adaptively throttled broadcast to Firestore
             broadcasterRef.current?.queue(payload);
-        }, 500);
+        }, 700);
         return () => clearInterval(interval);
-    }, [typingActive, studentStartTime, startTime, correctChars, totalTyped, mistakes, backspaceCount, charIndex, student, settings?.paragraph]);
+    }, [typingActive, student, settings?.paragraph]);
 
     const antiCheatTrackerRef = useRef(null);
 
@@ -717,17 +747,23 @@ export default function Playground() {
         setTypingActive(false);
     };
 
-    // Auto-scroll: keep the current character in view (lightweight, zero smooth jank)
+    // Auto-scroll throttled with requestAnimationFrame (prevents forced layout reflows)
     useEffect(() => {
-        if (currentCharRef.current && typingRef.current && typingActive) {
+        if (!typingActive || !currentCharRef.current || !typingRef.current) return;
+        if (scrollRafRef.current) cancelAnimationFrame(scrollRafRef.current);
+        scrollRafRef.current = requestAnimationFrame(() => {
             const container = typingRef.current;
             const target = currentCharRef.current;
+            if (!container || !target) return;
             const containerRect = container.getBoundingClientRect();
             const targetRect = target.getBoundingClientRect();
             if (targetRect.bottom > containerRect.bottom - 30 || targetRect.top < containerRect.top + 30) {
                 target.scrollIntoView({ behavior: 'auto', block: 'center', inline: 'nearest' });
             }
-        }
+        });
+        return () => {
+            if (scrollRafRef.current) cancelAnimationFrame(scrollRafRef.current);
+        };
     }, [charIndex, typingActive]);
 
     const handleKeyDown = useCallback((e) => {
@@ -739,7 +775,9 @@ export default function Playground() {
         if (e.key === 'Tab') { e.preventDefault(); return; }
 
         const ts = Date.now();
-        if (!studentStartTime) {
+        const st = liveStatsRef.current;
+        if (!st.studentStartTime) {
+            st.studentStartTime = ts;
             setStudentStartTime(ts);
         }
 
@@ -747,39 +785,52 @@ export default function Playground() {
             e.preventDefault();
             if (settings.backspaceEnabled === false) return;
             keystrokeLogRef.current.push({ key: 'Backspace', timestamp: ts });
-            setBackspaceCount(prev => prev + 1);
-            if (charIndex > 0) {
-                const prevIdx = charIndex - 1;
-                const prevCharState = charStates[prevIdx];
+            st.backspaceCount += 1;
+            setBackspaceCount(st.backspaceCount);
+            if (st.charIndex > 0) {
+                const prevIdx = st.charIndex - 1;
+                const prevCharState = charStatesRef.current[prevIdx];
                 if (prevCharState === 'correct') {
-                    setCorrectChars(prev => Math.max(0, prev - 1));
+                    st.correctChars = Math.max(0, st.correctChars - 1);
+                    setCorrectChars(st.correctChars);
                 }
+                charStatesRef.current[prevIdx] = 'pending';
+                st.charIndex = prevIdx;
                 setCharIndex(prevIdx);
-                setCharStates(prev => { const n = [...prev]; n[prevIdx] = 'pending'; return n; });
             }
             return;
         }
 
         if (e.key.length !== 1) return;
         e.preventDefault();
-        if (charIndex >= para.length) return;
+        if (st.charIndex >= para.length) return;
 
         keystrokeLogRef.current.push({ key: e.key, timestamp: ts });
 
-        const expected = para[charIndex];
+        const curIdx = st.charIndex;
+        const expected = para[curIdx];
         const isCorrect = e.key === expected;
 
-        setCharStates(prev => { const n = [...prev]; n[charIndex] = isCorrect ? 'correct' : 'incorrect'; return n; });
-        setTotalTyped(prev => prev + 1);
-        if (isCorrect) setCorrectChars(prev => prev + 1);
-        else setMistakes(prev => prev + 1);
+        // O(1) in-place mutation instead of cloning the whole charStates array
+        charStatesRef.current[curIdx] = isCorrect ? 'correct' : 'incorrect';
+        st.totalTyped += 1;
+        setTotalTyped(st.totalTyped);
+        if (isCorrect) {
+            st.correctChars += 1;
+            setCorrectChars(st.correctChars);
+        } else {
+            st.mistakes += 1;
+            setMistakes(st.mistakes);
+        }
 
-        setCharIndex(prev => prev + 1);
-        if (charIndex + 1 >= para.length) {
+        const nextIdx = curIdx + 1;
+        st.charIndex = nextIdx;
+        setCharIndex(nextIdx);
+        if (nextIdx >= para.length) {
             setTypingActive(false);
             setFinished(true);
         }
-    }, [typingActive, finished, charIndex, settings, charStates]);
+    }, [typingActive, finished, settings]);
 
     // ---------- DISABLED STUDENT SCREEN ----------
     if (disabledStudent) {
@@ -797,15 +848,12 @@ export default function Playground() {
             <div style={{ minHeight: 'calc(100vh - 64px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
                 <div className="glass-card fade-in" style={{ maxWidth: '420px', width: '100%', padding: '40px' }}>
                     <div style={{ textAlign: 'center', marginBottom: '24px' }}>
-                        <span style={{ fontSize: '48px' }}>🎮</span>
+                        <span style={{ fontSize: '48px' }}></span>
                         <h1 style={{
-                            fontFamily: 'var(--font-display)', fontSize: '28px', fontWeight: 800, marginTop: '12px',
-                            background: 'var(--accent-gradient)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent'
-                        }}>
-                            Playground Login
+                            fontFamily: 'var(--font-display)', fontSize: '28px', fontWeight: 600, marginTop: '12px',
+                            background: 'var(--accent-gradient)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}> Playground Login
                         </h1>
-                        <p style={{ color: 'var(--text-secondary)', marginTop: '8px', fontSize: '14px' }}>
-                            Enter your Student ID and Password to join
+                        <p style={{ color: 'var(--text-secondary)', marginTop: '8px', fontSize: '14px' }}> Enter your Student ID and Password to join
                         </p>
                     </div>
 
@@ -813,22 +861,19 @@ export default function Playground() {
                         <div style={{
                             padding: '12px', borderRadius: 'var(--radius-md)', marginBottom: '16px',
                             background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)',
-                            color: 'var(--accent-danger)', fontSize: '13px'
-                        }}>
-                            ⚠️ {loginError}
+                            color: 'var(--accent-danger)', fontSize: '13px' }}>
+                            {loginError}
                         </div>
                     )}
 
                     <div className="form-group">
                         <label className="input-label">Student ID</label>
-                        <input type="text" className="input" placeholder="e.g., ZT1234"
-                            value={studentId} onChange={e => setStudentId(e.target.value)}
+                        <input type="text" className="input" placeholder="e.g., ZT1234" value={studentId} onChange={e => setStudentId(e.target.value)}
                             onKeyDown={e => e.key === 'Enter' && handleLogin()} />
                     </div>
                     <div className="form-group">
                         <label className="input-label">Password</label>
-                        <input type="password" className="input" placeholder="••••••••"
-                            value={password} onChange={e => setPassword(e.target.value)}
+                        <input type="password" className="input" placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)}
                             onKeyDown={e => e.key === 'Enter' && handleLogin()} />
                     </div>
                     <button onClick={() => handleLogin()} className="btn btn-primary" disabled={loggingIn || !studentId || !password}
@@ -842,18 +887,14 @@ export default function Playground() {
                             marginTop: '16px', padding: '16px', borderRadius: 'var(--radius-md)',
                             background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.3)',
                         }}>
-                            <div style={{ fontWeight: 700, fontSize: '14px', color: 'var(--accent-warning)', marginBottom: '8px' }}>
-                                ⚠️ Already Logged In on Another Device
+                            <div style={{ fontWeight: 500, fontSize: '14px', color: 'var(--accent-warning)', marginBottom: '8px' }}> Already Logged In on Another Device
                             </div>
-                            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '12px' }}>
-                                This account is currently active on another device. Continuing will log you out from the other device.
+                            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '12px' }}> This account is currently active on another device. Continuing will log you out from the other device.
                             </p>
                             <div style={{ display: 'flex', gap: '8px' }}>
-                                <button onClick={() => handleLogin(true)} className="btn btn-primary btn-sm" style={{ flex: 1 }}>
-                                    Login Here (Logout Other)
+                                <button onClick={() => handleLogin(true)} className="btn btn-primary btn-sm" style={{ flex: 1 }}> Login Here (Logout Other)
                                 </button>
-                                <button onClick={() => setForceLoginPrompt(false)} className="btn btn-secondary btn-sm">
-                                    Cancel
+                                <button onClick={() => setForceLoginPrompt(false)} className="btn btn-secondary btn-sm"> Cancel
                                 </button>
                             </div>
                         </div>
@@ -874,34 +915,31 @@ export default function Playground() {
             {/* Welcome & Status Bar */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
                 <div>
-                    <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 800 }}>
-                        Welcome, {student.name}! 👋
+                    <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 600 }}> Welcome, {student.name}! 
                     </h1>
                     <p style={{ color: 'var(--text-muted)', fontSize: '13px' }}>ID: {student.id} • Rank: #{myRank}</p>
                 </div>
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                     {/* Session Countdown */}
                     <div style={{
-                        padding: '8px 16px', borderRadius: 'var(--radius-full)', fontWeight: 700, fontSize: '13px',
+                        padding: '8px 16px', borderRadius: 'var(--radius-full)', fontWeight: 500, fontSize: '13px',
                         background: sessionWarning ? 'rgba(239,68,68,0.1)' : 'rgba(0,212,255,0.1)',
                         color: sessionWarning ? 'var(--accent-danger)' : 'var(--accent-primary)',
                         border: `1px solid ${sessionWarning ? 'rgba(239,68,68,0.3)' : 'rgba(0,212,255,0.3)'}`,
                         display: 'flex', alignItems: 'center', gap: '6px',
                         animation: sessionWarning ? 'pulse 1s infinite' : 'none',
                     }}>
-                        <FiClock size={14} />
-                        Session: {formatSessionTime(sessionTimeLeft)}
+                        <FiClock size={14} /> Session: {formatSessionTime(sessionTimeLeft)}
                     </div>
                     <span style={{
-                        padding: '6px 14px', borderRadius: 'var(--radius-full)', fontWeight: 700, fontSize: '12px',
+                        padding: '6px 14px', borderRadius: 'var(--radius-full)', fontWeight: 500, fontSize: '12px',
                         background: typingActive ? 'rgba(5,150,105,0.1)' : countdown ? 'rgba(245,158,11,0.1)' : 'rgba(107,114,128,0.1)',
                         color: typingActive ? 'var(--accent-success)' : countdown ? 'var(--accent-warning)' : 'var(--text-muted)',
                         border: `1px solid ${typingActive ? 'rgba(5,150,105,0.3)' : countdown ? 'rgba(245,158,11,0.3)' : 'rgba(107,114,128,0.3)'}`,
                     }}>
-                        {typingActive ? '🟢 LIVE' : countdown ? '🟡 GET READY' : finished ? '🏁 FINISHED' : '⏳ WAITING FOR ADMIN'}
+                        {typingActive ? 'LIVE' : countdown ? 'GET READY' : finished ? ' FINISHED' : ' WAITING FOR ADMIN'}
                     </span>
-                    <button onClick={handleLogout} className="btn btn-sm btn-danger" title="Logout"
-                        style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <button onClick={handleLogout} className="btn btn-sm btn-danger" title="Logout" style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                         <FiLogOut size={14} /> Logout
                     </button>
                 </div>
@@ -914,18 +952,16 @@ export default function Playground() {
                     background: 'var(--accent-gradient-light)', borderRadius: 'var(--radius-xl)',
                     border: '2px solid rgba(37,99,235,0.2)',
                 }}>
-                    <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '16px' }}>
-                        Competition starts in
+                    <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '16px' }}> Competition starts in
                     </div>
                     <div style={{
-                        fontFamily: 'var(--font-display)', fontSize: '96px', fontWeight: 900,
+                        fontFamily: 'var(--font-display)', fontSize: '96px', fontWeight: 600,
                         background: 'var(--accent-gradient)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
                         animation: 'countUp 0.3s ease',
                     }}>
                         {countdown}
                     </div>
-                    <div style={{ fontSize: '14px', color: 'var(--text-muted)', marginTop: '16px' }}>
-                        Get ready to type! 🔥
+                    <div style={{ fontSize: '14px', color: 'var(--text-muted)', marginTop: '16px' }}> Get ready to type! 
                     </div>
                 </div>
             )}
@@ -933,12 +969,10 @@ export default function Playground() {
             {/* Waiting Screen */}
             {!typingActive && !countdown && !finished && settings?.status !== 'active' && (
                 <div className="glass-card" style={{ textAlign: 'center', padding: '60px' }}>
-                    <div style={{ fontSize: '56px', marginBottom: '16px' }}>⏳</div>
-                    <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '8px' }}>
-                        Waiting for Admin to Start...
+                    <div style={{ fontSize: '56px', marginBottom: '16px' }}></div>
+                    <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 500, marginBottom: '8px' }}> Waiting for Admin to Start...
                     </h2>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: '14px' }}>
-                        The competition will begin when your admin clicks Start. Stay on this page!
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '14px' }}> The competition will begin when your admin clicks Start. Stay on this page!
                     </p>
                     <div className="live-pulse" style={{ width: '12px', height: '12px', margin: '16px auto 0' }} />
                 </div>
@@ -974,51 +1008,55 @@ export default function Playground() {
                         </div>
                     </div>
 
-                    {/* High-Performance Windowed Typing Area */}
+                    {/* High-Performance Run-Length Windowed Typing Area (O(1) keystroke, tiny DOM even for 10,000+ chars) */}
                     <div ref={typingRef} className="typing-area" tabIndex={0}
                         onKeyDown={handleKeyDown}
                         onClick={() => typingActive && typingRef.current?.focus()}
                         style={{ marginBottom: '24px' }}>
                         {(() => {
-                            if (para.length <= 400) {
-                                return para.split('').map((char, i) => (
-                                    <span key={i} ref={i === charIndex ? currentCharRef : null}
-                                        className={`char ${charStates[i] || 'pending'} ${i === charIndex && typingActive ? 'current' : ''}`}>
-                                        {char}
-                                    </span>
-                                ));
-                            }
+                            const states = charStatesRef.current;
+                            const windowStart = Math.max(0, charIndex - 60);
+                            const windowEnd = Math.min(para.length, charIndex + 140);
 
-                            const windowStart = Math.max(0, charIndex - 80);
-                            const windowEnd = Math.min(para.length, charIndex + 220);
+                            // Group past characters into minimal run-length spans (correct vs incorrect)
+                            const pastRuns = [];
+                            if (windowStart > 0) {
+                                let runStart = 0;
+                                let runState = states[0] === 'incorrect' ? 'incorrect' : 'correct';
+                                for (let i = 1; i < windowStart; i++) {
+                                    const s = states[i] === 'incorrect' ? 'incorrect' : 'correct';
+                                    if (s !== runState) {
+                                        pastRuns.push({ start: runStart, end: i, state: runState });
+                                        runStart = i;
+                                        runState = s;
+                                    }
+                                }
+                                pastRuns.push({ start: runStart, end: windowStart, state: runState });
+                            }
 
                             return (
                                 <>
-                                    {/* Past Completed Chunk */}
-                                    {windowStart > 0 && (
-                                        <span className="char-history-past">
-                                            {para.slice(0, windowStart).split('').map((c, idx) => (
-                                                <span key={idx} className={`char ${charStates[idx] || 'correct'}`}>
-                                                    {c}
-                                                </span>
-                                            ))}
+                                    {/* Past Completed Chunks (typically 1-20 DOM nodes instead of thousands) */}
+                                    {pastRuns.map(run => (
+                                        <span key={run.start} className={`char ${run.state}`}>
+                                            {para.slice(run.start, run.end)}
                                         </span>
-                                    )}
+                                    ))}
 
-                                    {/* Active Sliding Window */}
+                                    {/* Active Sliding Window around cursor */}
                                     {para.slice(windowStart, windowEnd).split('').map((char, relIdx) => {
                                         const absIdx = windowStart + relIdx;
                                         return (
                                             <span key={absIdx} ref={absIdx === charIndex ? currentCharRef : null}
-                                                className={`char ${charStates[absIdx] || 'pending'} ${absIdx === charIndex && typingActive ? 'current' : ''}`}>
+                                                className={`char ${states[absIdx] || 'pending'} ${absIdx === charIndex && typingActive ? 'current' : ''}`}>
                                                 {char}
                                             </span>
                                         );
                                     })}
 
-                                    {/* Future Pending Chunk */}
+                                    {/* Future Pending Chunk (1 single DOM node) */}
                                     {windowEnd < para.length && (
-                                        <span className="char pending" style={{ opacity: 0.7 }}>
+                                        <span className="char pending" style={{ opacity: 0.72 }}>
                                             {para.slice(windowEnd)}
                                         </span>
                                     )}
@@ -1049,21 +1087,20 @@ export default function Playground() {
                         )}
 
                         <div style={{ fontSize: isWinner ? '72px' : '48px', marginBottom: '12px', position: 'relative' }}>
-                            {isWinner ? '🏆' : myRank === 2 ? '🥈' : myRank === 3 ? '🥉' : '🎉'}
+                            {isWinner ? '' : myRank === 2 ? '#2' : myRank === 3 ? '#3' : ''}
                         </div>
 
                         <h2 style={{
-                            fontFamily: 'var(--font-display)', fontSize: isWinner ? '32px' : '24px', fontWeight: 900,
+                            fontFamily: 'var(--font-display)', fontSize: isWinner ? '32px' : '24px', fontWeight: 600,
                             background: isWinner ? 'linear-gradient(135deg, #fbbf24, #d97706)' : 'var(--accent-gradient)',
                             WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
                             marginBottom: '8px', position: 'relative',
                         }}>
-                            {isWinner ? `🎉 Congratulations ${student.name}! 🎉` : `You finished #${myRank}!`}
+                            {isWinner ? ` Congratulations ${student.name}! ` : `You finished #${myRank}!`}
                         </h2>
 
                         {isWinner && (
-                            <p style={{ fontSize: '18px', fontWeight: 700, color: 'var(--rank-gold)', marginBottom: '8px', position: 'relative' }}>
-                                🥇 1st Place Winner! You are the CHAMPION! 🥇
+                            <p style={{ fontSize: '18px', fontWeight: 500, color: 'var(--rank-gold)', marginBottom: '8px', position: 'relative' }}> #1 1st Place Winner! You are the CHAMPION! #1
                             </p>
                         )}
 
@@ -1075,7 +1112,7 @@ export default function Playground() {
                                 { label: 'Rank', value: `#${myRank}`, color: 'var(--accent-secondary)' },
                             ].map((s, i) => (
                                 <div key={i} style={{ padding: '12px 20px', background: 'var(--bg-input)', borderRadius: 'var(--radius-md)' }}>
-                                    <div style={{ fontFamily: 'var(--font-display)', fontSize: '24px', fontWeight: 800, color: s.color }}>{s.value}</div>
+                                    <div style={{ fontFamily: 'var(--font-display)', fontSize: '24px', fontWeight: 600, color: s.color }}>{s.value}</div>
                                     <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>{s.label}</div>
                                 </div>
                             ))}
@@ -1086,18 +1123,15 @@ export default function Playground() {
                                 padding: '16px 24px', borderRadius: 'var(--radius-lg)', margin: '16px auto', maxWidth: '400px',
                                 background: 'rgba(5,150,105,0.1)', border: '1px solid rgba(5,150,105,0.3)', position: 'relative',
                             }}>
-                                <div style={{ fontSize: '24px', fontWeight: 800, color: '#059669', marginBottom: '4px' }}>
-                                    💰 Prize: ₹{prize}
+                                <div style={{ fontSize: '24px', fontWeight: 600, color: '#059669', marginBottom: '4px' }}> Prize: ₹{prize}
                                 </div>
-                                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0 }}>
-                                    🎉 Badhai ho! Aapke account me ₹{prize} 24 se 48 hours me transfer kiye jayenge.
+                                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0 }}> Badhai ho! Aapke account me ₹{prize} 24 se 48 hours me transfer kiye jayenge.
                                 </p>
                             </div>
                         )}
 
                         {isWinner && prize === 0 && (
-                            <p style={{ color: 'var(--text-muted)', fontSize: '14px', position: 'relative' }}>
-                                🏅 You dominated this competition! Great typing! 🔥
+                            <p style={{ color: 'var(--text-muted)', fontSize: '14px', position: 'relative' }}> You dominated this competition! Great typing! 
                             </p>
                         )}
                     </div>
@@ -1111,35 +1145,30 @@ export default function Playground() {
                     background: 'rgba(37, 99, 235, 0.05)',
                     border: '1px solid rgba(37, 99, 235, 0.2)',
                     borderRadius: 'var(--radius-lg)',
-                    marginBottom: '24px'
-                }}>
+                    marginBottom: '24px' }}>
                     <div style={{
                         display: 'inline-flex', alignItems: 'center', gap: '8px',
-                        fontWeight: 700, fontSize: '15px', color: 'var(--accent-primary)',
-                        marginBottom: '6px'
-                    }}>
-                        <span>🎯 Focus Mode Active</span>
+                        fontWeight: 500, fontSize: '15px', color: 'var(--accent-primary)',
+                        marginBottom: '6px' }}>
+                        <span> Focus Mode Active</span>
                         <span style={{
                             fontSize: '11px', padding: '3px 10px', borderRadius: 'var(--radius-full)',
-                            background: 'rgba(37, 99, 235, 0.15)', color: 'var(--accent-primary)', fontWeight: 700
-                        }}>
-                            Distraction-Free
+                            background: 'rgba(37, 99, 235, 0.15)', color: 'var(--accent-primary)', fontWeight: 500
+                        }}> Distraction-Free
                         </span>
                     </div>
-                    <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0, maxWidth: '600px', marginInline: 'auto', lineHeight: 1.6 }}>
-                        Competitor scores are hidden so you can focus 100% on your typing speed and accuracy. Live rankings and leaderboards will be revealed immediately when you finish!
+                    <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0, maxWidth: '600px', marginInline: 'auto', lineHeight: 1.6 }}> Competitor scores are hidden so you can focus 100% on your typing speed and accuracy. Live rankings and leaderboards will be revealed immediately when you finish!
                     </p>
                 </div>
             ) : (
                 <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
                     <div style={{
                         padding: '14px 20px', borderBottom: '1px solid var(--bg-glass-border)',
-                        display: 'flex', justifyContent: 'space-between', alignItems: 'center'
-                    }}>
-                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>
+                        display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 500 }}>
                             <FiRadio style={{ marginRight: '8px' }} /> Live Rankings
                         </h3>
-                        {finished && <span style={{ fontSize: '11px', color: 'var(--accent-success)', fontWeight: 600 }}>🏁 Final Results</span>}
+                        {finished && <span style={{ fontSize: '11px', color: 'var(--accent-success)', fontWeight: 600 }}> Final Results</span>}
                     </div>
                     {participants.length === 0 ? (
                         <div style={{ textAlign: 'center', padding: '32px', color: 'var(--text-muted)' }}>No participants yet</div>
@@ -1154,18 +1183,16 @@ export default function Playground() {
                                 {participants.map(p => (
                                     <tr key={p.id} style={{ background: p.id === student.id ? 'var(--accent-gradient-light)' : undefined }}>
                                         <td style={{
-                                            fontFamily: 'var(--font-display)', fontWeight: 800,
-                                            color: p.rank <= 3 ? ['var(--rank-gold)', 'var(--rank-silver)', 'var(--rank-bronze)'][p.rank - 1] : 'var(--text-muted)'
-                                        }}>
-                                            {p.rank <= 3 ? ['🥇', '🥈', '🥉'][p.rank - 1] : `#${p.rank}`}
+                                            fontFamily: 'var(--font-display)', fontWeight: 600,
+                                            color: p.rank <= 3 ? ['var(--rank-gold)', 'var(--rank-silver)', 'var(--rank-bronze)'][p.rank - 1] : 'var(--text-muted)' }}>
+                                            {p.rank <= 3 ? ['#1', '#2', '#3'][p.rank - 1] : `#${p.rank}`}
                                         </td>
                                         <td style={{ fontWeight: 600 }}>{p.name} {p.id === student.id ? '(You)' : ''}</td>
-                                        <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--accent-primary)' }}>{p.wpm || 0}</td>
+                                        <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 500, color: 'var(--accent-primary)' }}>{p.wpm || 0}</td>
                                         <td style={{
                                             fontFamily: 'var(--font-mono)',
-                                            color: (p.accuracy || 0) >= 90 ? 'var(--accent-success)' : 'var(--accent-warning)'
-                                        }}>{p.accuracy || 0}%</td>
-                                        <td style={{ fontFamily: 'var(--font-display)', fontWeight: 800, color: 'var(--rank-gold)' }}>{p.score || 0}</td>
+                                            color: (p.accuracy || 0) >= 90 ? 'var(--accent-success)' : 'var(--accent-warning)' }}>{p.accuracy || 0}%</td>
+                                        <td style={{ fontFamily: 'var(--font-display)', fontWeight: 600, color: 'var(--rank-gold)' }}>{p.score || 0}</td>
                                         <td>
                                             <div style={{ width: '60px', height: '6px', background: 'var(--bg-glass-border)', borderRadius: '3px' }}>
                                                 <div style={{ width: `${p.progress || 0}%`, height: '100%', background: 'var(--accent-gradient)', borderRadius: '3px', transition: 'width 0.5s ease' }} />

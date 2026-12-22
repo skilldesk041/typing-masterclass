@@ -28,8 +28,7 @@ export default function Home() {
         <div className="page-container fade-in">
             {/* Welcome */}
             <div style={{ marginBottom: '32px' }}>
-                <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '28px', fontWeight: 800 }}>
-                    Welcome back, <span style={{ color: 'var(--accent-primary)' }}>{user?.displayName || 'Typist'}</span> 👋
+                <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '28px', fontWeight: 600 }}> Welcome back, <span style={{ color: 'var(--accent-primary)' }}>{user?.displayName || 'Typist'}</span> 
                 </h1>
                 <p style={{ color: 'var(--text-secondary)', marginTop: '4px' }}>Ready to type and compete?</p>
             </div>
@@ -62,8 +61,7 @@ export default function Home() {
             {activeComps.length > 0 && (
                 <section style={{ marginBottom: '40px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
-                        <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 700 }}>
-                            🟢 Live Competitions
+                        <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 500 }}> Live Competitions
                         </h2>
                         <span className="badge badge-active">{activeComps.length} Active</span>
                     </div>
@@ -77,12 +75,11 @@ export default function Home() {
 
             {/* Upcoming */}
             <section style={{ marginBottom: '40px' }}>
-                <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 700, marginBottom: '20px' }}>
-                    📅 Upcoming Competitions
+                <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 500, marginBottom: '20px' }}> Upcoming Competitions
                 </h2>
                 {upcomingComps.length === 0 ? (
                     <div className="glass-card empty-state">
-                        <div className="empty-state-icon">🏆</div>
+                        <div className="empty-state-icon"></div>
                         <div className="empty-state-title">No upcoming competitions</div>
                         <div className="empty-state-text">Check back soon or ask your admin to create one!</div>
                     </div>
@@ -98,8 +95,7 @@ export default function Home() {
             {/* Past */}
             {endedComps.length > 0 && (
                 <section>
-                    <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 700, marginBottom: '20px' }}>
-                        🏁 Past Competitions
+                    <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 500, marginBottom: '20px' }}> Past Competitions
                     </h2>
                     <div className="grid-2">
                         {endedComps.slice(0, 4).map(comp => (
@@ -145,8 +141,7 @@ function CompetitionCard({ comp }) {
                     <FiAward /> View Results
                 </Link>
             ) : (
-                <button className="btn btn-secondary" disabled style={{ width: '100%', marginTop: '12px', opacity: 0.5 }}>
-                    Starting Soon...
+                <button className="btn btn-secondary" disabled style={{ width: '100%', marginTop: '12px', opacity: 0.5 }}> Starting Soon...
                 </button>
             )}
         </div>

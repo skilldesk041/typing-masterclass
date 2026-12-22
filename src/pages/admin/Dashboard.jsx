@@ -94,7 +94,7 @@ export default function AdminDashboard() {
         <div className="page-container fade-in" style={{ maxWidth: '1200px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px', flexWrap: 'wrap', gap: '16px' }}>
                 <div>
-                    <h1 className="page-title">⚙️ Admin Command Center</h1>
+                    <h1 className="page-title"> Admin Command Center</h1>
                     <p className="page-subtitle">
                         {institute?.name || 'Z Typers Academy'} • Administrator Portal
                     </p>
@@ -121,7 +121,7 @@ export default function AdminDashboard() {
                             {s.icon}
                         </div>
                         <div>
-                            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '24px', fontWeight: 800 }}>{s.value}</div>
+                            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '24px', fontWeight: 600 }}>{s.value}</div>
                             <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>{s.label}</div>
                         </div>
                     </div>
@@ -132,24 +132,20 @@ export default function AdminDashboard() {
             {featuredComp && (
                 <div className="glass-card" style={{
                     padding: '20px 24px', marginBottom: '28px', borderLeft: '4px solid var(--rank-gold)',
-                    display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px'
-                }}>
+                    display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
                     <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                            <span style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--rank-gold)' }}>
-                                🏆 Tournament Prize Status
+                            <span style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--rank-gold)' }}> Tournament Prize Status
                             </span>
                             {featuredComp.financialSnapshot?.status === 'locked' ? (
-                                <span style={{ padding: '2px 8px', borderRadius: 'var(--radius-full)', background: 'rgba(16,185,129,0.15)', color: 'var(--accent-success)', fontSize: '10px', fontWeight: 800 }}>
-                                    🔒 PRIZE LOCKED
+                                <span style={{ padding: '2px 8px', borderRadius: 'var(--radius-full)', background: 'rgba(16,185,129,0.15)', color: 'var(--accent-success)', fontSize: '10px', fontWeight: 600 }}> PRIZE LOCKED
                                 </span>
                             ) : (
-                                <span style={{ padding: '2px 8px', borderRadius: 'var(--radius-full)', background: 'rgba(245,158,11,0.15)', color: 'var(--accent-warning)', fontSize: '10px', fontWeight: 800 }}>
-                                    ⚙ DRAFT CONFIG
+                                <span style={{ padding: '2px 8px', borderRadius: 'var(--radius-full)', background: 'rgba(245,158,11,0.15)', color: 'var(--accent-warning)', fontSize: '10px', fontWeight: 600 }}> DRAFT CONFIG
                                 </span>
                             )}
                         </div>
-                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '17px', margin: 0 }}>
+                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '17px', margin: 0 }}>
                             {featuredComp.title || 'Upcoming Tournament'}
                         </h3>
                         <div style={{ fontSize: '12px', color: 'var(--text-secondary)', display: 'flex', gap: '14px', marginTop: '6px', flexWrap: 'wrap' }}>
@@ -170,9 +166,8 @@ export default function AdminDashboard() {
                 {adminSections.map(sec => (
                     <div key={sec.title}>
                         <div style={{
-                            fontSize: '11px', fontWeight: 800, letterSpacing: '1.2px', color: sec.color,
-                            marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px'
-                        }}>
+                            fontSize: '11px', fontWeight: 600, letterSpacing: '1.2px', color: sec.color,
+                            marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                             ● {sec.title}
                         </div>
 
@@ -181,12 +176,10 @@ export default function AdminDashboard() {
                                 <Link
                                     key={item.to}
                                     to={item.to}
-                                    className="glass-card"
-                                    style={{
+                                    className="glass-card" style={{
                                         padding: '16px 18px', textDecoration: 'none', color: 'inherit',
                                         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                                        transition: 'all 0.2s ease', borderRadius: 'var(--radius-lg)'
-                                    }}
+                                        transition: 'all 0.2s ease', borderRadius: 'var(--radius-lg)' }}
                                     onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.borderColor = 'var(--accent-primary)'; }}
                                     onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.borderColor = 'var(--bg-glass-border)'; }}
                                 >
@@ -199,7 +192,7 @@ export default function AdminDashboard() {
                                             {item.icon}
                                         </div>
                                         <div>
-                                            <div style={{ fontWeight: 700, fontSize: '13px' }}>{item.label}</div>
+                                            <div style={{ fontWeight: 500, fontSize: '13px' }}>{item.label}</div>
                                             <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>{item.desc}</div>
                                         </div>
                                     </div>

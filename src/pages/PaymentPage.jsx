@@ -12,12 +12,10 @@ const downloadReceipt = ({ eventTitle, amount, paymentId, name, email, phone }) 
         return;
     }
     const date = new Date().toLocaleString();
-    const receiptHtml = `
-        <html>
+    const receiptHtml = ` <html>
         <head>
             <title>Payment Receipt - Z Typers</title>
-            <style>
-                body {
+            <style> body {
                     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
                     padding: 40px;
                     color: #333;
@@ -122,7 +120,7 @@ const downloadReceipt = ({ eventTitle, amount, paymentId, name, email, phone }) 
         <body>
             <div class="receipt-container">
                 <div class="header">
-                    <div class="logo">⚡ Z TYPERS</div>
+                    <div class="logo"> Z TYPERS</div>
                     <div class="title">Official E-Receipt</div>
                 </div>
                 
@@ -148,14 +146,12 @@ const downloadReceipt = ({ eventTitle, amount, paymentId, name, email, phone }) 
                         <span class="label">Name</span>
                         <span class="value">${name}</span>
                     </div>
-                    ${email ? `
-                    <div class="row">
+                    ${email ? ` <div class="row">
                         <span class="label">Email</span>
                         <span class="value">${email}</span>
                     </div>
                     ` : ''}
-                    ${phone ? `
-                    <div class="row">
+                    ${phone ? ` <div class="row">
                         <span class="label">Phone</span>
                         <span class="value">${phone}</span>
                     </div>
@@ -185,8 +181,7 @@ const downloadReceipt = ({ eventTitle, amount, paymentId, name, email, phone }) 
                     <p>© ${new Date().getFullYear()} Z Typers. All rights reserved.</p>
                 </div>
             </div>
-            <script>
-                window.onload = function() {
+            <script> window.onload = function() {
                     window.print();
                 };
             </script>
@@ -303,8 +298,8 @@ export default function PaymentPage() {
     if (!event) {
         return (
             <div className="page-container fade-in" style={{ textAlign: 'center', paddingTop: '80px' }}>
-                <div style={{ fontSize: '64px', marginBottom: '16px' }}>🔍</div>
-                <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>Event Not Found</h2>
+                <div style={{ fontSize: '64px', marginBottom: '16px' }}></div>
+                <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 500 }}>Event Not Found</h2>
                 <p style={{ color: 'var(--text-secondary)', marginBottom: '24px' }}>This event may have been removed</p>
                 <button onClick={() => navigate('/events')} className="btn btn-primary">← Back to Events</button>
             </div>
@@ -316,12 +311,10 @@ export default function PaymentPage() {
         return (
             <div className="page-container fade-in" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '70vh' }}>
                 <div className="glass-card" style={{ maxWidth: '480px', width: '100%', padding: '48px 36px', textAlign: 'center' }}>
-                    <div style={{ fontSize: '72px', marginBottom: '16px' }}>✅</div>
-                    <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: '26px', marginBottom: '8px' }}>
-                        Payment Successful!
+                    <div style={{ fontSize: '72px', marginBottom: '16px' }}></div>
+                    <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '26px', marginBottom: '8px' }}> Payment Successful!
                     </h2>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: '14px', marginBottom: '28px' }}>
-                        You've been enrolled in <strong>{successData?.eventTitle}</strong>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '14px', marginBottom: '28px' }}> You've been enrolled in <strong>{successData?.eventTitle}</strong>
                     </p>
                     <div style={{
                         background: 'var(--bg-input)', borderRadius: 'var(--radius-md)', padding: '20px', marginBottom: '24px',
@@ -329,7 +322,7 @@ export default function PaymentPage() {
                         {successData?.amount > 0 && (
                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
                                 <span style={{ color: 'var(--text-muted)', fontSize: '13px' }}>Amount Paid</span>
-                                <span style={{ fontWeight: 800, fontSize: '18px', color: 'var(--accent-success)' }}>₹{successData.amount}</span>
+                                <span style={{ fontWeight: 600, fontSize: '18px', color: 'var(--accent-success)' }}>₹{successData.amount}</span>
                             </div>
                         )}
                         {successData?.paymentId && (
@@ -371,7 +364,7 @@ export default function PaymentPage() {
                         background: 'var(--accent-gradient)', padding: '24px 28px',
                     }}>
                         <h1 style={{
-                            fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: '22px',
+                            fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '22px',
                             color: '#fff', margin: 0, lineHeight: 1.3,
                         }}>
                             {event.title}
@@ -404,7 +397,7 @@ export default function PaymentPage() {
 
                 {/* Payment / Enrollment Form */}
                 <div className="glass-card" style={{ padding: '28px' }}>
-                    <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '18px', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: '18px', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <FiCreditCard /> {event.entryFee > 0 ? 'Complete Payment' : 'Enroll'}
                     </h2>
 
@@ -434,8 +427,7 @@ export default function PaymentPage() {
                         }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                 <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-secondary)' }}>Entry Fee</span>
-                                <span style={{ fontSize: '24px', fontWeight: 900, background: 'var(--accent-gradient)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-                                    ₹{event.entryFee}
+                                <span style={{ fontSize: '24px', fontWeight: 600, background: 'var(--accent-gradient)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}> ₹{event.entryFee}
                                 </span>
                             </div>
                         </div>
@@ -447,20 +439,18 @@ export default function PaymentPage() {
                             background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)',
                             color: 'var(--accent-danger)', fontSize: '13px', fontWeight: 600,
                         }}>
-                            ❌ {errorMsg}
+                            {errorMsg}
                         </div>
                     )}
 
-                    <button onClick={handlePayment} className="btn btn-primary"
-                        disabled={processing || paymentStatus === 'processing' || !enrollForm.name.trim()}
+                    <button onClick={handlePayment} className="btn btn-primary" disabled={processing || paymentStatus === 'processing' || !enrollForm.name.trim()}
                         style={{
-                            width: '100%', padding: '16px', fontSize: '15px', fontWeight: 700,
+                            width: '100%', padding: '16px', fontSize: '15px', fontWeight: 500,
                             background: 'var(--accent-gradient)', borderRadius: 'var(--radius-md)',
                         }}>
                         {processing || paymentStatus === 'processing' ? (
-                            '⏳ Processing...'
-                        ) : event.entryFee > 0 ? (
-                            <>💳 Pay ₹{event.entryFee} & Enroll</>
+                            ' Processing...' ) : event.entryFee > 0 ? (
+                            <> Pay ₹{event.entryFee} & Enroll</>
                         ) : (
                             <><FiCheckCircle style={{ marginRight: '6px' }} /> Enroll Now</>
                         )}

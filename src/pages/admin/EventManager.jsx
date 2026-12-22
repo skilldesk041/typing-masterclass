@@ -103,11 +103,10 @@ function EventModal({ event, onSave, onClose, saving }) {
               <FiAward size={22} />
             </div>
             <div>
-              <h2 style={{ fontSize: '18px', fontWeight: 900, color: '#0f172a', margin: 0 }}>
+              <h2 style={{ fontSize: '18px', fontWeight: 600, color: '#0f172a', margin: 0 }}>
                 {event ? 'Edit Tournament Event' : 'Create New Tournament Event'}
               </h2>
-              <p style={{ fontSize: '12.5px', color: '#64748b', margin: '2px 0 0 0' }}>
-                Set up tournament rules, entry fee, schedule, and prize distribution
+              <p style={{ fontSize: '12.5px', color: '#64748b', margin: '2px 0 0 0' }}> Set up tournament rules, entry fee, schedule, and prize distribution
               </p>
             </div>
           </div>
@@ -123,22 +122,18 @@ function EventModal({ event, onSave, onClose, saving }) {
         }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px' }}>
             <div>
-              <label style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', display: 'block', marginBottom: '6px' }}>
-                Event Title *
+              <label style={{ fontSize: '13px', fontWeight: 500, color: '#1e293b', display: 'block', marginBottom: '6px' }}> Event Title *
               </label>
               <input
-                type="text"
-                value={title}
+                type="text" value={title}
                 onChange={e => setTitle(e.target.value)}
-                placeholder="e.g. Inter-College Typing Cup 2026"
-                style={{ width: '100%', height: '42px', padding: '0 14px', borderRadius: '10px', border: `1.5px solid ${errors.title ? '#ef4444' : '#cbd5e1'}`, fontSize: '14px', outline: 'none' }}
+                placeholder="e.g. Inter-College Typing Cup 2026" style={{ width: '100%', height: '42px', padding: '0 14px', borderRadius: '10px', border: `1.5px solid ${errors.title ? '#ef4444' : '#cbd5e1'}`, fontSize: '14px', outline: 'none' }}
                 required
               />
             </div>
 
             <div>
-              <label style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', display: 'block', marginBottom: '6px' }}>
-                Difficulty
+              <label style={{ fontSize: '13px', fontWeight: 500, color: '#1e293b', display: 'block', marginBottom: '6px' }}> Difficulty
               </label>
               <select
                 value={difficulty}
@@ -151,26 +146,22 @@ function EventModal({ event, onSave, onClose, saving }) {
           </div>
 
           <div>
-            <label style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', display: 'block', marginBottom: '6px' }}>
-              Description
+            <label style={{ fontSize: '13px', fontWeight: 500, color: '#1e293b', display: 'block', marginBottom: '6px' }}> Description
             </label>
             <textarea
               value={description}
               onChange={e => setDescription(e.target.value)}
-              placeholder="Brief overview of the competition rules and rewards..."
-              rows={2}
+              placeholder="Brief overview of the competition rules and rewards..." rows={2}
               style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13.5px', outline: 'none' }}
             />
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
             <div>
-              <label style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', display: 'block', marginBottom: '6px' }}>
-                Event Date *
+              <label style={{ fontSize: '13px', fontWeight: 500, color: '#1e293b', display: 'block', marginBottom: '6px' }}> Event Date *
               </label>
               <input
-                type="date"
-                value={eventDate}
+                type="date" value={eventDate}
                 onChange={e => setEventDate(e.target.value)}
                 style={{ width: '100%', height: '42px', padding: '0 14px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13.5px', outline: 'none' }}
                 required
@@ -178,25 +169,20 @@ function EventModal({ event, onSave, onClose, saving }) {
             </div>
 
             <div>
-              <label style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', display: 'block', marginBottom: '6px' }}>
-                Event Time
+              <label style={{ fontSize: '13px', fontWeight: 500, color: '#1e293b', display: 'block', marginBottom: '6px' }}> Event Time
               </label>
               <input
-                type="text"
-                value={eventTime}
+                type="text" value={eventTime}
                 onChange={e => setEventTime(e.target.value)}
-                placeholder="10:00 AM"
-                style={{ width: '100%', height: '42px', padding: '0 14px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13.5px', outline: 'none' }}
+                placeholder="10:00 AM" style={{ width: '100%', height: '42px', padding: '0 14px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13.5px', outline: 'none' }}
               />
             </div>
 
             <div>
-              <label style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', display: 'block', marginBottom: '6px' }}>
-                Duration (Min) *
+              <label style={{ fontSize: '13px', fontWeight: 500, color: '#1e293b', display: 'block', marginBottom: '6px' }}> Duration (Min) *
               </label>
               <input
-                type="number"
-                value={duration}
+                type="number" value={duration}
                 onChange={e => setDuration(e.target.value)}
                 min={1}
                 style={{ width: '100%', height: '42px', padding: '0 14px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13.5px', outline: 'none' }}
@@ -207,57 +193,45 @@ function EventModal({ event, onSave, onClose, saving }) {
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
             <div>
-              <label style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', display: 'block', marginBottom: '6px' }}>
-                Prize Pool (₹)
+              <label style={{ fontSize: '13px', fontWeight: 500, color: '#1e293b', display: 'block', marginBottom: '6px' }}> Prize Pool (₹)
               </label>
               <input
-                type="number"
-                value={prize}
+                type="number" value={prize}
                 onChange={e => setPrize(e.target.value)}
-                placeholder="0"
-                style={{ width: '100%', height: '42px', padding: '0 14px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13.5px', outline: 'none' }}
+                placeholder="0" style={{ width: '100%', height: '42px', padding: '0 14px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13.5px', outline: 'none' }}
               />
             </div>
 
             <div>
-              <label style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', display: 'block', marginBottom: '6px' }}>
-                Entry Fee (₹)
+              <label style={{ fontSize: '13px', fontWeight: 500, color: '#1e293b', display: 'block', marginBottom: '6px' }}> Entry Fee (₹)
               </label>
               <input
-                type="number"
-                value={entryFee}
+                type="number" value={entryFee}
                 onChange={e => setEntryFee(e.target.value)}
-                placeholder="0"
-                style={{ width: '100%', height: '42px', padding: '0 14px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13.5px', outline: 'none' }}
+                placeholder="0" style={{ width: '100%', height: '42px', padding: '0 14px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13.5px', outline: 'none' }}
               />
             </div>
 
             <div>
-              <label style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b', display: 'block', marginBottom: '6px' }}>
-                Max Participants
+              <label style={{ fontSize: '13px', fontWeight: 500, color: '#1e293b', display: 'block', marginBottom: '6px' }}> Max Participants
               </label>
               <input
-                type="number"
-                value={maxParticipants}
+                type="number" value={maxParticipants}
                 onChange={e => setMaxParticipants(e.target.value)}
-                placeholder="100"
-                style={{ width: '100%', height: '42px', padding: '0 14px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13.5px', outline: 'none' }}
+                placeholder="100" style={{ width: '100%', height: '42px', padding: '0 14px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13.5px', outline: 'none' }}
               />
             </div>
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px', borderTop: '1px solid #f1f5f9', paddingTop: '16px' }}>
             <button
-              type="button"
-              onClick={onClose}
-              style={{ padding: '10px 18px', borderRadius: '10px', border: '1px solid #cbd5e1', background: '#fff', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}
-            >
-              Cancel
+              type="button" onClick={onClose}
+              style={{ padding: '10px 18px', borderRadius: '10px', border: '1px solid #cbd5e1', background: '#fff', fontSize: '13px', fontWeight: 500, cursor: 'pointer' }}
+            > Cancel
             </button>
             <button
-              type="submit"
-              disabled={saving}
-              style={{ padding: '10px 22px', borderRadius: '10px', border: 'none', background: '#2563eb', color: '#fff', fontSize: '13px', fontWeight: 800, cursor: 'pointer' }}
+              type="submit" disabled={saving}
+              style={{ padding: '10px 22px', borderRadius: '10px', border: 'none', background: '#2563eb', color: '#fff', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}
             >
               {saving ? 'Saving...' : event ? 'Update Event' : 'Create Tournament'}
             </button>
@@ -383,8 +357,7 @@ export default function EventManager() {
 
   // Export Events CSV
   const handleExportReports = () => {
-    const csvContent = "data:text/csv;charset=utf-8," 
-      + ["Title,Date,Time,Status,Participants,Prize,Fee", 
+    const csvContent = "data:text/csv;charset=utf-8," + ["Title,Date,Time,Status,Participants,Prize,Fee", 
          ...events.map(e => `"${e.title}","${e.eventDate}","${e.eventTime}","${e.status}","${e.currentParticipants || 0}/${e.maxParticipants || 100}","${e.prize || 0}","${e.entryFee || 0}"`)
         ].join("\n");
     const encodedUri = encodeURI(csvContent);
@@ -447,8 +420,7 @@ export default function EventManager() {
         data: [kpiStats.liveCount || 1, kpiStats.upcomingCount || 1, kpiStats.completedCount || 1, 0],
         backgroundColor: ['#10b981', '#f59e0b', '#3b82f6', '#94a3b8'],
         borderWidth: 0,
-        cutout: '72%'
-      }],
+        cutout: '72%' }],
       percents: { livePercent, upcomingPercent, completedPercent, cancelledPercent }
     };
   }, [kpiStats]);
@@ -462,12 +434,9 @@ export default function EventManager() {
       padding: '24px 32px',
       margin: 0,
       width: '100%',
-      boxSizing: 'border-box'
-    }}>
+      boxSizing: 'border-box' }}>
       <Seo
-        title="Event Management | Z Typers Tournament Admin"
-        description="Create, manage, and monitor all typing tournament events with real-time analytics."
-      />
+        title="Event Management | Z Typers Tournament Admin" description="Create, manage, and monitor all typing tournament events with real-time analytics." />
 
       {/* ════════════════════ 1. TOP HEADER BAR ════════════════════ */}
       <div style={{
@@ -476,24 +445,20 @@ export default function EventManager() {
         alignItems: 'center',
         marginBottom: '24px',
         flexWrap: 'wrap',
-        gap: '16px'
-      }}>
+        gap: '16px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
           <div style={{
             width: '48px', height: '48px', borderRadius: '14px',
             background: 'linear-gradient(135deg, rgba(124, 58, 237, 0.1) 0%, rgba(79, 70, 229, 0.15) 100%)',
             border: '1px solid #ede9fe',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            color: '#6d28d9', fontSize: '22px'
-          }}>
-            📅
+            color: '#6d28d9', fontSize: '22px' }}>
+            
           </div>
           <div>
-            <h1 style={{ fontSize: '24px', fontWeight: 900, color: '#0f172a', margin: 0, letterSpacing: '-0.02em' }}>
-              Event Management
+            <h1 style={{ fontSize: '24px', fontWeight: 600, color: '#0f172a', margin: 0, letterSpacing: '-0.02em' }}> Event Management
             </h1>
-            <p style={{ fontSize: '13px', color: '#64748b', margin: '3px 0 0 0', fontWeight: 500 }}>
-              Create, manage and monitor all typing tournament events in real-time
+            <p style={{ fontSize: '13px', color: '#64748b', margin: '3px 0 0 0', fontWeight: 500 }}> Create, manage and monitor all typing tournament events in real-time
             </p>
           </div>
         </div>
@@ -501,68 +466,56 @@ export default function EventManager() {
         {/* Top Right Admin Profile & Create Action */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
           <button
-            type="button"
-            onClick={handleSeedDatabase}
+            type="button" onClick={handleSeedDatabase}
             disabled={isSeeding}
             style={{
               height: '40px', padding: '0 14px', borderRadius: '12px',
               background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a',
-              fontSize: '12.5px', fontWeight: 700, cursor: 'pointer',
-              display: 'inline-flex', alignItems: 'center', gap: '6px'
-            }}
-            title="Sync / Seed real database records to Firestore"
-          >
+              fontSize: '12.5px', fontWeight: 500, cursor: 'pointer',
+              display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            title="Sync / Seed real database records to Firestore" >
             <FiRefreshCw size={14} className={isSeeding ? 'live-pulse' : ''} style={{ color: '#4f46e5' }} /> Sync Real DB
           </button>
 
           <div style={{
             position: 'relative', width: '40px', height: '40px', borderRadius: '12px',
             background: '#ffffff', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center',
-            justifyContent: 'center', color: '#475569', cursor: 'pointer'
-          }}>
+            justifyContent: 'center', color: '#475569', cursor: 'pointer' }}>
             <FiBell size={18} />
             <span style={{
               position: 'absolute', top: '-4px', right: '-4px', width: '18px', height: '18px',
               borderRadius: '50%', background: '#ef4444', color: '#ffffff', fontSize: '10px',
-              fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center'
-            }}>
-              8
+              fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center' }}> 8
             </span>
           </div>
 
           <div style={{
             display: 'flex', alignItems: 'center', gap: '10px',
             background: '#ffffff', padding: '4px 12px 4px 6px',
-            borderRadius: '9999px', border: '1px solid #e2e8f0', cursor: 'pointer'
-          }}>
+            borderRadius: '9999px', border: '1px solid #e2e8f0', cursor: 'pointer' }}>
             <div style={{
               width: '32px', height: '32px', borderRadius: '50%',
-              background: '#e0e7ff', color: '#4338ca', fontSize: '13px', fontWeight: 800,
-              display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden'
-            }}>
-              👨‍💼
+              background: '#e0e7ff', color: '#4338ca', fontSize: '13px', fontWeight: 600,
+              display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+              
             </div>
             <div>
-              <div style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>
-                Vinkal Prajapati
+              <div style={{ fontSize: '13px', fontWeight: 600, color: '#0f172a', lineHeight: 1.2 }}> Vinkal Prajapati
               </div>
-              <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>
-                Super Admin
+              <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}> Super Admin
               </div>
             </div>
             <FiChevronDown size={14} style={{ color: '#94a3b8' }} />
           </div>
 
           <button
-            type="button"
-            onClick={() => { setEditingEvent(null); setShowModal(true); }}
+            type="button" onClick={() => { setEditingEvent(null); setShowModal(true); }}
             style={{
               height: '42px', padding: '0 20px', borderRadius: '12px',
               background: '#2563eb', border: 'none', color: '#ffffff',
-              fontSize: '13.5px', fontWeight: 800, cursor: 'pointer',
+              fontSize: '13.5px', fontWeight: 600, cursor: 'pointer',
               display: 'inline-flex', alignItems: 'center', gap: '8px',
-              boxShadow: '0 4px 14px rgba(37, 99, 235, 0.25)'
-            }}
+              boxShadow: '0 4px 14px rgba(37, 99, 235, 0.25)' }}
           >
             <FiPlus size={18} /> Create New Event
           </button>
@@ -574,8 +527,7 @@ export default function EventManager() {
         <div style={{
           padding: '12px 18px', background: '#ecfdf5', border: '1px solid #a7f3d0',
           color: '#065f46', borderRadius: '12px', marginBottom: '20px',
-          fontWeight: 700, fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px'
-        }}>
+          fontWeight: 500, fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <FiCheck /> {actionMsg}
         </div>
       )}
@@ -584,15 +536,14 @@ export default function EventManager() {
       <div style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-        gap: '16px', marginBottom: '24px'
-      }}>
+        gap: '16px', marginBottom: '24px' }}>
         <div style={{ background: '#ffffff', borderRadius: '18px', padding: '18px 20px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '14px' }}>
           <div style={{ width: '46px', height: '46px', borderRadius: '14px', background: '#f5f3ff', color: '#7c3aed', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>
             <FiRadio />
           </div>
           <div>
             <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>Total Events</div>
-            <div style={{ fontSize: '22px', fontWeight: 900, color: '#0f172a', lineHeight: 1.2 }}>{kpiStats.totalEvents}</div>
+            <div style={{ fontSize: '22px', fontWeight: 600, color: '#0f172a', lineHeight: 1.2 }}>{kpiStats.totalEvents}</div>
             <div style={{ fontSize: '11px', fontWeight: 600, color: '#94a3b8', marginTop: '2px' }}>All Time in DB</div>
           </div>
         </div>
@@ -603,8 +554,8 @@ export default function EventManager() {
           </div>
           <div>
             <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>Live Events</div>
-            <div style={{ fontSize: '22px', fontWeight: 900, color: '#0f172a', lineHeight: 1.2 }}>{kpiStats.liveCount}</div>
-            <div style={{ fontSize: '11px', fontWeight: 700, color: '#059669', marginTop: '2px' }}>Currently Running</div>
+            <div style={{ fontSize: '22px', fontWeight: 600, color: '#0f172a', lineHeight: 1.2 }}>{kpiStats.liveCount}</div>
+            <div style={{ fontSize: '11px', fontWeight: 500, color: '#059669', marginTop: '2px' }}>Currently Running</div>
           </div>
         </div>
 
@@ -614,7 +565,7 @@ export default function EventManager() {
           </div>
           <div>
             <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>Upcoming Events</div>
-            <div style={{ fontSize: '22px', fontWeight: 900, color: '#0f172a', lineHeight: 1.2 }}>{kpiStats.upcomingCount}</div>
+            <div style={{ fontSize: '22px', fontWeight: 600, color: '#0f172a', lineHeight: 1.2 }}>{kpiStats.upcomingCount}</div>
             <div style={{ fontSize: '11px', fontWeight: 600, color: '#d97706', marginTop: '2px' }}>Starting Soon</div>
           </div>
         </div>
@@ -625,7 +576,7 @@ export default function EventManager() {
           </div>
           <div>
             <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>Completed Events</div>
-            <div style={{ fontSize: '22px', fontWeight: 900, color: '#0f172a', lineHeight: 1.2 }}>{kpiStats.completedCount}</div>
+            <div style={{ fontSize: '22px', fontWeight: 600, color: '#0f172a', lineHeight: 1.2 }}>{kpiStats.completedCount}</div>
             <div style={{ fontSize: '11px', fontWeight: 600, color: '#2563eb', marginTop: '2px' }}>Finished</div>
           </div>
         </div>
@@ -636,7 +587,7 @@ export default function EventManager() {
           </div>
           <div>
             <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>Total Participants</div>
-            <div style={{ fontSize: '22px', fontWeight: 900, color: '#0f172a', lineHeight: 1.2 }}>{kpiStats.totalParticipants.toLocaleString()}</div>
+            <div style={{ fontSize: '22px', fontWeight: 600, color: '#0f172a', lineHeight: 1.2 }}>{kpiStats.totalParticipants.toLocaleString()}</div>
             <div style={{ fontSize: '11px', fontWeight: 600, color: '#db2777', marginTop: '2px' }}>Across All Events</div>
           </div>
         </div>
@@ -646,33 +597,28 @@ export default function EventManager() {
       <div style={{
         display: 'grid',
         gridTemplateColumns: 'minmax(0, 1fr) 340px',
-        gap: '24px', alignItems: 'start'
-      }}>
+        gap: '24px', alignItems: 'start' }}>
 
         {/* ─── LEFT COLUMN (70%): ALL EVENTS TABLE CARD ─── */}
         <div style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0', padding: '24px' }}>
           
-          <h2 style={{ fontSize: '18px', fontWeight: 800, margin: '0 0 16px 0', color: '#0f172a' }}>
-            All Events
+          <h2 style={{ fontSize: '18px', fontWeight: 600, margin: '0 0 16px 0', color: '#0f172a' }}> All Events
           </h2>
 
           {/* Subheader Toolbar */}
           <div style={{
             display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-            marginBottom: '20px', flexWrap: 'wrap', gap: '14px', borderBottom: '1px solid #f1f5f9', paddingBottom: '16px'
-          }}>
+            marginBottom: '20px', flexWrap: 'wrap', gap: '14px', borderBottom: '1px solid #f1f5f9', paddingBottom: '16px' }}>
             <div style={{ display: 'flex', gap: '18px' }}>
               {['All', 'Live', 'Upcoming', 'Completed', 'Cancelled'].map(tab => (
                 <button
                   key={tab}
-                  type="button"
-                  onClick={() => setActiveTab(tab)}
+                  type="button" onClick={() => setActiveTab(tab)}
                   style={{
                     background: 'none', border: 'none', padding: '6px 0',
                     fontSize: '13.5px', fontWeight: activeTab === tab ? 800 : 600,
                     color: activeTab === tab ? '#2563eb' : '#64748b',
-                    cursor: 'pointer', position: 'relative'
-                  }}
+                    cursor: 'pointer', position: 'relative' }}
                 >
                   {tab}
                   {activeTab === tab && (
@@ -686,25 +632,20 @@ export default function EventManager() {
               <div style={{ position: 'relative' }}>
                 <FiSearch style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} size={14} />
                 <input
-                  type="text"
-                  placeholder="Search events..."
-                  value={searchQuery}
+                  type="text" placeholder="Search events..." value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
                   style={{
                     height: '36px', width: '180px', padding: '0 12px 0 34px',
-                    borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '12.5px', outline: 'none'
-                  }}
+                    borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '12.5px', outline: 'none' }}
                 />
               </div>
 
               <button
-                type="button"
-                style={{
+                type="button" style={{
                   height: '36px', padding: '0 12px', borderRadius: '10px',
                   background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a',
-                  fontSize: '12.5px', fontWeight: 700, cursor: 'pointer',
-                  display: 'inline-flex', alignItems: 'center', gap: '6px'
-                }}
+                  fontSize: '12.5px', fontWeight: 500, cursor: 'pointer',
+                  display: 'inline-flex', alignItems: 'center', gap: '6px' }}
               >
                 <FiFilter size={13} style={{ color: '#2563eb' }} /> Filter
               </button>
@@ -715,8 +656,7 @@ export default function EventManager() {
                 style={{
                   height: '36px', padding: '0 12px', borderRadius: '10px',
                   background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a',
-                  fontSize: '12.5px', fontWeight: 700, outline: 'none', cursor: 'pointer'
-                }}
+                  fontSize: '12.5px', fontWeight: 500, outline: 'none', cursor: 'pointer' }}
               >
                 <option value="newest">Sort: Newest First</option>
                 <option value="oldest">Sort: Oldest First</option>
@@ -731,13 +671,13 @@ export default function EventManager() {
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid #f1f5f9', color: '#64748b' }}>
-                  <th style={{ padding: '12px 14px', fontWeight: 700 }}>Event Details</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 700 }}>Status</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 700 }}>Participants</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 700 }}>Date & Time</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 700 }}>Duration</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 700 }}>Prize Pool</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 700, textAlign: 'center' }}>Actions</th>
+                  <th style={{ padding: '12px 14px', fontWeight: 500 }}>Event Details</th>
+                  <th style={{ padding: '12px 14px', fontWeight: 500 }}>Status</th>
+                  <th style={{ padding: '12px 14px', fontWeight: 500 }}>Participants</th>
+                  <th style={{ padding: '12px 14px', fontWeight: 500 }}>Date & Time</th>
+                  <th style={{ padding: '12px 14px', fontWeight: 500 }}>Duration</th>
+                  <th style={{ padding: '12px 14px', fontWeight: 500 }}>Prize Pool</th>
+                  <th style={{ padding: '12px 14px', fontWeight: 500, textAlign: 'center' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -746,7 +686,7 @@ export default function EventManager() {
                   const isUpcoming = ev.status === 'registration_open' || ev.status === 'scheduled' || ev.status === 'registration_closed' || ev.status === 'published';
                   const isCompleted = ev.status === 'completed' || ev.status === EVENT_STATES.COMPLETED;
 
-                  let iconGlyph = '🏆';
+                  let iconGlyph = '';
                   let iconBg = '#eff6ff';
                   let iconColor = '#2563eb';
 
@@ -755,7 +695,7 @@ export default function EventManager() {
                     iconBg = '#f5f3ff';
                     iconColor = '#7c3aed';
                   } else if (ev.iconType === 'keyboard') {
-                    iconGlyph = '⌨️';
+                    iconGlyph = '';
                     iconBg = '#fdf2f8';
                     iconColor = '#db2777';
                   } else if (ev.iconType === 'code') {
@@ -763,11 +703,11 @@ export default function EventManager() {
                     iconBg = '#ecfdf5';
                     iconColor = '#059669';
                   } else if (ev.iconType === 'award') {
-                    iconGlyph = '🏅';
+                    iconGlyph = '';
                     iconBg = '#fffbeb';
                     iconColor = '#d97706';
                   } else if (ev.iconType === 'crown') {
-                    iconGlyph = '👑';
+                    iconGlyph = '';
                     iconBg = '#ede9fe';
                     iconColor = '#6d28d9';
                   }
@@ -783,21 +723,20 @@ export default function EventManager() {
                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                           <div style={{
                             width: '38px', height: '38px', borderRadius: '12px',
-                            background: iconBg, color: iconColor, fontSize: '16px', fontWeight: 800,
+                            background: iconBg, color: iconColor, fontSize: '16px', fontWeight: 600,
                             display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
                           }}>
                             {iconGlyph}
                           </div>
                           <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                              <span style={{ fontWeight: 800, color: '#0f172a', fontSize: '13.5px' }}>
+                              <span style={{ fontWeight: 600, color: '#0f172a', fontSize: '13.5px' }}>
                                 {ev.title}
                               </span>
                               {isLive && (
                                 <span style={{
-                                  background: '#ecfdf5', color: '#059669', fontSize: '10px', fontWeight: 800,
-                                  padding: '1px 6px', borderRadius: '9999px', border: '1px solid #a7f3d0'
-                                }}>
+                                  background: '#ecfdf5', color: '#059669', fontSize: '10px', fontWeight: 600,
+                                  padding: '1px 6px', borderRadius: '9999px', border: '1px solid #a7f3d0' }}>
                                   ● LIVE
                                 </span>
                               )}
@@ -812,28 +751,28 @@ export default function EventManager() {
                       <td style={{ padding: '14px' }}>
                         {isLive ? (
                           <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#059669', fontSize: '12px', fontWeight: 800 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#059669', fontSize: '12px', fontWeight: 600 }}>
                               <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#059669' }} /> Live
                             </div>
                             <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>Ends in {ev.endsIn || '06:14'}</div>
                           </div>
                         ) : isUpcoming ? (
                           <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#d97706', fontSize: '12px', fontWeight: 800 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#d97706', fontSize: '12px', fontWeight: 600 }}>
                               <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#d97706' }} /> Upcoming
                             </div>
                             <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>Starts in {ev.startsIn || '1h 45m'}</div>
                           </div>
                         ) : isCompleted ? (
                           <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#2563eb', fontSize: '12px', fontWeight: 800 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#2563eb', fontSize: '12px', fontWeight: 600 }}>
                               <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#2563eb' }} /> Completed
                             </div>
                             <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>Completed</div>
                           </div>
                         ) : (
                           <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#64748b', fontSize: '12px', fontWeight: 800 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#64748b', fontSize: '12px', fontWeight: 600 }}>
                               <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#94a3b8' }} /> Cancelled
                             </div>
                             <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>Cancelled</div>
@@ -842,75 +781,63 @@ export default function EventManager() {
                       </td>
 
                       <td style={{ padding: '14px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#0f172a', fontWeight: 700 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#0f172a', fontWeight: 500 }}>
                           <FiUsers size={14} style={{ color: '#64748b' }} />
                           {ev.currentParticipants || 0} / {ev.maxParticipants || 100}
                         </div>
                       </td>
 
                       <td style={{ padding: '14px' }}>
-                        <div style={{ fontWeight: 700, color: '#0f172a' }}>{ev.eventDate || '23 Aug 2026'}</div>
+                        <div style={{ fontWeight: 500, color: '#0f172a' }}>{ev.eventDate || '23 Aug 2026'}</div>
                         <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>{ev.eventTime || '10:00 AM'}</div>
                       </td>
 
-                      <td style={{ padding: '14px', fontWeight: 700, color: '#475569' }}>
+                      <td style={{ padding: '14px', fontWeight: 500, color: '#475569' }}>
                         {Math.round((ev.duration || 600) / 60)} Min
                       </td>
 
-                      <td style={{ padding: '14px', fontWeight: 800, color: '#0f172a' }}>
+                      <td style={{ padding: '14px', fontWeight: 600, color: '#0f172a' }}>
                         {ev.prize ? `₹${Number(ev.prize).toLocaleString()}` : '—'}
                       </td>
 
                       <td style={{ padding: '14px', textAlign: 'center' }}>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', position: 'relative' }}>
                           <button
-                            type="button"
-                            onClick={() => isLive ? navigate('/live') : navigate('/admin/analytics')}
-                            title="View Analytics / Live Arena"
-                            style={{
+                            type="button" onClick={() => isLive ? navigate('/live') : navigate('/admin/analytics')}
+                            title="View Analytics / Live Arena" style={{
                               width: '32px', height: '32px', borderRadius: '8px',
                               background: '#eff6ff', border: '1px solid #bfdbfe', color: '#2563eb',
-                              display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
-                            }}
+                              display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
                           >
                             <FiBarChart2 size={14} />
                           </button>
 
                           <button
-                            type="button"
-                            onClick={() => { setEditingEvent(ev); setShowModal(true); }}
-                            title="Edit Event"
-                            style={{
+                            type="button" onClick={() => { setEditingEvent(ev); setShowModal(true); }}
+                            title="Edit Event" style={{
                               width: '32px', height: '32px', borderRadius: '8px',
                               background: '#eff6ff', border: '1px solid #bfdbfe', color: '#2563eb',
-                              display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
-                            }}
+                              display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
                           >
                             <FiEdit2 size={14} />
                           </button>
 
                           <button
-                            type="button"
-                            onClick={() => handleDelete(ev.id)}
-                            title="Delete Event"
-                            style={{
+                            type="button" onClick={() => handleDelete(ev.id)}
+                            title="Delete Event" style={{
                               width: '32px', height: '32px', borderRadius: '8px',
                               background: '#fef2f2', border: '1px solid #fecaca', color: '#ef4444',
-                              display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
-                            }}
+                              display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
                           >
                             <FiTrash2 size={14} />
                           </button>
 
                           <button
-                            type="button"
-                            onClick={() => setOpenMenuId(openMenuId === ev.id ? null : ev.id)}
-                            title="More Actions"
-                            style={{
+                            type="button" onClick={() => setOpenMenuId(openMenuId === ev.id ? null : ev.id)}
+                            title="More Actions" style={{
                               width: '32px', height: '32px', borderRadius: '8px',
                               background: '#ffffff', border: '1px solid #e2e8f0', color: '#64748b',
-                              display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
-                            }}
+                              display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
                           >
                             <FiMoreVertical size={14} />
                           </button>
@@ -920,11 +847,10 @@ export default function EventManager() {
                               position: 'absolute', right: 0, top: '38px', zIndex: 60,
                               width: '180px', background: '#ffffff', borderRadius: '12px',
                               border: '1px solid #e2e8f0', boxShadow: '0 10px 25px rgba(0,0,0,0.1)',
-                              padding: '6px', display: 'flex', flexDirection: 'column', gap: '4px', textAlign: 'left'
-                            }}>
+                              padding: '6px', display: 'flex', flexDirection: 'column', gap: '4px', textAlign: 'left' }}>
                               <button
                                 onClick={() => { handleLaunchLive(ev); setOpenMenuId(null); }}
-                                style={{ padding: '8px 12px', border: 'none', background: 'none', fontSize: '12px', fontWeight: 700, color: '#059669', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', borderRadius: '6px' }}
+                                style={{ padding: '8px 12px', border: 'none', background: 'none', fontSize: '12px', fontWeight: 500, color: '#059669', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', borderRadius: '6px' }}
                               >
                                 <FiPlay size={13} /> Launch Live Arena
                               </button>
@@ -954,15 +880,13 @@ export default function EventManager() {
           <div style={{
             display: 'flex', justifyContent: 'space-between', alignItems: 'center',
             marginTop: '20px', paddingTop: '16px', borderTop: '1px solid #f1f5f9',
-            flexWrap: 'wrap', gap: '12px', fontSize: '12.5px', color: '#64748b'
-          }}>
-            <div>
-              Showing 1 to {Math.min(7, filteredEvents.length)} of {events.length} events
+            flexWrap: 'wrap', gap: '12px', fontSize: '12.5px', color: '#64748b' }}>
+            <div> Showing 1 to {Math.min(7, filteredEvents.length)} of {events.length} events
             </div>
 
             <div style={{ display: 'flex', gap: '6px' }}>
               <button style={{ width: '28px', height: '28px', borderRadius: '6px', border: '1px solid #e2e8f0', background: '#ffffff', color: '#64748b', cursor: 'pointer' }}>&lt;</button>
-              <button style={{ width: '28px', height: '28px', borderRadius: '6px', border: 'none', background: '#2563eb', color: '#ffffff', fontWeight: 800, cursor: 'pointer' }}>1</button>
+              <button style={{ width: '28px', height: '28px', borderRadius: '6px', border: 'none', background: '#2563eb', color: '#ffffff', fontWeight: 600, cursor: 'pointer' }}>1</button>
               <button style={{ width: '28px', height: '28px', borderRadius: '6px', border: '1px solid #e2e8f0', background: '#ffffff', color: '#64748b', cursor: 'pointer' }}>2</button>
               <button style={{ width: '28px', height: '28px', borderRadius: '6px', border: '1px solid #e2e8f0', background: '#ffffff', color: '#64748b', cursor: 'pointer' }}>3</button>
               <span style={{ display: 'flex', alignItems: 'center', padding: '0 4px', color: '#94a3b8' }}>...</span>
@@ -978,13 +902,12 @@ export default function EventManager() {
 
           <div style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0', padding: '22px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ fontSize: '15px', fontWeight: 800, margin: 0, color: '#0f172a' }}>
-                Event Analytics <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 500 }}>(All Time)</span>
+              <h3 style={{ fontSize: '15px', fontWeight: 600, margin: 0, color: '#0f172a' }}> Event Analytics <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 500 }}>(All Time)</span>
               </h3>
               <select
                 value={analyticsTimeframe}
                 onChange={e => setAnalyticsTimeframe(e.target.value)}
-                style={{ fontSize: '11.5px', fontWeight: 700, border: '1px solid #cbd5e1', borderRadius: '8px', padding: '3px 8px', outline: 'none' }}
+                style={{ fontSize: '11.5px', fontWeight: 500, border: '1px solid #cbd5e1', borderRadius: '8px', padding: '3px 8px', outline: 'none' }}
               >
                 <option value="This Year">This Year</option>
                 <option value="This Month">This Month</option>
@@ -996,9 +919,8 @@ export default function EventManager() {
               <Doughnut data={donutData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }} />
               <div style={{
                 position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
-                alignItems: 'center', justifyContent: 'center', pointerEvents: 'none'
-              }}>
-                <span style={{ fontSize: '22px', fontWeight: 900, color: '#0f172a', lineHeight: 1 }}>{kpiStats.totalEvents}</span>
+                alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
+                <span style={{ fontSize: '22px', fontWeight: 600, color: '#0f172a', lineHeight: 1 }}>{kpiStats.totalEvents}</span>
                 <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600, marginTop: '2px' }}>Total</span>
               </div>
             </div>
@@ -1008,41 +930,38 @@ export default function EventManager() {
                 <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569' }}>
                   <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#10b981' }} /> Live Events
                 </span>
-                <span style={{ fontWeight: 700, color: '#0f172a' }}>{kpiStats.liveCount} ({donutData.percents.livePercent}%)</span>
+                <span style={{ fontWeight: 500, color: '#0f172a' }}>{kpiStats.liveCount} ({donutData.percents.livePercent}%)</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569' }}>
                   <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#f59e0b' }} /> Upcoming
                 </span>
-                <span style={{ fontWeight: 700, color: '#0f172a' }}>{kpiStats.upcomingCount} ({donutData.percents.upcomingPercent}%)</span>
+                <span style={{ fontWeight: 500, color: '#0f172a' }}>{kpiStats.upcomingCount} ({donutData.percents.upcomingPercent}%)</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569' }}>
                   <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#3b82f6' }} /> Completed
                 </span>
-                <span style={{ fontWeight: 700, color: '#0f172a' }}>{kpiStats.completedCount} ({donutData.percents.completedPercent}%)</span>
+                <span style={{ fontWeight: 500, color: '#0f172a' }}>{kpiStats.completedCount} ({donutData.percents.completedPercent}%)</span>
               </div>
             </div>
           </div>
 
           <div style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0', padding: '22px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ fontSize: '15px', fontWeight: 800, margin: 0, color: '#0f172a' }}>
-                Recent Activity
+              <h3 style={{ fontSize: '15px', fontWeight: 600, margin: 0, color: '#0f172a' }}> Recent Activity
               </h3>
-              <span style={{ fontSize: '12px', color: '#2563eb', fontWeight: 700, cursor: 'pointer' }}>
-                View All
+              <span style={{ fontSize: '12px', color: '#2563eb', fontWeight: 500, cursor: 'pointer' }}> View All
               </span>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
                 <div style={{ width: '30px', height: '30px', borderRadius: '8px', background: '#f5f3ff', color: '#7c3aed', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: '2px' }}>
-                  ⚡
+                  
                 </div>
                 <div>
-                  <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#0f172a', lineHeight: 1.3 }}>
-                    National Speed Typing Championship 2026 started
+                  <div style={{ fontSize: '12.5px', fontWeight: 500, color: '#0f172a', lineHeight: 1.3 }}> National Speed Typing Championship 2026 started
                   </div>
                   <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>10 min ago</div>
                 </div>
@@ -1050,11 +969,10 @@ export default function EventManager() {
 
               <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
                 <div style={{ width: '30px', height: '30px', borderRadius: '8px', background: '#ecfdf5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: '2px' }}>
-                  👥
+                  
                 </div>
                 <div>
-                  <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#0f172a', lineHeight: 1.3 }}>
-                    45 participants joined in Inter Institute Typing Battle
+                  <div style={{ fontSize: '12.5px', fontWeight: 500, color: '#0f172a', lineHeight: 1.3 }}> 45 participants joined in Inter Institute Typing Battle
                   </div>
                   <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>25 min ago</div>
                 </div>
@@ -1062,11 +980,10 @@ export default function EventManager() {
 
               <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
                 <div style={{ width: '30px', height: '30px', borderRadius: '8px', background: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: '2px' }}>
-                  🎯
+                  
                 </div>
                 <div>
-                  <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#0f172a', lineHeight: 1.3 }}>
-                    New top score in Pro Typing League by Aman Verma - 98 WPM
+                  <div style={{ fontSize: '12.5px', fontWeight: 500, color: '#0f172a', lineHeight: 1.3 }}> New top score in Pro Typing League by Aman Verma - 98 WPM
                   </div>
                   <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>1 hour ago</div>
                 </div>
@@ -1075,55 +992,48 @@ export default function EventManager() {
           </div>
 
           <div style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0', padding: '22px' }}>
-            <h3 style={{ fontSize: '15px', fontWeight: 800, margin: '0 0 14px 0', color: '#0f172a' }}>
-              Quick Actions
+            <h3 style={{ fontSize: '15px', fontWeight: 600, margin: '0 0 14px 0', color: '#0f172a' }}> Quick Actions
             </h3>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
               <button
-                type="button"
-                onClick={() => { setEditingEvent(null); setShowModal(true); }}
-                style={{ padding: '12px 6px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', color: '#0f172a', fontSize: '11px', fontWeight: 700, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
+                type="button" onClick={() => { setEditingEvent(null); setShowModal(true); }}
+                style={{ padding: '12px 6px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', color: '#0f172a', fontSize: '11px', fontWeight: 500, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
               >
                 <FiCalendar style={{ color: '#2563eb' }} size={16} /> Create Event
               </button>
 
               <button
-                type="button"
-                onClick={() => navigate('/admin/students')}
-                style={{ padding: '12px 6px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', color: '#0f172a', fontSize: '11px', fontWeight: 700, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
+                type="button" onClick={() => navigate('/admin/students')}
+                style={{ padding: '12px 6px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', color: '#0f172a', fontSize: '11px', fontWeight: 500, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
               >
                 <FiUsers style={{ color: '#059669' }} size={16} /> Import Students
               </button>
 
               <button
-                type="button"
-                onClick={() => navigate('/winners')}
-                style={{ padding: '12px 6px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', color: '#0f172a', fontSize: '11px', fontWeight: 700, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
+                type="button" onClick={() => navigate('/winners')}
+                style={{ padding: '12px 6px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', color: '#0f172a', fontSize: '11px', fontWeight: 500, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
               >
                 <FiAward style={{ color: '#d97706' }} size={16} /> Certificates
               </button>
 
               <button
-                type="button"
-                onClick={() => navigate('/admin')}
-                style={{ padding: '12px 6px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', color: '#0f172a', fontSize: '11px', fontWeight: 700, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
+                type="button" onClick={() => navigate('/admin')}
+                style={{ padding: '12px 6px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', color: '#0f172a', fontSize: '11px', fontWeight: 500, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
               >
                 <FiSettings style={{ color: '#7c3aed' }} size={16} /> Settings
               </button>
 
               <button
-                type="button"
-                onClick={() => alert('Announcement broadcast modal.')}
-                style={{ padding: '12px 6px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', color: '#0f172a', fontSize: '11px', fontWeight: 700, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
+                type="button" onClick={() => alert('Announcement broadcast modal.')}
+                style={{ padding: '12px 6px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', color: '#0f172a', fontSize: '11px', fontWeight: 500, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
               >
                 <FiVolume2 style={{ color: '#ea580c' }} size={16} /> Broadcast
               </button>
 
               <button
-                type="button"
-                onClick={handleExportReports}
-                style={{ padding: '12px 6px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', color: '#0f172a', fontSize: '11px', fontWeight: 700, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
+                type="button" onClick={handleExportReports}
+                style={{ padding: '12px 6px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', color: '#0f172a', fontSize: '11px', fontWeight: 500, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
               >
                 <FiDownload style={{ color: '#2563eb' }} size={16} /> Export CSV
               </button>
@@ -1132,33 +1042,26 @@ export default function EventManager() {
 
           <div style={{
             background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0',
-            padding: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center'
-          }}>
+            padding: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
-              <h3 style={{ fontSize: '14px', fontWeight: 800, margin: '0 0 2px 0', color: '#0f172a' }}>
-                Need Help?
+              <h3 style={{ fontSize: '14px', fontWeight: 600, margin: '0 0 2px 0', color: '#0f172a' }}> Need Help?
               </h3>
-              <p style={{ fontSize: '11px', color: '#64748b', margin: '0 0 10px 0' }}>
-                Check our tournament documentation
+              <p style={{ fontSize: '11px', color: '#64748b', margin: '0 0 10px 0' }}> Check our tournament documentation
               </p>
               <button
-                type="button"
-                onClick={() => alert('Z Typers Tournament Management Documentation & Help Center')}
+                type="button" onClick={() => alert('Z Typers Tournament Management Documentation & Help Center')}
                 style={{
                   padding: '6px 14px', borderRadius: '8px', background: '#2563eb',
-                  border: 'none', color: '#ffffff', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer'
-                }}
-              >
-                View Docs
+                  border: 'none', color: '#ffffff', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer' }}
+              > View Docs
               </button>
             </div>
 
             <div style={{
               width: '46px', height: '46px', borderRadius: '50%',
               background: '#e0e7ff', color: '#4338ca', fontSize: '24px',
-              display: 'flex', alignItems: 'center', justifyContent: 'center'
-            }}>
-              🎧
+              display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              
             </div>
           </div>
 

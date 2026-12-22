@@ -21,8 +21,7 @@ ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, T
 
 const CHART_COLORS = [
   '#4f46e5', '#2563eb', '#10b981', '#f59e0b', '#ef4444', 
-  '#8b5cf6', '#06b6d4', '#f97316', '#ec4899', '#14b8a6'
-];
+  '#8b5cf6', '#06b6d4', '#f97316', '#ec4899', '#14b8a6' ];
 
 export default function LiveDashboard() {
   const navigate = useNavigate();
@@ -130,11 +129,11 @@ export default function LiveDashboard() {
       return [...participants].sort((a, b) => (b.score || b.wpm || 0) - (a.score || a.wpm || 0));
     }
     return [
-      { id: 'p1', name: 'Aman Verma', studentId: 'ZT-101', wpm: 78, accuracy: 98, progress: 85, score: 764, avatar: '👨‍💼' },
-      { id: 'p2', name: 'Priya Singh', studentId: 'ZT-102', wpm: 72, accuracy: 97, progress: 80, score: 698, avatar: '👩‍💼' },
-      { id: 'p3', name: 'Rahul Sharma', studentId: 'ZT-103', wpm: 68, accuracy: 96, progress: 75, score: 652, avatar: '👨‍💻' },
-      { id: 'p4', name: 'Sneha Gupta', studentId: 'ZT-104', wpm: 62, accuracy: 95, progress: 70, score: 589, avatar: '👩‍🎓' },
-      { id: 'p5', name: 'Vikash Yadav', studentId: 'ZT-105', wpm: 58, accuracy: 94, progress: 65, score: 545, avatar: '👨‍🎓' },
+      { id: 'p1', name: 'Aman Verma', studentId: 'ZT-101', wpm: 78, accuracy: 98, progress: 85, score: 764, avatar: 'S' },
+      { id: 'p2', name: 'Priya Singh', studentId: 'ZT-102', wpm: 72, accuracy: 97, progress: 80, score: 698, avatar: 'S' },
+      { id: 'p3', name: 'Rahul Sharma', studentId: 'ZT-103', wpm: 68, accuracy: 96, progress: 75, score: 652, avatar: 'S' },
+      { id: 'p4', name: 'Sneha Gupta', studentId: 'ZT-104', wpm: 62, accuracy: 95, progress: 70, score: 589, avatar: 'S' },
+      { id: 'p5', name: 'Vikash Yadav', studentId: 'ZT-105', wpm: 58, accuracy: 94, progress: 65, score: 545, avatar: 'S' },
     ];
   }, [participants]);
 
@@ -240,8 +239,7 @@ export default function LiveDashboard() {
         bodyColor: '#ffffff',
         displayColors: false,
         callbacks: {
-          label: (ctx) => `${ctx.dataset.label}: ${ctx.raw}`
-        }
+          label: (ctx) => `${ctx.dataset.label}: ${ctx.raw}` }
       }
     },
     scales: {
@@ -283,8 +281,7 @@ export default function LiveDashboard() {
       {/* ══════════════ 1. TOP MAIN HEADER ══════════════ */}
       <div style={{
         display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-        marginBottom: '24px', flexWrap: 'wrap', gap: '16px'
-      }}>
+        marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <div style={{
             width: '42px', height: '42px', borderRadius: '12px',
@@ -294,11 +291,9 @@ export default function LiveDashboard() {
             <FiRadio size={22} className="live-pulse" />
           </div>
           <div>
-            <h1 style={{ fontSize: '22px', fontWeight: 800, margin: 0, letterSpacing: '-0.02em', color: '#0f172a' }}>
-              Live Dashboard
+            <h1 style={{ fontSize: '22px', fontWeight: 600, margin: 0, letterSpacing: '-0.02em', color: '#0f172a' }}> Live Dashboard
             </h1>
-            <p style={{ fontSize: '13px', color: '#64748b', margin: '2px 0 0 0', fontWeight: 500 }}>
-              Real-time overview of all ongoing tournaments and activities
+            <p style={{ fontSize: '13px', color: '#64748b', margin: '2px 0 0 0', fontWeight: 500 }}> Real-time overview of all ongoing tournaments and activities
             </p>
           </div>
         </div>
@@ -315,11 +310,10 @@ export default function LiveDashboard() {
             </div>
             <span style={{
               position: 'absolute', top: '-4px', right: '-4px',
-              background: '#ef4444', color: '#ffffff', fontSize: '10px', fontWeight: 800,
+              background: '#ef4444', color: '#ffffff', fontSize: '10px', fontWeight: 600,
               width: '16px', height: '16px', borderRadius: '50%',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}>
-              8
+            }}> 8
             </span>
           </div>
 
@@ -338,8 +332,7 @@ export default function LiveDashboard() {
       {/* ══════════════ 2. TOP METRIC KPI CARDS (5 Cards) ══════════════ */}
       <div style={{
         display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-        gap: '16px', marginBottom: '24px'
-      }}>
+        gap: '16px', marginBottom: '24px' }}>
         {/* Card 1: Live Tournaments */}
         <div style={{ background: '#ffffff', borderRadius: '16px', padding: '18px 20px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '14px' }}>
           <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'rgba(124, 58, 237, 0.08)', color: '#7c3aed', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -347,7 +340,7 @@ export default function LiveDashboard() {
           </div>
           <div>
             <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>Live Tournaments</div>
-            <div style={{ fontSize: '22px', fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>{activeTournamentsCount}</div>
+            <div style={{ fontSize: '22px', fontWeight: 600, color: '#0f172a', lineHeight: 1.2 }}>{activeTournamentsCount}</div>
             <div style={{ fontSize: '11px', fontWeight: 600, color: '#7c3aed', marginTop: '2px' }}>Currently Running</div>
           </div>
         </div>
@@ -359,7 +352,7 @@ export default function LiveDashboard() {
           </div>
           <div>
             <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>Participants Online</div>
-            <div style={{ fontSize: '22px', fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>{totalParticipantsOnline}</div>
+            <div style={{ fontSize: '22px', fontWeight: 600, color: '#0f172a', lineHeight: 1.2 }}>{totalParticipantsOnline}</div>
             <div style={{ fontSize: '11px', fontWeight: 600, color: '#10b981', marginTop: '2px' }}>Across all events</div>
           </div>
         </div>
@@ -371,7 +364,7 @@ export default function LiveDashboard() {
           </div>
           <div>
             <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>Tests Completed</div>
-            <div style={{ fontSize: '22px', fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>{testsCompletedToday}</div>
+            <div style={{ fontSize: '22px', fontWeight: 600, color: '#0f172a', lineHeight: 1.2 }}>{testsCompletedToday}</div>
             <div style={{ fontSize: '11px', fontWeight: 600, color: '#2563eb', marginTop: '2px' }}>Today</div>
           </div>
         </div>
@@ -383,7 +376,7 @@ export default function LiveDashboard() {
           </div>
           <div>
             <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>Avg WPM (Live)</div>
-            <div style={{ fontSize: '22px', fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>{avgWpm}</div>
+            <div style={{ fontSize: '22px', fontWeight: 600, color: '#0f172a', lineHeight: 1.2 }}>{avgWpm}</div>
             <div style={{ fontSize: '11px', fontWeight: 600, color: '#f59e0b', marginTop: '2px' }}>Overall Average</div>
           </div>
         </div>
@@ -395,7 +388,7 @@ export default function LiveDashboard() {
           </div>
           <div>
             <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>Accuracy (Live)</div>
-            <div style={{ fontSize: '22px', fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>{avgAccuracy}%</div>
+            <div style={{ fontSize: '22px', fontWeight: 600, color: '#0f172a', lineHeight: 1.2 }}>{avgAccuracy}%</div>
             <div style={{ fontSize: '11px', fontWeight: 600, color: '#10b981', marginTop: '2px' }}>Overall Accuracy</div>
           </div>
         </div>
@@ -411,18 +404,15 @@ export default function LiveDashboard() {
           <div style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0', padding: '24px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '18px' }}>
               <div>
-                <div style={{ fontSize: '12px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '6px' }}>
-                  Live Event
+                <div style={{ fontSize: '12px', fontWeight: 500, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '6px' }}> Live Event
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <span style={{
-                    background: '#ede9fe', color: '#6d28d9', fontSize: '11.5px', fontWeight: 800,
-                    padding: '3px 10px', borderRadius: '9999px', display: 'inline-flex', alignItems: 'center', gap: '4px'
-                  }}>
-                    <span className="live-pulse" style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#6d28d9' }} />
-                    LIVE
+                    background: '#ede9fe', color: '#6d28d9', fontSize: '11.5px', fontWeight: 600,
+                    padding: '3px 10px', borderRadius: '9999px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    <span className="live-pulse" style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#6d28d9' }} /> LIVE
                   </span>
-                  <h2 style={{ fontSize: '17px', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+                  <h2 style={{ fontSize: '17px', fontWeight: 600, color: '#0f172a', margin: 0 }}>
                     {settings?.competitionTitle || 'National Speed Typing Championship 2026'}
                   </h2>
                 </div>
@@ -431,13 +421,11 @@ export default function LiveDashboard() {
               {/* Time Left Badge */}
               <div style={{
                 background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '10px',
-                padding: '6px 14px', textAlign: 'center'
-              }}>
-                <div style={{ fontSize: '15px', fontWeight: 900, color: '#059669', fontFamily: 'var(--font-mono)' }}>
+                padding: '6px 14px', textAlign: 'center' }}>
+                <div style={{ fontSize: '15px', fontWeight: 600, color: '#059669', fontFamily: 'var(--font-mono)' }}>
                   {timeRemaining > 0 ? formatMinutesSeconds(timeRemaining) : '06:14'}
                 </div>
-                <div style={{ fontSize: '10px', fontWeight: 700, color: '#10b981', marginTop: '1px' }}>
-                  Time Left
+                <div style={{ fontSize: '10px', fontWeight: 500, color: '#10b981', marginTop: '1px' }}> Time Left
                 </div>
               </div>
             </div>
@@ -452,25 +440,22 @@ export default function LiveDashboard() {
                 <div style={{
                   width: '68%',
                   background: 'linear-gradient(90deg, #4f46e5 0%, #7c3aed 100%)',
-                  borderRadius: '9999px'
-                }} />
+                  borderRadius: '9999px' }} />
               </div>
-              <div style={{ textAlign: 'right', fontSize: '11px', fontWeight: 700, color: '#64748b', marginTop: '4px' }}>
-                68%
+              <div style={{ textAlign: 'right', fontSize: '11px', fontWeight: 500, color: '#64748b', marginTop: '4px' }}> 68%
               </div>
             </div>
 
             {/* Metadata strip */}
             <div style={{
               display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-              paddingTop: '16px', borderTop: '1px solid #f1f5f9', flexWrap: 'wrap', gap: '14px'
-            }}>
+              paddingTop: '16px', borderTop: '1px solid #f1f5f9', flexWrap: 'wrap', gap: '14px' }}>
               <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap' }}>
                 <div>
                   <div style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
                     <FiClock size={12} /> Duration
                   </div>
-                  <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
+                  <div style={{ fontSize: '13px', fontWeight: 500, color: '#0f172a' }}>
                     {settings?.duration ? `${Math.round(settings.duration / 60)} Min` : '10 Min'}
                   </div>
                 </div>
@@ -479,7 +464,7 @@ export default function LiveDashboard() {
                   <div style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
                     <FiBarChart2 size={12} /> Difficulty
                   </div>
-                  <div style={{ fontSize: '13px', fontWeight: 700, color: '#f59e0b', textTransform: 'capitalize' }}>
+                  <div style={{ fontSize: '13px', fontWeight: 500, color: '#f59e0b', textTransform: 'capitalize' }}>
                     {settings?.difficulty || 'Medium'}
                   </div>
                 </div>
@@ -488,8 +473,7 @@ export default function LiveDashboard() {
                   <div style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
                     <FiFileText size={12} /> Type
                   </div>
-                  <div style={{ fontSize: '13px', fontWeight: 700, color: '#2563eb' }}>
-                    English
+                  <div style={{ fontSize: '13px', fontWeight: 500, color: '#2563eb' }}> English
                   </div>
                 </div>
 
@@ -497,19 +481,16 @@ export default function LiveDashboard() {
                   <div style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
                     <FiPlay size={12} /> Started At
                   </div>
-                  <div style={{ fontSize: '13px', fontWeight: 700, color: '#7c3aed' }}>
-                    09:30 AM
+                  <div style={{ fontSize: '13px', fontWeight: 500, color: '#7c3aed' }}> 09:30 AM
                   </div>
                 </div>
               </div>
 
               <Link
-                to="/live"
-                style={{
+                to="/live" style={{
                   background: '#4f46e5', color: '#ffffff', padding: '10px 18px', borderRadius: '12px',
-                  fontSize: '13.5px', fontWeight: 700, textDecoration: 'none', display: 'inline-flex',
-                  alignItems: 'center', gap: '8px', boxShadow: '0 4px 12px rgba(79, 70, 229, 0.25)'
-                }}
+                  fontSize: '13.5px', fontWeight: 500, textDecoration: 'none', display: 'inline-flex',
+                  alignItems: 'center', gap: '8px', boxShadow: '0 4px 12px rgba(79, 70, 229, 0.25)' }}
               >
                 <FiBarChart2 size={16} /> View Live Rankings
               </Link>
@@ -522,13 +503,11 @@ export default function LiveDashboard() {
             {/* Chart 1: WPM Performance (Live) */}
             <div style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0', padding: '20px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                <h3 style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', margin: 0 }}>
-                  WPM Performance (Live)
+                <h3 style={{ fontSize: '14px', fontWeight: 600, color: '#0f172a', margin: 0 }}> WPM Performance (Live)
                 </h3>
                 <span style={{
-                  background: '#4f46e5', color: '#ffffff', fontSize: '11.5px', fontWeight: 800,
-                  padding: '2px 8px', borderRadius: '9999px'
-                }}>
+                  background: '#4f46e5', color: '#ffffff', fontSize: '11.5px', fontWeight: 600,
+                  padding: '2px 8px', borderRadius: '9999px' }}>
                   {avgWpm} WPM
                 </span>
               </div>
@@ -540,13 +519,11 @@ export default function LiveDashboard() {
             {/* Chart 2: Accuracy Over Time */}
             <div style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0', padding: '20px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                <h3 style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', margin: 0 }}>
-                  Accuracy Over Time
+                <h3 style={{ fontSize: '14px', fontWeight: 600, color: '#0f172a', margin: 0 }}> Accuracy Over Time
                 </h3>
                 <span style={{
-                  background: '#10b981', color: '#ffffff', fontSize: '11.5px', fontWeight: 800,
-                  padding: '2px 8px', borderRadius: '9999px'
-                }}>
+                  background: '#10b981', color: '#ffffff', fontSize: '11.5px', fontWeight: 600,
+                  padding: '2px 8px', borderRadius: '9999px' }}>
                   {avgAccuracy}%
                 </span>
               </div>
@@ -564,11 +541,9 @@ export default function LiveDashboard() {
           {/* Live Participants List */}
           <div style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0', padding: '20px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ fontSize: '15px', fontWeight: 800, color: '#0f172a', margin: 0 }}>
-                Live Participants
+              <h3 style={{ fontSize: '15px', fontWeight: 600, color: '#0f172a', margin: 0 }}> Live Participants
               </h3>
-              <Link to="/live" style={{ fontSize: '12px', fontWeight: 700, color: '#4f46e5', textDecoration: 'none' }}>
-                View All
+              <Link to="/live" style={{ fontSize: '12px', fontWeight: 500, color: '#4f46e5', textDecoration: 'none' }}> View All
               </Link>
             </div>
 
@@ -593,30 +568,28 @@ export default function LiveDashboard() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                       <div style={{
                         width: '24px', height: '24px', borderRadius: '50%',
-                        background: rankBg, color: rankTextColor, fontSize: '11px', fontWeight: 800,
-                        display: 'flex', alignItems: 'center', justifyContent: 'center', border: `1px solid ${rankColor}`
-                      }}>
+                        background: rankBg, color: rankTextColor, fontSize: '11px', fontWeight: 600,
+                        display: 'flex', alignItems: 'center', justifyContent: 'center', border: `1px solid ${rankColor}` }}>
                         {idx + 1}
                       </div>
 
                       <div style={{
                         width: '32px', height: '32px', borderRadius: '50%',
-                        background: '#e0e7ff', color: '#4338ca', fontSize: '13px', fontWeight: 700,
-                        display: 'flex', alignItems: 'center', justifyContent: 'center'
-                      }}>
+                        background: '#e0e7ff', color: '#4338ca', fontSize: '13px', fontWeight: 500,
+                        display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                         {p.avatar || p.name.charAt(0)}
                       </div>
 
-                      <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#0f172a' }}>
+                      <div style={{ fontSize: '13.5px', fontWeight: 500, color: '#0f172a' }}>
                         {p.name}
                       </div>
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                      <span style={{ fontSize: '13.5px', fontWeight: 800, color: '#4f46e5' }}>
+                      <span style={{ fontSize: '13.5px', fontWeight: 600, color: '#4f46e5' }}>
                         {p.wpm || 0} WPM
                       </span>
-                      <span style={{ fontSize: '13px', fontWeight: 700, color: '#10b981' }}>
+                      <span style={{ fontSize: '13px', fontWeight: 500, color: '#10b981' }}>
                         {p.accuracy || 0}%
                       </span>
                     </div>
@@ -629,11 +602,9 @@ export default function LiveDashboard() {
           {/* Recent Activities */}
           <div style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0', padding: '20px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ fontSize: '15px', fontWeight: 800, color: '#0f172a', margin: 0 }}>
-                Recent Activities
+              <h3 style={{ fontSize: '15px', fontWeight: 600, color: '#0f172a', margin: 0 }}> Recent Activities
               </h3>
-              <button type="button" onClick={() => navigate('/admin')} style={{ background: 'none', border: 'none', fontSize: '12px', fontWeight: 700, color: '#4f46e5', cursor: 'pointer' }}>
-                View All
+              <button type="button" onClick={() => navigate('/admin')} style={{ background: 'none', border: 'none', fontSize: '12px', fontWeight: 500, color: '#4f46e5', cursor: 'pointer' }}> View All
               </button>
             </div>
 
@@ -666,11 +637,9 @@ export default function LiveDashboard() {
       {/* ══════════════ 4. BOTTOM SECTION: UPCOMING EVENTS TABLE ══════════════ */}
       <div style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0', padding: '22px 24px', overflow: 'hidden' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
-          <h3 style={{ fontSize: '16px', fontWeight: 800, color: '#0f172a', margin: 0 }}>
-            Upcoming Events
+          <h3 style={{ fontSize: '16px', fontWeight: 600, color: '#0f172a', margin: 0 }}> Upcoming Events
           </h3>
-          <Link to="/events" style={{ fontSize: '12.5px', fontWeight: 700, color: '#4f46e5', textDecoration: 'none' }}>
-            View All
+          <Link to="/events" style={{ fontSize: '12.5px', fontWeight: 500, color: '#4f46e5', textDecoration: 'none' }}> View All
           </Link>
         </div>
 
@@ -688,24 +657,21 @@ export default function LiveDashboard() {
             <tbody>
               {displayUpcomingEvents.map((ev, idx) => (
                 <tr key={ev.id || idx} style={{ borderBottom: '1px solid #f8fafc', transition: 'background 0.15s' }}>
-                  <td style={{ padding: '14px 16px', fontWeight: 700, color: '#0f172a' }}>
+                  <td style={{ padding: '14px 16px', fontWeight: 500, color: '#0f172a' }}>
                     {ev.title}
                   </td>
                   <td style={{ padding: '14px 16px', color: '#475569' }}>
                     {ev.eventDate ? `${ev.eventDate}, ${ev.eventTime || '10:00 AM'}` : '23 Aug 2026, 02:00 PM'}
                   </td>
                   <td style={{ padding: '14px 16px', color: '#475569' }}>
-                    {ev.currentParticipants || 64} / {ev.maxParticipants || 100} 👥
+                    {ev.currentParticipants || 64} / {ev.maxParticipants || 100} 
                   </td>
-                  <td style={{ padding: '14px 16px', fontWeight: 700, color: '#0f172a' }}>
-                    ₹{ev.prize ? ev.prize.toLocaleString('en-IN') : '5,000'}
+                  <td style={{ padding: '14px 16px', fontWeight: 500, color: '#0f172a' }}> ₹{ev.prize ? ev.prize.toLocaleString('en-IN') : '5,000'}
                   </td>
                   <td style={{ padding: '14px 16px' }}>
                     <span style={{
-                      background: '#eff6ff', color: '#2563eb', fontSize: '12px', fontWeight: 700,
-                      padding: '4px 12px', borderRadius: '9999px', border: '1px solid #bfdbfe'
-                    }}>
-                      Upcoming
+                      background: '#eff6ff', color: '#2563eb', fontSize: '12px', fontWeight: 500,
+                      padding: '4px 12px', borderRadius: '9999px', border: '1px solid #bfdbfe' }}> Upcoming
                     </span>
                   </td>
                 </tr>
@@ -730,19 +696,17 @@ export default function LiveDashboard() {
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
               <div>
-                <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+                <h2 style={{ fontSize: '20px', fontWeight: 600, color: '#0f172a', margin: 0 }}>
                   {selectedStudent.name}
                 </h2>
-                <p style={{ fontSize: '13px', color: '#64748b', margin: '3px 0 0 0' }}>
-                  ID: {selectedStudent.studentId || 'ZT-101'}
+                <p style={{ fontSize: '13px', color: '#64748b', margin: '3px 0 0 0' }}> ID: {selectedStudent.studentId || 'ZT-101'}
                 </p>
               </div>
               <button
                 onClick={() => setSelectedStudentId(null)}
                 style={{
                   width: '36px', height: '36px', borderRadius: '50%', border: '1px solid #e2e8f0',
-                  background: '#f8fafc', color: '#64748b', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center'
-                }}
+                  background: '#f8fafc', color: '#64748b', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
               >
                 <FiX size={18} />
               </button>
@@ -752,19 +716,19 @@ export default function LiveDashboard() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '12px', marginBottom: '20px' }}>
               <div style={{ padding: '12px', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
                 <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 600 }}>Current WPM</div>
-                <div style={{ fontSize: '20px', fontWeight: 800, color: '#4f46e5' }}>{selectedStudent.wpm || 0}</div>
+                <div style={{ fontSize: '20px', fontWeight: 600, color: '#4f46e5' }}>{selectedStudent.wpm || 0}</div>
               </div>
               <div style={{ padding: '12px', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
                 <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 600 }}>Accuracy</div>
-                <div style={{ fontSize: '20px', fontWeight: 800, color: '#10b981' }}>{selectedStudent.accuracy || 0}%</div>
+                <div style={{ fontSize: '20px', fontWeight: 600, color: '#10b981' }}>{selectedStudent.accuracy || 0}%</div>
               </div>
               <div style={{ padding: '12px', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
                 <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 600 }}>Total Score</div>
-                <div style={{ fontSize: '20px', fontWeight: 800, color: '#0f172a' }}>{selectedStudent.score || 0}</div>
+                <div style={{ fontSize: '20px', fontWeight: 600, color: '#0f172a' }}>{selectedStudent.score || 0}</div>
               </div>
               <div style={{ padding: '12px', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
                 <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 600 }}>Errors</div>
-                <div style={{ fontSize: '20px', fontWeight: 800, color: '#ef4444' }}>{selectedStudent.mistakes || 0}</div>
+                <div style={{ fontSize: '20px', fontWeight: 600, color: '#ef4444' }}>{selectedStudent.mistakes || 0}</div>
               </div>
             </div>
 
@@ -783,10 +747,8 @@ export default function LiveDashboard() {
               onClick={() => setSelectedStudentId(null)}
               style={{
                 width: '100%', height: '44px', borderRadius: '12px',
-                background: '#4f46e5', color: '#ffffff', fontWeight: 700, fontSize: '14px', border: 'none', cursor: 'pointer'
-              }}
-            >
-              Close Performance Panel
+                background: '#4f46e5', color: '#ffffff', fontWeight: 500, fontSize: '14px', border: 'none', cursor: 'pointer' }}
+            > Close Performance Panel
             </button>
           </div>
         </div>

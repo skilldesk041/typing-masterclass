@@ -258,7 +258,7 @@ export default function WinnerManager() {
             });
             await addDoc(collection(db, 'adminLogs'), auditLog);
 
-            setMsg({ type: 'success', text: '🎉 Official winners published to the Public Hall of Fame!' });
+            setMsg({ type: 'success', text: ' Official winners published to the Public Hall of Fame!' });
         } catch (err) {
             setMsg({ type: 'error', text: 'Publishing error: ' + err.message });
         }
@@ -312,16 +312,15 @@ export default function WinnerManager() {
             <div className="page-header" style={{ marginBottom: '24px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
                     <div>
-                        <h1 className="page-title">🏆 Official Winner Selection & Publishing</h1>
+                        <h1 className="page-title"> Official Winner Selection & Publishing</h1>
                         <p className="page-subtitle">Adjudicate rankings, assign authorized prize allocations, and publish certified champions to the Hall of Fame</p>
                     </div>
                     {isPublished ? (
-                        <span style={{ padding: '6px 14px', borderRadius: 'var(--radius-full)', background: 'rgba(16,185,129,0.15)', color: 'var(--accent-success)', fontWeight: 800, fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <span style={{ padding: '6px 14px', borderRadius: 'var(--radius-full)', background: 'rgba(16,185,129,0.15)', color: 'var(--accent-success)', fontWeight: 600, fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <FiCheck /> Official Winners Published
                         </span>
                     ) : (
-                        <span style={{ padding: '6px 14px', borderRadius: 'var(--radius-full)', background: 'rgba(245,158,11,0.15)', color: 'var(--accent-warning)', fontWeight: 800, fontSize: '13px' }}>
-                            Draft Selection Mode
+                        <span style={{ padding: '6px 14px', borderRadius: 'var(--radius-full)', background: 'rgba(245,158,11,0.15)', color: 'var(--accent-warning)', fontWeight: 600, fontSize: '13px' }}> Draft Selection Mode
                         </span>
                     )}
                 </div>
@@ -330,7 +329,7 @@ export default function WinnerManager() {
             {/* Notification alert */}
             {msg.text && (
                 <div style={{
-                    padding: '12px 18px', borderRadius: 'var(--radius-md)', marginBottom: '20px', fontSize: '13px', fontWeight: 700,
+                    padding: '12px 18px', borderRadius: 'var(--radius-md)', marginBottom: '20px', fontSize: '13px', fontWeight: 500,
                     background: msg.type === 'error' ? 'rgba(239,68,68,0.1)' : 'rgba(16,185,129,0.1)',
                     border: msg.type === 'error' ? '1px solid rgba(239,68,68,0.3)' : '1px solid rgba(16,185,129,0.3)',
                     color: msg.type === 'error' ? 'var(--accent-danger)' : 'var(--accent-success)',
@@ -342,10 +341,9 @@ export default function WinnerManager() {
             {/* Tournament Selector Bar */}
             <div className="glass-card" style={{ padding: '18px 24px', marginBottom: '24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flex: 1, minWidth: '260px' }}>
-                    <label style={{ fontWeight: 800, fontSize: '13px' }}>Tournament:</label>
+                    <label style={{ fontWeight: 600, fontSize: '13px' }}>Tournament:</label>
                     <select
-                        className="input"
-                        style={{ flex: 1 }}
+                        className="input" style={{ flex: 1 }}
                         value={selectedCompId}
                         onChange={e => setSelectedCompId(e.target.value)}>
                         {competitions.map(c => (
@@ -357,11 +355,9 @@ export default function WinnerManager() {
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <label style={{ fontWeight: 700, fontSize: '12px', whiteSpace: 'nowrap' }}>📅 Payout Date:</label>
+                    <label style={{ fontWeight: 500, fontSize: '12px', whiteSpace: 'nowrap' }}> Payout Date:</label>
                     <input
-                        type="date"
-                        className="input"
-                        style={{ padding: '6px 10px', fontSize: '12px' }}
+                        type="date" className="input" style={{ padding: '6px 10px', fontSize: '12px' }}
                         value={payoutDate}
                         onChange={e => setPayoutDate(e.target.value)}
                         disabled={isPublished}
@@ -374,15 +370,13 @@ export default function WinnerManager() {
                             <button
                                 onClick={handleAutoSelectTopWinners}
                                 disabled={processing || participants.length === 0}
-                                className="btn btn-secondary btn-sm"
-                                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                className="btn btn-secondary btn-sm" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                                 <FiAward /> Auto-Select Podium
                             </button>
                             <button
                                 onClick={handlePublishWinners}
                                 disabled={processing || winners.length === 0}
-                                className="btn btn-primary btn-sm"
-                                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'var(--accent-success)' }}>
+                                className="btn btn-primary btn-sm" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'var(--accent-success)' }}>
                                 <FiCheck /> Publish to Hall of Fame
                             </button>
                         </>
@@ -390,8 +384,7 @@ export default function WinnerManager() {
                         <button
                             onClick={handleUnpublishWinners}
                             disabled={processing}
-                            className="btn btn-secondary btn-sm"
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--accent-danger)' }}>
+                            className="btn btn-secondary btn-sm" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--accent-danger)' }}>
                             <FiEyeOff /> Unpublish Winners
                         </button>
                     )}
@@ -403,7 +396,7 @@ export default function WinnerManager() {
 
                 {/* ═══ LEFT: FINAL RANKINGS & SELECTION ═══ */}
                 <div className="glass-card" style={{ padding: '24px' }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '16px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '16px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <FiAward /> 1. Final Participant Standings
                     </h3>
 
@@ -422,8 +415,7 @@ export default function WinnerManager() {
                             <tbody>
                                 {participants.length === 0 ? (
                                     <tr>
-                                        <td colSpan="6" style={{ textAlign: 'center', padding: '20px', color: 'var(--text-muted)' }}>
-                                            No participant runs recorded for this tournament.
+                                        <td colSpan="6" style={{ textAlign: 'center', padding: '20px', color: 'var(--text-muted)' }}> No participant runs recorded for this tournament.
                                         </td>
                                     </tr>
                                 ) : (
@@ -431,28 +423,26 @@ export default function WinnerManager() {
                                         const isAlreadySelected = winners.some(w => (w.studentId === p.studentId || w.studentId === p.id) && w.rank === p.rank);
                                         return (
                                             <tr key={p.id}>
-                                                <td style={{ fontWeight: 800 }}>
-                                                    {p.rank === 1 ? '🥇 1st' : p.rank === 2 ? '🥈 2nd' : p.rank === 3 ? '🥉 3rd' : `#${p.rank}`}
+                                                <td style={{ fontWeight: 600 }}>
+                                                    {p.rank === 1 ? '#1 1st' : p.rank === 2 ? '#2 2nd' : p.rank === 3 ? '#3 3rd' : `#${p.rank}`}
                                                 </td>
                                                 <td>
-                                                    <div style={{ fontWeight: 700 }}>{p.name}</div>
+                                                    <div style={{ fontWeight: 500 }}>{p.name}</div>
                                                     <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>{p.accuracy}% Acc</div>
                                                 </td>
-                                                <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--accent-primary)' }}>{p.wpm}</td>
-                                                <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, color: 'var(--rank-gold)' }}>{p.score}</td>
-                                                <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, color: p.prize > 0 ? 'var(--accent-success)' : 'var(--text-muted)' }}>
+                                                <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 500, color: 'var(--accent-primary)' }}>{p.wpm}</td>
+                                                <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--rank-gold)' }}>{p.score}</td>
+                                                <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: p.prize > 0 ? 'var(--accent-success)' : 'var(--text-muted)' }}>
                                                     {p.prize > 0 ? `₹${p.prize}` : '₹0'}
                                                 </td>
                                                 <td>
                                                     {isAlreadySelected ? (
-                                                        <span style={{ fontSize: '11px', color: 'var(--accent-success)', fontWeight: 800 }}>✓ Selected</span>
+                                                        <span style={{ fontSize: '11px', color: 'var(--accent-success)', fontWeight: 600 }}>✓ Selected</span>
                                                     ) : (
                                                         <button
                                                             onClick={() => handleSelectWinner(p)}
                                                             disabled={processing || isPublished}
-                                                            className="btn btn-secondary btn-sm"
-                                                            style={{ fontSize: '11px', padding: '4px 8px' }}>
-                                                            Select Winner
+                                                            className="btn btn-secondary btn-sm" style={{ fontSize: '11px', padding: '4px 8px' }}> Select Winner
                                                         </button>
                                                     )}
                                                 </td>
@@ -467,36 +457,32 @@ export default function WinnerManager() {
 
                 {/* ═══ RIGHT: OFFICIAL WINNERS & PAYOUTS ═══ */}
                 <div className="glass-card" style={{ padding: '24px' }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '16px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '16px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <FiShield /> 2. Official Winner Records & Payouts ({winners.length})
                     </h3>
 
                     {winners.length === 0 ? (
-                        <div style={{ textAlign: 'center', padding: '36px 16px', color: 'var(--text-muted)', fontSize: '13px' }}>
-                            No winners selected yet. Click "Select Winner" or "Auto-Select Podium" to assign official winners.
+                        <div style={{ textAlign: 'center', padding: '36px 16px', color: 'var(--text-muted)', fontSize: '13px' }}> No winners selected yet. Click "Select Winner" or "Auto-Select Podium" to assign official winners.
                         </div>
                     ) : (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                             {winners.map(w => (
                                 <div key={w.id} style={{
                                     padding: '14px 16px', borderRadius: 'var(--radius-md)', background: 'var(--bg-input)',
-                                    border: '1px solid var(--bg-glass-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px'
-                                }}>
+                                    border: '1px solid var(--bg-glass-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                                     <div>
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                            <span style={{ fontSize: '16px' }}>{w.rank === 1 ? '🥇' : w.rank === 2 ? '🥈' : '🥉'}</span>
-                                            <span style={{ fontWeight: 800, fontSize: '14px' }}>{w.name || w.studentNameSnapshot}</span>
-                                            <span style={{ fontSize: '11px', color: 'var(--accent-primary)', fontWeight: 700 }}>({w.wpm} WPM)</span>
+                                            <span style={{ fontSize: '16px' }}>{w.rank === 1 ? '#1' : w.rank === 2 ? '#2' : '#3'}</span>
+                                            <span style={{ fontWeight: 600, fontSize: '14px' }}>{w.name || w.studentNameSnapshot}</span>
+                                            <span style={{ fontSize: '11px', color: 'var(--accent-primary)', fontWeight: 500 }}>({w.wpm} WPM)</span>
                                         </div>
-                                        <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                                            Certificate: <strong>{w.certificateId || 'Pending'}</strong> • Prize: <strong style={{ color: 'var(--accent-success)' }}>₹{w.prize}</strong>
+                                        <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}> Certificate: <strong>{w.certificateId || 'Pending'}</strong> • Prize: <strong style={{ color: 'var(--accent-success)' }}>₹{w.prize}</strong>
                                         </div>
                                     </div>
 
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                         <select
-                                            className="input input-sm"
-                                            style={{ fontSize: '11px', width: '110px' }}
+                                            className="input input-sm" style={{ fontSize: '11px', width: '110px' }}
                                             value={w.paymentStatus || 'pending'}
                                             onChange={e => handleUpdatePaymentStatus(w.id, e.target.value)}>
                                             <option value="pending">Pending</option>

@@ -206,6 +206,7 @@ export default function AdminProfile() {
                 activeGateway,
                 paymentMode,
                 paymentConfigured: isConfigured,
+                razorpayKeyId: activeGateway === 'razorpay' ? razorpayKeyId.trim() : '',
             });
 
             setPaymentMsg({ type: 'success', text: 'Payment settings saved securely!' });
@@ -262,18 +263,18 @@ export default function AdminProfile() {
     return (
         <div className="page-container fade-in">
             <div style={{ marginBottom: '32px' }}>
-                <h1 className="page-title">👤 Admin Profile</h1>
+                <h1 className="page-title"> Admin Profile</h1>
                 <p className="page-subtitle">Manage your account, security, branding, and payment settings</p>
             </div>
 
             {/* Tab Navigation */}
-            <div style={{ display: 'flex', gap: '4px', marginBottom: '24px', background: 'var(--bg-glass)', padding: '4px', borderRadius: 'var(--radius-lg)', border: '1px solid var(--bg-glass-border)', maxWidth: '600px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: '4px', marginBottom: '24px', background: 'var(--bg-secondary)', padding: '4px', borderRadius: 'var(--radius-lg)', border: '1px solid var(--bg-glass-border)', maxWidth: '600px', flexWrap: 'wrap' }}>
                 {tabs.map(t => (
                     <button key={t.id} onClick={() => setActiveTab(t.id)}
                         style={{
                             flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
                             padding: '12px 16px', borderRadius: 'var(--radius-md)', border: 'none', cursor: 'pointer',
-                            fontWeight: 700, fontSize: '13px', transition: 'all 0.2s ease', minWidth: '100px',
+                            fontWeight: 500, fontSize: '13px', transition: 'all 0.2s ease', minWidth: '100px',
                             background: activeTab === t.id ? 'var(--accent-gradient)' : 'transparent',
                             color: activeTab === t.id ? '#fff' : 'var(--text-secondary)',
                         }}>
@@ -285,7 +286,7 @@ export default function AdminProfile() {
             {/* =================== PROFILE TAB =================== */}
             {activeTab === 'profile' && (
                 <div className="glass-card" style={{ maxWidth: '600px', padding: '32px' }}>
-                    <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 500, marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '10px' }}>
                         <FiEdit3 /> Basic Information
                     </h2>
 
@@ -326,7 +327,7 @@ export default function AdminProfile() {
             {/* =================== SECURITY TAB =================== */}
             {activeTab === 'security' && (
                 <div className="glass-card" style={{ maxWidth: '600px', padding: '32px' }}>
-                    <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 500, marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '10px' }}>
                         <FiShield /> Change Password
                     </h2>
 
@@ -365,7 +366,7 @@ export default function AdminProfile() {
             {/* =================== BRANDING TAB =================== */}
             {activeTab === 'branding' && (
                 <div className="glass-card" style={{ maxWidth: '600px', padding: '32px' }}>
-                    <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 500, marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '10px' }}>
                         <FiDroplet /> Institute Branding
                     </h2>
 
@@ -391,11 +392,11 @@ export default function AdminProfile() {
                     </div>
 
                     <div style={{ padding: '20px', borderRadius: 'var(--radius-lg)', marginBottom: '20px', background: `${accentColor}10`, border: `2px solid ${accentColor}30` }}>
-                        <div style={{ fontWeight: 700, marginBottom: '8px', color: accentColor }}>Preview</div>
+                        <div style={{ fontWeight: 500, marginBottom: '8px', color: accentColor }}>Preview</div>
                         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                            <span style={{ padding: '6px 14px', borderRadius: 'var(--radius-full)', background: accentColor, color: '#fff', fontSize: '12px', fontWeight: 700 }}>Primary Button</span>
-                            <span style={{ padding: '6px 14px', borderRadius: 'var(--radius-full)', background: `${accentColor}15`, color: accentColor, fontSize: '12px', fontWeight: 700, border: `1px solid ${accentColor}30` }}>Secondary</span>
-                            <span style={{ padding: '6px 14px', borderRadius: 'var(--radius-full)', background: 'var(--bg-input)', fontSize: '12px', fontWeight: 700, color: accentColor }}>Badge</span>
+                            <span style={{ padding: '6px 14px', borderRadius: 'var(--radius-full)', background: accentColor, color: '#fff', fontSize: '12px', fontWeight: 500 }}>Primary Button</span>
+                            <span style={{ padding: '6px 14px', borderRadius: 'var(--radius-full)', background: `${accentColor}15`, color: accentColor, fontSize: '12px', fontWeight: 500, border: `1px solid ${accentColor}30` }}>Secondary</span>
+                            <span style={{ padding: '6px 14px', borderRadius: 'var(--radius-full)', background: 'var(--bg-input)', fontSize: '12px', fontWeight: 500, color: accentColor }}>Badge</span>
                         </div>
                     </div>
 
@@ -425,11 +426,10 @@ export default function AdminProfile() {
             {/* =================== PAYMENT TAB =================== */}
             {activeTab === 'payment' && (
                 <div className="glass-card" style={{ maxWidth: '600px', padding: '32px' }}>
-                    <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 500, marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '10px' }}>
                         <FiCreditCard /> Payment Gateway Settings
                     </h2>
-                    <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginBottom: '24px' }}>
-                        Configure your Razorpay credentials securely. These keys are stored in your institute's private settings in Firebase.
+                    <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginBottom: '24px' }}> Configure your Razorpay credentials securely. These keys are stored in your institute's private settings in Firebase.
                     </p>
 
                     {/* Security notice */}
@@ -440,9 +440,8 @@ export default function AdminProfile() {
                     }}>
                         <FiShield size={18} style={{ color: 'var(--accent-primary)', flexShrink: 0, marginTop: '2px' }} />
                         <div>
-                            <div style={{ fontWeight: 700, fontSize: '13px', color: 'var(--accent-primary)', marginBottom: '4px' }}>🔒 Secure Storage</div>
-                            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                                Your API keys are stored in a secure Firestore subcollection linked to your institute ID. Only authenticated admins can access them.
+                            <div style={{ fontWeight: 500, fontSize: '13px', color: 'var(--accent-primary)', marginBottom: '4px' }}> Secure Storage</div>
+                            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.5 }}> Your API keys are stored in a secure Firestore subcollection linked to your institute ID. Only authenticated admins can access them.
                             </div>
                         </div>
                     </div>
@@ -451,10 +450,10 @@ export default function AdminProfile() {
                     <div className="form-group">
                         <label className="input-label">Select Payment Gateway</label>
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(100px, 1fr))', gap: '8px' }}>
-                            {[{ id: 'razorpay', label: '💳 Razorpay', desc: 'India' },
-                            { id: 'stripe', label: '🌍 Stripe', desc: 'Global' },
-                            { id: 'cashfree', label: '💰 Cashfree', desc: 'India' },
-                            { id: 'payu', label: '🏦 PayU', desc: 'India' }].map(g => (
+                            {[{ id: 'razorpay', label: ' Razorpay', desc: 'India' },
+                            { id: 'stripe', label: ' Stripe', desc: 'Global' },
+                            { id: 'cashfree', label: ' Cashfree', desc: 'India' },
+                            { id: 'payu', label: ' PayU', desc: 'India' }].map(g => (
                                 <button key={g.id} onClick={() => setActiveGateway(g.id)}
                                     style={{
                                         padding: '14px', borderRadius: 'var(--radius-md)',
@@ -462,7 +461,7 @@ export default function AdminProfile() {
                                         background: activeGateway === g.id ? 'var(--accent-gradient-light)' : 'var(--bg-input)',
                                         cursor: 'pointer', textAlign: 'center', transition: 'all 0.2s ease',
                                     }}>
-                                    <div style={{ fontWeight: 700, fontSize: '13px', color: activeGateway === g.id ? 'var(--accent-primary)' : 'var(--text-primary)' }}>{g.label}</div>
+                                    <div style={{ fontWeight: 500, fontSize: '13px', color: activeGateway === g.id ? 'var(--accent-primary)' : 'var(--text-primary)' }}>{g.label}</div>
                                     <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '2px' }}>{g.desc}</div>
                                 </button>
                             ))}
@@ -473,14 +472,14 @@ export default function AdminProfile() {
                     <div className="form-group">
                         <label className="input-label">Environment Mode</label>
                         <div style={{ display: 'flex', gap: '8px' }}>
-                            {[{ id: 'test', label: '🧪 Test Mode', desc: 'For development' }, { id: 'live', label: '🟢 Live Mode', desc: 'Real payments' }].map(m => (
+                            {[{ id: 'test', label: ' Test Mode', desc: 'For development' }, { id: 'live', label: 'Live Mode', desc: 'Real payments' }].map(m => (
                                 <button key={m.id} onClick={() => setPaymentMode(m.id)}
                                     style={{
                                         flex: 1, padding: '14px', borderRadius: 'var(--radius-md)', border: paymentMode === m.id ? '2px solid var(--accent-primary)' : '1px solid var(--bg-glass-border)',
                                         background: paymentMode === m.id ? 'var(--accent-gradient-light)' : 'var(--bg-input)',
                                         cursor: 'pointer', textAlign: 'center', transition: 'all 0.2s ease',
                                     }}>
-                                    <div style={{ fontWeight: 700, fontSize: '13px', color: paymentMode === m.id ? 'var(--accent-primary)' : 'var(--text-primary)' }}>{m.label}</div>
+                                    <div style={{ fontWeight: 500, fontSize: '13px', color: paymentMode === m.id ? 'var(--accent-primary)' : 'var(--text-primary)' }}>{m.label}</div>
                                     <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>{m.desc}</div>
                                 </button>
                             ))}
@@ -490,7 +489,7 @@ export default function AdminProfile() {
                     {/* Razorpay Section */}
                     {(activeGateway === 'razorpay' || activeGateway === 'both') && (
                         <div style={{ padding: '18px', background: 'rgba(255,255,255,0.03)', borderRadius: 'var(--radius-md)', marginBottom: '16px', border: '1px solid var(--bg-glass-border)' }}>
-                            <div style={{ fontWeight: 800, fontSize: '12px', color: 'var(--text-muted)', marginBottom: '12px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Razorpay Config</div>
+                            <div style={{ fontWeight: 600, fontSize: '12px', color: 'var(--text-muted)', marginBottom: '12px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Razorpay Config</div>
                             <div className="form-group">
                                 <label className="input-label"><FiKey size={13} style={{ marginRight: '6px' }} />Key ID *</label>
                                 <input type="text" className="input" value={razorpayKeyId} onChange={e => setRazorpayKeyId(e.target.value)}
@@ -502,8 +501,7 @@ export default function AdminProfile() {
                                 <div style={{ position: 'relative' }}>
                                     <input type={showSecret ? 'text' : 'password'} className="input" value={razorpayKeySecret}
                                         onChange={e => setRazorpayKeySecret(e.target.value)}
-                                        placeholder="Enter your secret key"
-                                        style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', paddingRight: '50px' }} />
+                                        placeholder="Enter your secret key" style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', paddingRight: '50px' }} />
                                     <button onClick={() => setShowSecret(!showSecret)}
                                         style={{
                                             position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)',
@@ -516,13 +514,11 @@ export default function AdminProfile() {
                             <div className="form-group" style={{ marginBottom: '16px' }}>
                                 <label className="input-label"><FiKey size={13} style={{ marginRight: '6px' }} />Webhook Secret (Optional)</label>
                                 <input type="text" className="input" value={razorpayWebhookSecret} onChange={e => setRazorpayWebhookSecret(e.target.value)}
-                                    placeholder="Enter your webhook secret for event sync"
-                                    style={{ fontFamily: 'var(--font-mono)', fontSize: '13px' }} />
+                                    placeholder="Enter your webhook secret for event sync" style={{ fontFamily: 'var(--font-mono)', fontSize: '13px' }} />
                             </div>
                             <div style={{ fontSize: '11px', color: 'var(--text-muted)', lineHeight: 1.5, background: 'rgba(255,255,255,0.02)', padding: '10px', borderRadius: 'var(--radius-sm)', border: '1px dashed var(--bg-glass-border)' }}>
-                                <span style={{ fontWeight: 700, color: 'var(--text-secondary)' }}>Webhook URL:</span><br />
-                                <code style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)', wordBreak: 'break-all' }}>
-                                    https://asia-south1-z-typers.cloudfunctions.net/razorpayWebhook?instituteId={userData?.instituteId || 'YOUR_INSTITUTE_ID'}
+                                <span style={{ fontWeight: 500, color: 'var(--text-secondary)' }}>Webhook URL:</span><br />
+                                <code style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)', wordBreak: 'break-all' }}> https://asia-south1-z-typers.cloudfunctions.net/razorpayWebhook?instituteId={userData?.instituteId || 'YOUR_INSTITUTE_ID'}
                                 </code>
                             </div>
                         </div>
@@ -531,7 +527,7 @@ export default function AdminProfile() {
                     {/* Stripe Section */}
                     {(activeGateway === 'stripe' || activeGateway === 'both') && (
                         <div style={{ padding: '18px', background: 'rgba(255,255,255,0.03)', borderRadius: 'var(--radius-md)', marginBottom: '16px', border: '1px solid var(--bg-glass-border)' }}>
-                            <div style={{ fontWeight: 800, fontSize: '12px', color: 'var(--text-muted)', marginBottom: '12px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Stripe Config</div>
+                            <div style={{ fontWeight: 600, fontSize: '12px', color: 'var(--text-muted)', marginBottom: '12px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Stripe Config</div>
                             <div className="form-group">
                                 <label className="input-label"><FiKey size={13} style={{ marginRight: '6px' }} />Publishable Key *</label>
                                 <input type="text" className="input" value={stripePublicKey} onChange={e => setStripePublicKey(e.target.value)}
@@ -543,8 +539,7 @@ export default function AdminProfile() {
                                 <div style={{ position: 'relative' }}>
                                     <input type={showStripeSecret ? 'text' : 'password'} className="input" value={stripeSecretKey}
                                         onChange={e => setStripeSecretKey(e.target.value)}
-                                        placeholder="Enter your Stripe secret key"
-                                        style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', paddingRight: '50px' }} />
+                                        placeholder="Enter your Stripe secret key" style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', paddingRight: '50px' }} />
                                     <button onClick={() => setShowStripeSecret(!showStripeSecret)}
                                         style={{
                                             position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)',
@@ -560,20 +555,18 @@ export default function AdminProfile() {
                     {/* Cashfree Section */}
                     {activeGateway === 'cashfree' && (
                         <div style={{ padding: '18px', background: 'rgba(255,255,255,0.03)', borderRadius: 'var(--radius-md)', marginBottom: '16px', border: '1px solid var(--bg-glass-border)' }}>
-                            <div style={{ fontWeight: 800, fontSize: '12px', color: 'var(--text-muted)', marginBottom: '12px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Cashfree Config</div>
+                            <div style={{ fontWeight: 600, fontSize: '12px', color: 'var(--text-muted)', marginBottom: '12px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Cashfree Config</div>
                             <div className="form-group">
                                 <label className="input-label"><FiKey size={13} style={{ marginRight: '6px' }} />App ID *</label>
                                 <input type="text" className="input" value={cashfreeAppId} onChange={e => setCashfreeAppId(e.target.value)}
-                                    placeholder="Your Cashfree App ID"
-                                    style={{ fontFamily: 'var(--font-mono)', fontSize: '13px' }} />
+                                    placeholder="Your Cashfree App ID" style={{ fontFamily: 'var(--font-mono)', fontSize: '13px' }} />
                             </div>
                             <div className="form-group" style={{ marginBottom: 0 }}>
                                 <label className="input-label"><FiKey size={13} style={{ marginRight: '6px' }} />Secret Key</label>
                                 <div style={{ position: 'relative' }}>
                                     <input type={showCashfreeSecret ? 'text' : 'password'} className="input" value={cashfreeSecretKey}
                                         onChange={e => setCashfreeSecretKey(e.target.value)}
-                                        placeholder="Enter your Cashfree secret key"
-                                        style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', paddingRight: '50px' }} />
+                                        placeholder="Enter your Cashfree secret key" style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', paddingRight: '50px' }} />
                                     <button onClick={() => setShowCashfreeSecret(!showCashfreeSecret)}
                                         style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: '8px' }}>
                                         {showCashfreeSecret ? <FiEyeOff size={16} /> : <FiEye size={16} />}
@@ -586,20 +579,18 @@ export default function AdminProfile() {
                     {/* PayU Section */}
                     {activeGateway === 'payu' && (
                         <div style={{ padding: '18px', background: 'rgba(255,255,255,0.03)', borderRadius: 'var(--radius-md)', marginBottom: '16px', border: '1px solid var(--bg-glass-border)' }}>
-                            <div style={{ fontWeight: 800, fontSize: '12px', color: 'var(--text-muted)', marginBottom: '12px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>PayU Config</div>
+                            <div style={{ fontWeight: 600, fontSize: '12px', color: 'var(--text-muted)', marginBottom: '12px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>PayU Config</div>
                             <div className="form-group">
                                 <label className="input-label"><FiKey size={13} style={{ marginRight: '6px' }} />Merchant Key *</label>
                                 <input type="text" className="input" value={payuMerchantKey} onChange={e => setPayuMerchantKey(e.target.value)}
-                                    placeholder="Your PayU Merchant Key"
-                                    style={{ fontFamily: 'var(--font-mono)', fontSize: '13px' }} />
+                                    placeholder="Your PayU Merchant Key" style={{ fontFamily: 'var(--font-mono)', fontSize: '13px' }} />
                             </div>
                             <div className="form-group" style={{ marginBottom: 0 }}>
                                 <label className="input-label"><FiKey size={13} style={{ marginRight: '6px' }} />Merchant Salt</label>
                                 <div style={{ position: 'relative' }}>
                                     <input type={showPayuSalt ? 'text' : 'password'} className="input" value={payuMerchantSalt}
                                         onChange={e => setPayuMerchantSalt(e.target.value)}
-                                        placeholder="Enter your PayU salt"
-                                        style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', paddingRight: '50px' }} />
+                                        placeholder="Enter your PayU salt" style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', paddingRight: '50px' }} />
                                     <button onClick={() => setShowPayuSalt(!showPayuSalt)}
                                         style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: '8px' }}>
                                         {showPayuSalt ? <FiEyeOff size={16} /> : <FiEye size={16} />}
@@ -631,17 +622,15 @@ export default function AdminProfile() {
             {/* =================== DANGER ZONE TAB =================== */}
             {activeTab === 'danger' && (
                 <div className="glass-card" style={{ maxWidth: '600px', padding: '32px' }}>
-                    <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--accent-danger)' }}>
+                    <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 500, marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--accent-danger)' }}>
                         <FiAlertTriangle /> Danger Zone
                     </h2>
-                    <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginBottom: '24px', lineHeight: 1.6 }}>
-                        ⚠️ This section contains irreversible actions. <strong>Erase My Data</strong> will permanently delete your institute, students, events, competitions, payments, and user data. This action <strong>cannot be undone</strong>.
+                    <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginBottom: '24px', lineHeight: 1.6 }}> This section contains irreversible actions. <strong>Erase My Data</strong> will permanently delete your institute, students, events, competitions, payments, and user data. This action <strong>cannot be undone</strong>.
                     </p>
 
                     <div style={{ padding: '24px', borderRadius: 'var(--radius-lg)', border: '2px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.04)' }}>
-                        <div style={{ fontWeight: 800, fontSize: '16px', color: '#ef4444', marginBottom: '8px' }}>🗑️ Erase My Data</div>
-                        <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '16px', lineHeight: 1.6 }}>
-                            This will permanently delete <strong>only your data</strong>: your institute, all students, events, competitions, batches, payment records, and your user account. Other admins' data will NOT be affected.
+                        <div style={{ fontWeight: 600, fontSize: '16px', color: '#ef4444', marginBottom: '8px' }}> Erase My Data</div>
+                        <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '16px', lineHeight: 1.6 }}> This will permanently delete <strong>only your data</strong>: your institute, all students, events, competitions, batches, payment records, and your user account. Other admins' data will NOT be affected.
                         </p>
 
                         {dangerMsg.text && (
@@ -662,7 +651,7 @@ export default function AdminProfile() {
                                 style={{
                                     width: '100%', padding: '14px', borderRadius: 'var(--radius-md)', border: '2px solid rgba(239,68,68,0.4)',
                                     background: 'rgba(239,68,68,0.08)', color: '#ef4444', cursor: 'pointer',
-                                    fontWeight: 700, fontSize: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
+                                    fontWeight: 500, fontSize: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
                                 }}>
                                 <FiTrash2 size={16} /> Erase My Data
                             </button>
@@ -671,16 +660,14 @@ export default function AdminProfile() {
                         {/* Step 1: First Confirmation */}
                         {dangerStep === 1 && (
                             <div style={{ padding: '16px', borderRadius: 'var(--radius-md)', background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.2)' }}>
-                                <p style={{ fontSize: '13px', fontWeight: 700, color: '#ef4444', marginBottom: '12px' }}>⚠️ Are you sure you want to delete ALL your data?</p>
+                                <p style={{ fontSize: '13px', fontWeight: 500, color: '#ef4444', marginBottom: '12px' }}>Are you sure you want to delete ALL your data?</p>
                                 <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '16px' }}>This is permanent and cannot be reversed.</p>
                                 <div style={{ display: 'flex', gap: '8px' }}>
                                     <button onClick={() => setDangerStep(0)}
-                                        style={{ flex: 1, padding: '10px', borderRadius: 'var(--radius-md)', border: '1px solid var(--bg-glass-border)', background: 'var(--bg-input)', color: 'var(--text-primary)', cursor: 'pointer', fontWeight: 600, fontSize: '12px' }}>
-                                        Cancel
+                                        style={{ flex: 1, padding: '10px', borderRadius: 'var(--radius-md)', border: '1px solid var(--bg-glass-border)', background: 'var(--bg-input)', color: 'var(--text-primary)', cursor: 'pointer', fontWeight: 600, fontSize: '12px' }}> Cancel
                                     </button>
                                     <button onClick={() => setDangerStep(2)}
-                                        style={{ flex: 1, padding: '10px', borderRadius: 'var(--radius-md)', border: 'none', background: '#ef4444', color: '#fff', cursor: 'pointer', fontWeight: 700, fontSize: '12px' }}>
-                                        Yes, Continue
+                                        style={{ flex: 1, padding: '10px', borderRadius: 'var(--radius-md)', border: 'none', background: '#ef4444', color: '#fff', cursor: 'pointer', fontWeight: 500, fontSize: '12px' }}> Yes, Continue
                                     </button>
                                 </div>
                             </div>
@@ -689,19 +676,17 @@ export default function AdminProfile() {
                         {/* Step 2: Type CONFIRM DELETE */}
                         {dangerStep === 2 && (
                             <div style={{ padding: '16px', borderRadius: 'var(--radius-md)', background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.2)' }}>
-                                <p style={{ fontSize: '13px', fontWeight: 700, color: '#ef4444', marginBottom: '8px' }}>Type "CONFIRM DELETE" to proceed:</p>
+                                <p style={{ fontSize: '13px', fontWeight: 500, color: '#ef4444', marginBottom: '8px' }}>Type "CONFIRM DELETE" to proceed:</p>
                                 <input type="text" value={dangerConfirmText} onChange={e => setDangerConfirmText(e.target.value)}
-                                    placeholder="CONFIRM DELETE"
-                                    style={{
+                                    placeholder="CONFIRM DELETE" style={{
                                         width: '100%', padding: '12px', borderRadius: 'var(--radius-md)',
                                         border: '2px solid rgba(239,68,68,0.3)', background: 'var(--bg-input)',
-                                        color: 'var(--text-primary)', fontSize: '14px', fontWeight: 700, textAlign: 'center',
+                                        color: 'var(--text-primary)', fontSize: '14px', fontWeight: 500, textAlign: 'center',
                                         letterSpacing: '2px', boxSizing: 'border-box', outline: 'none',
                                     }} />
                                 <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
                                     <button onClick={() => { setDangerStep(0); setDangerConfirmText(''); }}
-                                        style={{ flex: 1, padding: '10px', borderRadius: 'var(--radius-md)', border: '1px solid var(--bg-glass-border)', background: 'var(--bg-input)', color: 'var(--text-primary)', cursor: 'pointer', fontWeight: 600, fontSize: '12px' }}>
-                                        Cancel
+                                        style={{ flex: 1, padding: '10px', borderRadius: 'var(--radius-md)', border: '1px solid var(--bg-glass-border)', background: 'var(--bg-input)', color: 'var(--text-primary)', cursor: 'pointer', fontWeight: 600, fontSize: '12px' }}> Cancel
                                     </button>
                                     <button onClick={() => { if (dangerConfirmText === 'CONFIRM DELETE') setDangerStep(3); }}
                                         disabled={dangerConfirmText !== 'CONFIRM DELETE'}
@@ -709,9 +694,8 @@ export default function AdminProfile() {
                                             flex: 1, padding: '10px', borderRadius: 'var(--radius-md)', border: 'none',
                                             background: dangerConfirmText === 'CONFIRM DELETE' ? '#ef4444' : 'rgba(239,68,68,0.3)',
                                             color: '#fff', cursor: dangerConfirmText === 'CONFIRM DELETE' ? 'pointer' : 'not-allowed',
-                                            fontWeight: 700, fontSize: '12px',
-                                        }}>
-                                        Next
+                                            fontWeight: 500, fontSize: '12px',
+                                        }}> Next
                                     </button>
                                 </div>
                             </div>
@@ -720,9 +704,8 @@ export default function AdminProfile() {
                         {/* Step 3: Final Confirmation */}
                         {dangerStep === 3 && (
                             <div style={{ padding: '16px', borderRadius: 'var(--radius-md)', background: 'rgba(239,68,68,0.1)', border: '2px solid rgba(239,68,68,0.4)' }}>
-                                <p style={{ fontSize: '14px', fontWeight: 800, color: '#ef4444', marginBottom: '8px', textAlign: 'center' }}>🚨 FINAL WARNING 🚨</p>
-                                <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '16px', textAlign: 'center', lineHeight: 1.6 }}>
-                                    This will permanently erase ALL your institute data. Click "ERASE EVERYTHING" to proceed. This cannot be undone.
+                                <p style={{ fontSize: '14px', fontWeight: 600, color: '#ef4444', marginBottom: '8px', textAlign: 'center' }}> FINAL WARNING </p>
+                                <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '16px', textAlign: 'center', lineHeight: 1.6 }}> This will permanently erase ALL your institute data. Click "ERASE EVERYTHING" to proceed. This cannot be undone.
                                 </p>
                                 <div style={{ display: 'flex', gap: '8px' }}>
                                     <button onClick={() => { setDangerStep(0); setDangerConfirmText(''); }}
@@ -733,9 +716,9 @@ export default function AdminProfile() {
                                         style={{
                                             flex: 1, padding: '12px', borderRadius: 'var(--radius-md)', border: 'none',
                                             background: 'linear-gradient(135deg, #dc2626, #b91c1c)', color: '#fff',
-                                            cursor: dangerDeleting ? 'not-allowed' : 'pointer', fontWeight: 800, fontSize: '12px',
+                                            cursor: dangerDeleting ? 'not-allowed' : 'pointer', fontWeight: 600, fontSize: '12px',
                                         }}>
-                                        {dangerDeleting ? '⏳ ERASING...' : '🗑️ ERASE EVERYTHING'}
+                                        {dangerDeleting ? ' ERASING...' : ' ERASE EVERYTHING'}
                                     </button>
                                 </div>
                             </div>

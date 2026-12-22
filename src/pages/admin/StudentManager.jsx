@@ -1,15 +1,15 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { collection, setDoc, deleteDoc, doc, onSnapshot, updateDoc, addDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, onSnapshot, updateDoc, addDoc, writeBatch } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { useAuth } from '../../context/AuthContext';
 import { hashPasswordWeb } from '../../lib/crypto';
 import { checkAndSeedFirestore } from '../../lib/firestoreSeeder';
 import {
-  FiUsers, FiUserPlus, FiUpload, FiDownload, FiBell, FiChevronDown,
+  FiUsers, FiUserPlus, FiUpload, FiDownload,
   FiSearch, FiFilter, FiPlus, FiEye, FiEdit2, FiTrash2, FiMoreVertical,
-  FiX, FiCheck, FiMail, FiBarChart2, FiAward, FiPackage,
-  FiRefreshCw
+  FiX, FiCheck, FiBarChart2, FiAward, FiPackage,
+  FiRefreshCw, FiChevronLeft, FiChevronRight, FiClock
 } from 'react-icons/fi';
 import { Chart as ChartJS, ArcElement, Tooltip as ChartTooltip, Legend as ChartLegend } from 'chart.js';
 import { Doughnut } from 'react-chartjs-2';
@@ -17,29 +17,64 @@ import Seo from '../../components/Seo';
 
 ChartJS.register(ArcElement, ChartTooltip, ChartLegend);
 
+const PAGE_SIZE = 8;
+
+function parseCsvLine(line) {
+  const result = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === ',' && !inQuotes) {
+      result.push(current.trim());
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  result.push(current.trim());
+  return result;
+}
+
 export default function StudentManager() {
   const navigate = useNavigate();
   const { userData } = useAuth();
+  const csvInputRef = useRef(null);
 
   const [students, setStudents] = useState([]);
   const [batches, setBatches] = useState([]);
+  const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [actionMsg, setActionMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
   const [selectedIds, setSelectedIds] = useState([]);
   const [openMenuId, setOpenMenuId] = useState(null);
   const [isSeeding, setIsSeeding] = useState(false);
 
-  // Filters & Tabs
+  // Filters, Tabs & Pagination
   const [activeTab, setActiveTab] = useState('All Students');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOrder, setSortOrder] = useState('newest');
-  const [analyticsTimeframe, setAnalyticsTimeframe] = useState('This Month');
+  const [showFilterPopover, setShowFilterPopover] = useState(false);
+  const [filterBatch, setFilterBatch] = useState('All');
+  const [filterCompetition, setFilterCompetition] = useState('All');
+  const [filterStatus, setFilterStatus] = useState('All');
+  const [currentPage, setCurrentPage] = useState(1);
 
   // Modals
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingStudent, setEditingStudent] = useState(null);
   const [viewingStudent, setViewingStudent] = useState(null);
   const [showImportModal, setShowImportModal] = useState(false);
+  const [importFile, setImportFile] = useState(null);
+  const [importing, setImporting] = useState(false);
   const [saving, setSaving] = useState(false);
 
   // Add / Edit Form State
@@ -48,24 +83,28 @@ export default function StudentManager() {
     studentId: '',
     email: '',
     phone: '',
-    competition: 'National Speed Typing Championship 2026',
+    competition: '',
     batch: 'Batch A - Morning',
     status: 'Active',
-    password: ''
-  });
+    password: '' });
 
   const instituteId = userData?.instituteId || userData?.uid || 'default';
 
-  // 1. Initial Firestore Check & Seed
-  useEffect(() => {
-    checkAndSeedFirestore(instituteId).catch(() => {});
-  }, [instituteId]);
+  const notify = (msg, isErr = false) => {
+    if (isErr) {
+      setErrorMsg(msg);
+      setTimeout(() => setErrorMsg(''), 4500);
+    } else {
+      setActionMsg(msg);
+      setTimeout(() => setActionMsg(''), 3500);
+    }
+  };
 
-  // 2. Real-time Firestore Students Subscription
+  // Real-time Firestore subscriptions: students, batches, events
   useEffect(() => {
-    const unsub = onSnapshot(collection(db, 'students'), (snap) => {
+    const unsubStudents = onSnapshot(collection(db, 'students'), (snap) => {
       const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      docs.sort((a, b) => (b.createdAt || b.joinedDate || '').localeCompare(a.createdAt || a.joinedDate || ''));
+      docs.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
       setStudents(docs);
       setLoading(false);
     }, (err) => {
@@ -73,94 +112,310 @@ export default function StudentManager() {
       setLoading(false);
     });
 
-    return () => unsub();
-  }, []);
-
-  // 3. Batches Subscription
-  useEffect(() => {
-    const unsub = onSnapshot(collection(db, 'batches'), (snap) => {
+    const unsubBatches = onSnapshot(collection(db, 'batches'), (snap) => {
       setBatches(snap.docs.map(d => ({ id: d.id, ...d.data() })));
     }, () => {});
-    return () => unsub();
+
+    const unsubEvents = onSnapshot(collection(db, 'events'), (snap) => {
+      setEvents(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    }, () => {});
+
+    return () => {
+      unsubStudents();
+      unsubBatches();
+      unsubEvents();
+    };
   }, []);
+
+  // Reset to page 1 when filters/search/tab change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [activeTab, searchQuery, sortOrder, filterBatch, filterCompetition, filterStatus]);
+
+  // Unique options derived from real Firestore data
+  const competitionOptions = useMemo(() => {
+    const set = new Set();
+    events.forEach(e => e.title && set.add(e.title));
+    students.forEach(s => s.competition && set.add(s.competition));
+    return Array.from(set).sort();
+  }, [events, students]);
+
+  const batchOptions = useMemo(() => {
+    const set = new Set();
+    batches.forEach(b => b.name && set.add(b.name));
+    students.forEach(s => s.batch && set.add(s.batch));
+    if (set.size === 0) set.add('Batch A - Morning');
+    return Array.from(set).sort();
+  }, [batches, students]);
 
   // Manual Database Sync
   const handleSeedDatabase = async () => {
     setIsSeeding(true);
     try {
       await checkAndSeedFirestore(instituteId);
-      setActionMsg('✓ Live Firestore Database synced with real student records!');
-      setTimeout(() => setActionMsg(''), 4000);
+      notify('Firestore database synced with student records.');
     } catch (err) {
-      alert('Sync error: ' + err.message);
+      notify('Sync error: ' + err.message, true);
     }
     setIsSeeding(false);
   };
 
-  // Save / Update Student Handler in Firestore
+  // Save / Update Student in Firestore
   const handleSaveStudent = async (e) => {
     e.preventDefault();
+    if (!formState.name.trim()) {
+      notify('Student full name is required.', true);
+      return;
+    }
     setSaving(true);
     try {
+      const normalizedId = formState.studentId.trim().toUpperCase() || `STU${Math.floor(1000000 + Math.random() * 9000000)}`;
       const studentData = {
         name: formState.name.trim(),
-        studentId: formState.studentId.trim() || `STU${Math.floor(1000000 + Math.random() * 9000000)}`,
+        studentId: normalizedId,
         email: formState.email.trim(),
         phone: formState.phone.trim(),
-        competition: formState.competition,
-        batch: formState.batch,
-        status: formState.status,
+        competition: formState.competition || competitionOptions[0] || '',
+        batch: formState.batch || 'Batch A - Morning',
+        status: formState.status || 'Active',
         instituteId,
         updatedAt: new Date().toISOString(),
       };
 
-      if (formState.password) {
-        studentData.passwordHash = await hashPasswordWeb(formState.password);
+      const trimmedPassword = formState.password.trim();
+      if (trimmedPassword) {
+        const { hash, salt } = await hashPasswordWeb(trimmedPassword);
+        studentData.passwordHash = hash;
+        studentData.passwordSalt = salt;
       }
 
       if (editingStudent) {
         await updateDoc(doc(db, 'students', editingStudent.id), studentData);
-        setActionMsg('✓ Student profile updated in Firestore!');
+        notify(`Updated ${studentData.name}.`);
       } else {
-        studentData.createdAt = new Date().toISOString();
-        studentData.joinedDate = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-        studentData.joinedTime = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-        studentData.lastActive = 'Live Now';
-        studentData.avatar = '👨‍🎓';
+        const now = new Date();
+        studentData.createdAt = now.toISOString();
+        studentData.joinedDate = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+        studentData.joinedTime = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+        studentData.lastActive = 'Just joined';
         studentData.wpm = 0;
         studentData.accuracy = 100;
         studentData.testsCompleted = 0;
-
         await addDoc(collection(db, 'students'), studentData);
-        setActionMsg('✓ New student enrolled in Firestore!');
+        notify(`Created ${studentData.name} (ID: ${normalizedId}).`);
       }
 
       setShowAddModal(false);
       setEditingStudent(null);
-      setTimeout(() => setActionMsg(''), 3500);
     } catch (err) {
-      alert('Error saving student: ' + err.message);
+      notify('Error saving student: ' + err.message, true);
     }
     setSaving(false);
   };
 
-  // Delete Student from Firestore
-  const handleDeleteStudent = async (id) => {
-    if (!window.confirm('Are you sure you want to remove this student from Firestore?')) return;
+  // Delete single student
+  const handleDeleteStudent = async (student) => {
+    if (!window.confirm(`Delete ${student.name || student.studentId}?`)) return;
     try {
-      await deleteDoc(doc(db, 'students', id));
-      setActionMsg('✓ Student record removed from Firestore.');
-      setTimeout(() => setActionMsg(''), 3000);
+      await deleteDoc(doc(db, 'students', student.id));
+      setSelectedIds(prev => prev.filter(id => id !== student.id));
+      if (viewingStudent?.id === student.id) setViewingStudent(null);
+      notify('Student removed.');
     } catch (err) {
-      alert('Error removing student: ' + err.message);
+      notify('Error removing student: ' + err.message, true);
     }
   };
 
-  const handleToggleSelectAll = () => {
-    if (selectedIds.length === filteredStudents.length) {
+  // Quick toggle status
+  const handleToggleStatus = async (student) => {
+    const nextStatus = student.status === 'Active' ? 'Inactive' : 'Active';
+    try {
+      await updateDoc(doc(db, 'students', student.id), {
+        status: nextStatus,
+        updatedAt: new Date().toISOString(),
+      });
+      notify(`${student.name} marked as ${nextStatus}.`);
+    } catch (err) {
+      notify('Failed to update status: ' + err.message, true);
+    }
+  };
+
+  // Bulk Actions
+  const handleBulkStatus = async (newStatus) => {
+    if (selectedIds.length === 0) return;
+    try {
+      const batch = writeBatch(db);
+      const nowIso = new Date().toISOString();
+      selectedIds.forEach(id => {
+        batch.update(doc(db, 'students', id), { status: newStatus, updatedAt: nowIso });
+      });
+      await batch.commit();
+      notify(`Updated ${selectedIds.length} student(s) to ${newStatus}.`);
       setSelectedIds([]);
+    } catch (err) {
+      notify('Bulk update failed: ' + err.message, true);
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+    if (!window.confirm(`Delete ${selectedIds.length} selected student(s)?`)) return;
+    try {
+      const batch = writeBatch(db);
+      selectedIds.forEach(id => batch.delete(doc(db, 'students', id)));
+      await batch.commit();
+      notify(`Deleted ${selectedIds.length} student(s).`);
+      setSelectedIds([]);
+    } catch (err) {
+      notify('Bulk delete failed: ' + err.message, true);
+    }
+  };
+
+  // Export CSV
+  const handleExportCSV = () => {
+    const escape = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const csvRows = [
+      'Name,EnrollmentID,Email,Phone,Competition,Batch,Status,WPM,Accuracy,JoinedDate',
+      ...filteredStudents.map(s => [
+        escape(s.name), escape(s.studentId || s.id), escape(s.email), escape(s.phone),
+        escape(s.competition), escape(s.batch), escape(s.status),
+        escape(s.wpm || 0), escape(s.accuracy || 100), escape(s.joinedDate || '')
+      ].join(','))
+    ];
+    const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `ZTypers_Students_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    window.URL.revokeObjectURL(url);
+    notify(`Exported ${filteredStudents.length} student(s) to CSV.`);
+  };
+
+  // Real CSV Import into Firestore (with properly hashed passwordHash + passwordSalt)
+  const handleProcessCsvImport = async () => {
+    if (!importFile) {
+      notify('Please choose a .csv file first.', true);
+      return;
+    }
+    setImporting(true);
+    try {
+      const text = await importFile.text();
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (lines.length < 2) {
+        notify('CSV file must have a header row and at least one student row.', true);
+        setImporting(false);
+        return;
+      }
+
+      const headers = parseCsvLine(lines[0]).map(h => h.toLowerCase().replace(/\s+/g, ''));
+      const idx = (names) => headers.findIndex(h => names.includes(h));
+      const nameIdx = idx(['name', 'fullname', 'studentname']);
+      const emailIdx = idx(['email', 'emailaddress']);
+      const phoneIdx = idx(['phone', 'mobile', 'phonenumber']);
+      const idIdx = idx(['enrollmentid', 'studentid', 'id']);
+      const batchIdx = idx(['batch']);
+      const compIdx = idx(['competition', 'event']);
+      const passIdx = idx(['password']);
+
+      if (nameIdx === -1) {
+        notify('CSV must include a "Name" column.', true);
+        setImporting(false);
+        return;
+      }
+
+      const defaultPwd = await hashPasswordWeb('Student@123');
+      const now = new Date();
+      let importedCount = 0;
+
+      for (let i = 1; i < lines.length; i++) {
+        const cols = parseCsvLine(lines[i]);
+        const name = (cols[nameIdx] || '').trim();
+        if (!name) continue;
+
+        const rawId = idIdx !== -1 ? (cols[idIdx] || '').trim() : '';
+        const studentId = rawId ? rawId.toUpperCase() : `STU${Math.floor(1000000 + Math.random() * 9000000)}`;
+        const rawPass = passIdx !== -1 ? (cols[passIdx] || '').trim() : '';
+        const pwdObj = rawPass ? await hashPasswordWeb(rawPass) : defaultPwd;
+
+        await addDoc(collection(db, 'students'), {
+          name,
+          studentId,
+          email: emailIdx !== -1 ? (cols[emailIdx] || '').trim() : '',
+          phone: phoneIdx !== -1 ? (cols[phoneIdx] || '').trim() : '',
+          batch: batchIdx !== -1 && cols[batchIdx] ? cols[batchIdx].trim() : 'Batch A - Morning',
+          competition: compIdx !== -1 && cols[compIdx] ? cols[compIdx].trim() : (competitionOptions[0] || ''),
+          status: 'Active',
+          passwordHash: pwdObj.hash,
+          passwordSalt: pwdObj.salt,
+          instituteId,
+          wpm: 0,
+          accuracy: 100,
+          testsCompleted: 0,
+          joinedDate: now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+          joinedTime: now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+          lastActive: 'Imported',
+          createdAt: now.toISOString(),
+          updatedAt: now.toISOString(),
+        });
+        importedCount++;
+      }
+
+      setShowImportModal(false);
+      setImportFile(null);
+      if (csvInputRef.current) csvInputRef.current.value = '';
+      notify(`Imported ${importedCount} student(s) into Firestore. Default password: Student@123 (if blank).`);
+    } catch (err) {
+      notify('CSV import failed: ' + err.message, true);
+    }
+    setImporting(false);
+  };
+
+  // Filtered & Sorted list
+  const filteredStudents = useMemo(() => {
+    return students.filter(s => {
+      if (activeTab === 'Active' && s.status !== 'Active') return false;
+      if (activeTab === 'Inactive' && s.status !== 'Inactive' && s.status !== 'Pending') return false;
+      if (filterStatus !== 'All' && s.status !== filterStatus) return false;
+      if (filterBatch !== 'All' && s.batch !== filterBatch) return false;
+      if (filterCompetition !== 'All' && s.competition !== filterCompetition) return false;
+
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const hit =
+          (s.name || '').toLowerCase().includes(q) ||
+          (s.email || '').toLowerCase().includes(q) ||
+          (s.phone || '').toLowerCase().includes(q) ||
+          (s.studentId || s.id || '').toLowerCase().includes(q) ||
+          (s.competition || '').toLowerCase().includes(q) ||
+          (s.batch || '').toLowerCase().includes(q);
+        if (!hit) return false;
+      }
+      return true;
+    }).sort((a, b) => {
+      if (sortOrder === 'newest') return (b.createdAt || b.joinedDate || '').localeCompare(a.createdAt || a.joinedDate || '');
+      if (sortOrder === 'oldest') return (a.createdAt || a.joinedDate || '').localeCompare(b.createdAt || b.joinedDate || '');
+      if (sortOrder === 'name') return (a.name || '').localeCompare(b.name || '');
+      if (sortOrder === 'wpm') return (Number(b.wpm) || 0) - (Number(a.wpm) || 0);
+      return 0;
+    });
+  }, [students, activeTab, searchQuery, sortOrder, filterBatch, filterCompetition, filterStatus]);
+
+  // Real pagination
+  const totalPages = Math.max(1, Math.ceil(filteredStudents.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedStudents = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filteredStudents.slice(start, start + PAGE_SIZE);
+  }, [filteredStudents, safePage]);
+
+  const handleToggleSelectAll = () => {
+    const pageIds = paginatedStudents.map(s => s.id);
+    const allSelected = pageIds.length > 0 && pageIds.every(id => selectedIds.includes(id));
+    if (allSelected) {
+      setSelectedIds(prev => prev.filter(id => !pageIds.includes(id)));
     } else {
-      setSelectedIds(filteredStudents.map(s => s.id));
+      setSelectedIds(prev => Array.from(new Set([...prev, ...pageIds])));
     }
   };
 
@@ -168,1127 +423,717 @@ export default function StudentManager() {
     setSelectedIds(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]);
   };
 
-  // Export CSV
-  const handleExportCSV = () => {
-    const csvRows = [
-      'Name,Enrollment ID,Email,Phone,Competition,Batch,Status,Joined Date',
-      ...students.map(s => `"${s.name}","${s.studentId}","${s.email}","${s.phone}","${s.competition}","${s.batch}","${s.status}","${s.joinedDate || ''}"`)
-    ];
-    const blob = new Blob([csvRows.join('\n')], { type: 'text/csv' });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `ZTypers_Students_${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    window.URL.revokeObjectURL(url);
-  };
-
-  // Filtered & Sorted Student List
-  const filteredStudents = useMemo(() => {
-    return students.filter(s => {
-      if (activeTab === 'Active' && s.status !== 'Active') return false;
-      if (activeTab === 'Inactive' && s.status !== 'Inactive' && s.status !== 'Pending') return false;
-
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchesName = (s.name || '').toLowerCase().includes(q);
-        const matchesEmail = (s.email || '').toLowerCase().includes(q);
-        const matchesId = (s.studentId || s.id || '').toLowerCase().includes(q);
-        const matchesComp = (s.competition || '').toLowerCase().includes(q);
-        if (!matchesName && !matchesEmail && !matchesId && !matchesComp) return false;
-      }
-
-      return true;
-    }).sort((a, b) => {
-      if (sortOrder === 'newest') return (b.joinedDate || b.createdAt || '').localeCompare(a.joinedDate || a.createdAt || '');
-      if (sortOrder === 'oldest') return (a.joinedDate || a.createdAt || '').localeCompare(b.joinedDate || b.createdAt || '');
-      if (sortOrder === 'name') return (a.name || '').localeCompare(b.name || '');
-      if (sortOrder === 'wpm') return (b.wpm || 0) - (a.wpm || 0);
-      return 0;
-    });
-  }, [students, activeTab, searchQuery, sortOrder]);
-
-  // Dynamic KPI Stats calculated from actual Firestore students
+  // Real KPIs
   const kpiMetrics = useMemo(() => {
     const totalEnrolled = students.length;
     const activeStudents = students.filter(s => s.status === 'Active' || s.status === 'In Progress').length;
-    const newEnrollments = students.filter(s => s.status === 'Active' || s.status === 'Registered').length;
-    const totalCompetitions = 24;
-    const topPerformer = students.length > 0 ? [...students].sort((a, b) => (b.wpm || 0) - (a.wpm || 0))[0] : { name: 'Aman Verma', wpm: 98 };
+    const pendingStudents = students.filter(s => s.status === 'Pending' || s.status === 'Registered').length;
+    const completedStudents = students.filter(s => s.status === 'Completed').length;
+    const inactiveStudents = students.filter(s => s.status === 'Inactive').length;
+    const topPerformer = students.length > 0
+      ? [...students].sort((a, b) => (Number(b.wpm) || 0) - (Number(a.wpm) || 0))[0]
+      : null;
+    return { totalEnrolled, activeStudents, pendingStudents, completedStudents, inactiveStudents, totalCompetitions: events.length, topPerformer };
+  }, [students, events]);
 
-    return { totalEnrolled, activeStudents, newEnrollments, totalCompetitions, topPerformer };
-  }, [students]);
-
-  // Dynamic Donut Chart Data from actual counts
+  // Real Donut chart data
   const donutData = useMemo(() => {
-    const active = students.filter(s => s.status === 'Active').length || 1;
-    const completed = students.filter(s => s.status === 'Completed').length || 1;
-    const pending = students.filter(s => s.status === 'Pending' || s.status === 'In Progress' || s.status === 'Registered').length || 1;
-    const inactive = students.filter(s => s.status === 'Inactive').length || 0;
-
+    const active = kpiMetrics.activeStudents;
+    const completed = kpiMetrics.completedStudents;
+    const pending = kpiMetrics.pendingStudents;
+    const inactive = kpiMetrics.inactiveStudents;
+    const hasAny = active + completed + pending + inactive > 0;
     return {
       datasets: [{
-        data: [active, completed, pending, inactive],
-        backgroundColor: ['#10b981', '#3b82f6', '#f59e0b', '#ef4444'],
+        data: hasAny ? [active, completed, pending, inactive] : [1],
+        backgroundColor: hasAny ? ['#059669', '#2563eb', '#d97706', '#64748b'] : ['#94a3b8'],
         borderWidth: 0,
-        cutout: '74%'
-      }]
+        cutout: '72%' }]
     };
+  }, [kpiMetrics]);
+
+  // Real Competition breakdown
+  const competitionBreakdown = useMemo(() => {
+    const counts = {};
+    students.forEach(s => {
+      const key = s.competition || 'Unassigned';
+      counts[key] = (counts[key] || 0) + 1;
+    });
+    const list = Object.entries(counts)
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
+    const max = list[0]?.count || 1;
+    return list.map(item => ({ ...item, pct: Math.round((item.count / max) * 100) }));
   }, [students]);
+
+  // Real Recent Activity from Firestore students
+  const recentStudents = useMemo(() => {
+    return [...students]
+      .sort((a, b) => (b.updatedAt || b.createdAt || '').localeCompare(a.updatedAt || a.createdAt || ''))
+      .slice(0, 4);
+  }, [students]);
+
+  const cardStyle = {
+    background: 'var(--bg-secondary)',
+    border: '1px solid var(--bg-glass-border)',
+    borderRadius: '14px',
+    boxShadow: 'var(--shadow-sm)',
+  };
+
+  const inputStyle = {
+    width: '100%',
+    height: '40px',
+    padding: '0 12px',
+    borderRadius: '10px',
+    border: '1px solid var(--bg-glass-border)',
+    background: 'var(--bg-input)',
+    color: 'var(--text-primary)',
+    fontSize: '13.5px',
+    outline: 'none',
+    boxSizing: 'border-box',
+  };
+
+  const openCreateModal = () => {
+    setEditingStudent(null);
+    setFormState({
+      name: '',
+      studentId: '',
+      email: '',
+      phone: '',
+      competition: competitionOptions[0] || '',
+      batch: batchOptions[0] || 'Batch A - Morning',
+      status: 'Active',
+      password: '' });
+    setShowAddModal(true);
+  };
 
   return (
     <div style={{
       minHeight: '100vh',
-      backgroundColor: '#f8fafc',
-      color: '#0f172a',
-      fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
-      padding: '24px 32px',
-      margin: 0,
+      backgroundColor: 'var(--bg-primary)',
+      color: 'var(--text-primary)',
+      fontFamily: 'var(--font-primary)',
+      padding: '28px 24px 56px',
       width: '100%',
-      boxSizing: 'border-box'
-    }}>
+      boxSizing: 'border-box' }}>
       <Seo
-        title="Student Management | Z Typers Admin"
-        description="Manage enrolled students, competition participation, and performance analytics."
-      />
+        title="Student Management | Z Typers Admin" description="Manage enrolled students, credentials, and real-time stats." />
 
-      {/* ════════════════════ 1. TOP HEADER BAR ════════════════════ */}
-      <div style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: '24px',
-        flexWrap: 'wrap',
-        gap: '16px'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+      {/* Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '22px', flexWrap: 'wrap', gap: '14px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <div style={{
-            width: '48px', height: '48px', borderRadius: '14px',
-            background: 'linear-gradient(135deg, rgba(124, 58, 237, 0.1) 0%, rgba(79, 70, 229, 0.15) 100%)',
-            border: '1px solid #ede9fe',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            color: '#6d28d9', fontSize: '22px'
+            width: '42px', height: '42px', borderRadius: '10px',
+            background: 'var(--bg-secondary)', border: '1px solid var(--bg-glass-border)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-primary)',
           }}>
-            👥
+            <FiUsers size={20} />
           </div>
           <div>
-            <h1 style={{ fontSize: '24px', fontWeight: 900, color: '#0f172a', margin: 0, letterSpacing: '-0.02em' }}>
-              Student Management
+            <h1 style={{ fontSize: '23px', fontWeight: 600, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.02em' }}> Student Management
             </h1>
-            <p style={{ fontSize: '13px', color: '#64748b', margin: '3px 0 0 0', fontWeight: 500 }}>
-              Manage all enrolled students in typing competitions in real-time
+            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: '2px 0 0' }}> Create, edit, filter, import, and manage student accounts
             </p>
           </div>
         </div>
 
-        {/* Top Right Action Controls */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <button
-            type="button"
-            onClick={handleSeedDatabase}
-            disabled={isSeeding}
-            style={{
-              height: '40px', padding: '0 14px', borderRadius: '12px',
-              background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a',
-              fontSize: '12.5px', fontWeight: 700, cursor: 'pointer',
-              display: 'inline-flex', alignItems: 'center', gap: '6px'
-            }}
-            title="Sync / Seed real database records to Firestore"
-          >
-            <FiRefreshCw size={14} className={isSeeding ? 'live-pulse' : ''} style={{ color: '#4f46e5' }} /> Sync Real DB
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <button type="button" onClick={handleSeedDatabase} disabled={isSeeding} className="btn btn-secondary btn-sm" style={{ height: '38px' }}>
+            <FiRefreshCw size={14} className={isSeeding ? 'live-pulse' : ''} /> Sync DB
           </button>
-
-          <button
-            type="button"
-            onClick={handleExportCSV}
-            style={{
-              height: '40px', padding: '0 16px', borderRadius: '12px',
-              background: '#ffffff', border: '1px solid #e2e8f0', color: '#0f172a',
-              fontSize: '13px', fontWeight: 700, cursor: 'pointer',
-              display: 'inline-flex', alignItems: 'center', gap: '8px'
-            }}
-          >
-            <FiUpload size={14} style={{ color: '#2563eb' }} /> Export Students
+          <button type="button" onClick={handleExportCSV} className="btn btn-secondary btn-sm" style={{ height: '38px' }}>
+            <FiUpload size={14} /> Export CSV
           </button>
-
-          <button
-            type="button"
-            onClick={() => setShowImportModal(true)}
-            style={{
-              height: '40px', padding: '0 16px', borderRadius: '12px',
-              background: '#ffffff', border: '1px solid #e2e8f0', color: '#0f172a',
-              fontSize: '13px', fontWeight: 700, cursor: 'pointer',
-              display: 'inline-flex', alignItems: 'center', gap: '8px'
-            }}
-          >
-            <FiDownload size={14} style={{ color: '#2563eb' }} /> Import Students
+          <button type="button" onClick={() => setShowImportModal(true)} className="btn btn-secondary btn-sm" style={{ height: '38px' }}>
+            <FiDownload size={14} /> Import CSV
           </button>
-
-          <div style={{
-            position: 'relative', width: '40px', height: '40px', borderRadius: '12px',
-            background: '#ffffff', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center',
-            justifyContent: 'center', color: '#475569', cursor: 'pointer'
-          }}>
-            <FiBell size={18} />
-            <span style={{
-              position: 'absolute', top: '-4px', right: '-4px', width: '18px', height: '18px',
-              borderRadius: '50%', background: '#ef4444', color: '#ffffff', fontSize: '10px',
-              fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center'
-            }}>
-              5
-            </span>
-          </div>
-
-          <div style={{
-            display: 'flex', alignItems: 'center', gap: '10px',
-            background: '#ffffff', padding: '4px 12px 4px 6px',
-            borderRadius: '9999px', border: '1px solid #e2e8f0', cursor: 'pointer'
-          }}>
-            <div style={{
-              width: '32px', height: '32px', borderRadius: '50%',
-              background: '#e0e7ff', color: '#4338ca', fontSize: '13px', fontWeight: 800,
-              display: 'flex', alignItems: 'center', justifyContent: 'center'
-            }}>
-              👨‍💼
-            </div>
-            <div>
-              <div style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>
-                Vinkal Prajapati
-              </div>
-              <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>
-                Admin
-              </div>
-            </div>
-            <FiChevronDown size={14} style={{ color: '#94a3b8' }} />
-          </div>
+          <button type="button" onClick={openCreateModal} className="btn btn-primary btn-sm" style={{ height: '38px' }}>
+            <FiPlus size={15} /> Add Student
+          </button>
         </div>
       </div>
 
+      {/* Feedback banners */}
       {actionMsg && (
         <div style={{
-          padding: '12px 18px', background: '#ecfdf5', border: '1px solid #a7f3d0',
-          color: '#065f46', borderRadius: '12px', marginBottom: '20px',
-          fontWeight: 700, fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px'
+          padding: '10px 14px', borderRadius: '10px', marginBottom: '16px',
+          background: 'rgba(5,150,105,0.1)', border: '1px solid rgba(5,150,105,0.28)',
+          color: 'var(--accent-success)', fontSize: '13px', fontWeight: 600,
+          display: 'flex', alignItems: 'center', gap: '8px',
         }}>
-          <FiCheck /> {actionMsg}
+          <FiCheck size={15} /> {actionMsg}
+        </div>
+      )}
+      {errorMsg && (
+        <div style={{
+          padding: '10px 14px', borderRadius: '10px', marginBottom: '16px',
+          background: 'rgba(220,38,38,0.1)', border: '1px solid rgba(220,38,38,0.28)',
+          color: 'var(--accent-danger)', fontSize: '13px', fontWeight: 600,
+        }}>
+          {errorMsg}
         </div>
       )}
 
-      {/* ════════════════════ 2. 5 TOP KPI STATS CARDS (REAL FIRESTORE) ════════════════════ */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-        gap: '16px', marginBottom: '24px'
-      }}>
-        <div style={{ background: '#ffffff', borderRadius: '18px', padding: '18px 20px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{ width: '46px', height: '46px', borderRadius: '14px', background: '#f5f3ff', color: '#7c3aed', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>
-            <FiUserPlus />
-          </div>
-          <div>
-            <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>Total Enrolled</div>
-            <div style={{ fontSize: '22px', fontWeight: 900, color: '#0f172a', lineHeight: 1.2 }}>{kpiMetrics.totalEnrolled.toLocaleString()}</div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
-              <span style={{ fontSize: '11px', fontWeight: 600, color: '#94a3b8' }}>All Time</span>
-              <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#10b981', background: '#ecfdf5', padding: '1px 5px', borderRadius: '4px' }}>↑ 12.5%</span>
+      {/* KPI Row */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '14px', marginBottom: '22px' }}>
+        {[
+          { icon: <FiUsers size={18} />, label: 'Total Students', value: kpiMetrics.totalEnrolled, sub: 'In Firestore' },
+          { icon: <FiUserPlus size={18} />, label: 'Active Students', value: kpiMetrics.activeStudents, sub: 'Can log in' },
+          { icon: <FiClock size={18} />, label: 'Pending / Reg.', value: kpiMetrics.pendingStudents, sub: 'Awaiting review' },
+          { icon: <FiAward size={18} />, label: 'Events', value: kpiMetrics.totalCompetitions, sub: 'Total created' },
+          { icon: <FiBarChart2 size={18} />, label: 'Top Performer', value: kpiMetrics.topPerformer ? `${kpiMetrics.topPerformer.wpm || 0} WPM` : '—', sub: kpiMetrics.topPerformer?.name || 'No scores yet' },
+        ].map((item, i) => (
+          <div key={i} style={{ ...cardStyle, padding: '16px 18px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <div style={{
+              width: '40px', height: '40px', borderRadius: '10px', flexShrink: 0,
+              background: 'var(--bg-input)', color: 'var(--accent-primary)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+            }}>
+              {item.icon}
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--text-muted)' }}>{item.label}</div>
+              <div style={{ fontSize: '20px', fontWeight: 600, color: 'var(--text-primary)', fontFamily: 'var(--font-display)', lineHeight: 1.2 }}>
+                {item.value}
+              </div>
+              <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {item.sub}
+              </div>
             </div>
           </div>
-        </div>
-
-        <div style={{ background: '#ffffff', borderRadius: '18px', padding: '18px 20px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{ width: '46px', height: '46px', borderRadius: '14px', background: '#ecfdf5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>
-            <span style={{ width: '12px', height: '12px', borderRadius: '50%', backgroundColor: '#10b981' }} />
-          </div>
-          <div>
-            <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>Active Students</div>
-            <div style={{ fontSize: '22px', fontWeight: 900, color: '#0f172a', lineHeight: 1.2 }}>{kpiMetrics.activeStudents.toLocaleString()}</div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
-              <span style={{ fontSize: '11px', fontWeight: 600, color: '#64748b' }}>Currently Active</span>
-              <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#10b981', background: '#ecfdf5', padding: '1px 5px', borderRadius: '4px' }}>↑ 8.3%</span>
-            </div>
-          </div>
-        </div>
-
-        <div style={{ background: '#ffffff', borderRadius: '18px', padding: '18px 20px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{ width: '46px', height: '46px', borderRadius: '14px', background: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>
-            <FiUserPlus />
-          </div>
-          <div>
-            <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>New Enrollments</div>
-            <div style={{ fontSize: '22px', fontWeight: 900, color: '#0f172a', lineHeight: 1.2 }}>{kpiMetrics.newEnrollments}</div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
-              <span style={{ fontSize: '11px', fontWeight: 600, color: '#64748b' }}>This Month</span>
-              <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#10b981', background: '#ecfdf5', padding: '1px 5px', borderRadius: '4px' }}>↑ 15.6%</span>
-            </div>
-          </div>
-        </div>
-
-        <div style={{ background: '#ffffff', borderRadius: '18px', padding: '18px 20px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{ width: '46px', height: '46px', borderRadius: '14px', background: '#fffbeb', color: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>
-            <FiUsers />
-          </div>
-          <div>
-            <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>Total Competitions</div>
-            <div style={{ fontSize: '22px', fontWeight: 900, color: '#0f172a', lineHeight: 1.2 }}>{kpiMetrics.totalCompetitions}</div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
-              <span style={{ fontSize: '11px', fontWeight: 600, color: '#64748b' }}>Organized</span>
-              <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#10b981', background: '#ecfdf5', padding: '1px 5px', borderRadius: '4px' }}>↑ 9.2%</span>
-            </div>
-          </div>
-        </div>
-
-        <div style={{ background: '#ffffff', borderRadius: '18px', padding: '18px 20px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{ width: '46px', height: '46px', borderRadius: '14px', background: '#fdf2f8', color: '#db2777', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>
-            <FiAward />
-          </div>
-          <div>
-            <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>Top Performer</div>
-            <div style={{ fontSize: '18px', fontWeight: 900, color: '#0f172a', lineHeight: 1.2 }}>{kpiMetrics.topPerformer?.name || 'Aman Verma'}</div>
-            <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748b', marginTop: '2px' }}>
-              <span style={{ color: '#4f46e5', fontWeight: 900 }}>{kpiMetrics.topPerformer?.wpm || 98} WPM</span>
-            </div>
-          </div>
-        </div>
+        ))}
       </div>
 
-      {/* ════════════════════ 3. MAIN TWO-COLUMN GRID ════════════════════ */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'minmax(0, 1fr) 340px',
-        gap: '24px', alignItems: 'start'
-      }}>
-
-        {/* ─── LEFT COLUMN (70%): ALL STUDENTS TABLE CARD ─── */}
-        <div style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0', padding: '24px' }}>
-          
-          {/* Subheader Toolbar */}
-          <div style={{
-            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-            marginBottom: '20px', flexWrap: 'wrap', gap: '14px', borderBottom: '1px solid #f1f5f9', paddingBottom: '16px'
-          }}>
-            <div style={{ display: 'flex', gap: '20px' }}>
-              {['All Students', 'Active', 'Inactive', 'By Competition', 'By Batch'].map(tab => (
+      {/* Main 2-Column Layout */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 310px', gap: '20px', alignItems: 'start' }} className="student-mgr-grid">
+        {/* LEFT: Students Table */}
+        <div style={{ ...cardStyle, padding: '20px' }}>
+          {/* Tabs */}
+          <div style={{ display: 'flex', gap: '18px', flexWrap: 'wrap', borderBottom: '1px solid var(--bg-glass-border)', paddingBottom: '12px', marginBottom: '16px' }}>
+            {['All Students', 'Active', 'Inactive', 'By Competition', 'By Batch'].map(tab => {
+              const active = activeTab === tab;
+              return (
                 <button
                   key={tab}
-                  type="button"
-                  onClick={() => setActiveTab(tab)}
+                  type="button" onClick={() => setActiveTab(tab)}
                   style={{
-                    background: 'none', border: 'none', padding: '6px 0',
-                    fontSize: '13.5px', fontWeight: activeTab === tab ? 800 : 600,
-                    color: activeTab === tab ? '#2563eb' : '#64748b',
-                    cursor: 'pointer', position: 'relative'
+                    background: 'none', border: 'none', padding: '4px 0',
+                    fontSize: '13.5px', fontWeight: active ? 700 : 500,
+                    color: active ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                    borderBottom: active ? '2px solid var(--accent-primary)' : '2px solid transparent',
+                    cursor: 'pointer', marginBottom: '-13px', paddingBottom: '12px',
                   }}
                 >
                   {tab}
-                  {activeTab === tab && (
-                    <div style={{ position: 'absolute', bottom: '-17px', left: 0, right: 0, height: '2.5px', background: '#2563eb', borderRadius: '9999px' }} />
-                  )}
                 </button>
-              ))}
-            </div>
+              );
+            })}
+          </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-              <div style={{ position: 'relative' }}>
-                <FiSearch style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} size={14} />
+          {/* Search, Inline tab dropdowns, Filter, Sort */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '16px' }}>
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', flex: 1 }}>
+              <div style={{ position: 'relative', flex: '1 1 220px', maxWidth: '300px' }}>
+                <FiSearch size={14} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
                 <input
-                  type="text"
-                  placeholder="Search by name, email or enrollment ID"
-                  value={searchQuery}
+                  type="text" placeholder="Search name, ID, email, phone..." value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
-                  style={{
-                    height: '38px', width: '220px', padding: '0 12px 0 34px',
-                    borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '12.5px', outline: 'none'
-                  }}
+                  style={{ ...inputStyle, height: '38px', paddingLeft: '34px' }}
                 />
               </div>
 
-              <button
-                type="button"
-                style={{
-                  height: '38px', padding: '0 14px', borderRadius: '10px',
-                  background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a',
-                  fontSize: '12.5px', fontWeight: 700, cursor: 'pointer',
-                  display: 'inline-flex', alignItems: 'center', gap: '6px'
-                }}
-              >
-                <FiFilter size={13} style={{ color: '#2563eb' }} /> Filter
+              {activeTab === 'By Competition' && (
+                <select value={filterCompetition} onChange={e => setFilterCompetition(e.target.value)} style={{ ...inputStyle, width: 'auto', minWidth: '180px', height: '38px', cursor: 'pointer' }}>
+                  <option value="All">All Competitions</option>
+                  {competitionOptions.map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+              )}
+
+              {activeTab === 'By Batch' && (
+                <select value={filterBatch} onChange={e => setFilterBatch(e.target.value)} style={{ ...inputStyle, width: 'auto', minWidth: '160px', height: '38px', cursor: 'pointer' }}>
+                  <option value="All">All Batches</option>
+                  {batchOptions.map(b => <option key={b} value={b}>{b}</option>)}
+                </select>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', position: 'relative' }}>
+              <button type="button" onClick={() => setShowFilterPopover(v => !v)} className="btn btn-secondary btn-sm" style={{ height: '38px' }}>
+                <FiFilter size={13} /> Filter
               </button>
 
-              <select
-                value={sortOrder}
-                onChange={e => setSortOrder(e.target.value)}
-                style={{
-                  height: '38px', padding: '0 12px', borderRadius: '10px',
-                  background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a',
-                  fontSize: '12.5px', fontWeight: 700, outline: 'none', cursor: 'pointer'
-                }}
-              >
-                <option value="newest">Sort: Newest First</option>
-                <option value="oldest">Sort: Oldest First</option>
-                <option value="name">Sort: Name A-Z</option>
-                <option value="wpm">Sort: Highest Speed</option>
+              {showFilterPopover && (
+                <div style={{
+                  position: 'absolute', right: 0, top: '44px', zIndex: 60, width: '260px',
+                  ...cardStyle, padding: '16px', boxShadow: 'var(--shadow-lg)',
+                  display: 'flex', flexDirection: 'column', gap: '12px',
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <strong style={{ fontSize: '13px', color: 'var(--text-primary)' }}>Filters</strong>
+                    <button type="button" onClick={() => setShowFilterPopover(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}><FiX size={15} /></button>
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>STATUS</label>
+                    <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)} style={{ ...inputStyle, height: '36px' }}>
+                      <option value="All">All Statuses</option>
+                      <option value="Active">Active</option>
+                      <option value="Registered">Registered</option>
+                      <option value="Pending">Pending</option>
+                      <option value="Completed">Completed</option>
+                      <option value="Inactive">Inactive</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>BATCH</label>
+                    <select value={filterBatch} onChange={e => setFilterBatch(e.target.value)} style={{ ...inputStyle, height: '36px' }}>
+                      <option value="All">All Batches</option>
+                      {batchOptions.map(b => <option key={b} value={b}>{b}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>COMPETITION</label>
+                    <select value={filterCompetition} onChange={e => setFilterCompetition(e.target.value)} style={{ ...inputStyle, height: '36px' }}>
+                      <option value="All">All Competitions</option>
+                      {competitionOptions.map(c => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <button type="button" onClick={() => { setFilterStatus('All'); setFilterBatch('All'); setFilterCompetition('All'); setSearchQuery(''); }} className="btn btn-secondary btn-sm" style={{ flex: 1 }}>Reset</button>
+                    <button type="button" onClick={() => setShowFilterPopover(false)} className="btn btn-primary btn-sm" style={{ flex: 1 }}>Apply</button>
+                  </div>
+                </div>
+              )}
+
+              <select value={sortOrder} onChange={e => setSortOrder(e.target.value)} style={{ ...inputStyle, width: 'auto', height: '38px', cursor: 'pointer' }}>
+                <option value="newest">Newest First</option>
+                <option value="oldest">Oldest First</option>
+                <option value="name">Name A–Z</option>
+                <option value="wpm">Highest WPM</option>
               </select>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingStudent(null);
-                  setFormState({
-                    name: '',
-                    studentId: '',
-                    email: '',
-                    phone: '',
-                    competition: 'National Speed Typing Championship 2026',
-                    batch: 'Batch A - Morning',
-                    status: 'Active',
-                    password: ''
-                  });
-                  setShowAddModal(true);
-                }}
-                style={{
-                  height: '38px', padding: '0 16px', borderRadius: '10px',
-                  background: '#4f46e5', border: 'none', color: '#ffffff',
-                  fontSize: '13px', fontWeight: 800, cursor: 'pointer',
-                  display: 'inline-flex', alignItems: 'center', gap: '6px',
-                  boxShadow: '0 2px 8px rgba(79, 70, 229, 0.25)'
-                }}
-              >
-                <FiPlus size={16} /> Add Student ▾
-              </button>
             </div>
           </div>
 
-          {/* Data Table */}
+          {/* Bulk Action Bar */}
+          {selectedIds.length > 0 && (
+            <div style={{
+              marginBottom: '14px', padding: '10px 14px', borderRadius: '10px',
+              background: 'var(--bg-input)', border: '1px solid var(--bg-glass-border)',
+              display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px',
+            }}>
+              <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-primary)' }}>
+                {selectedIds.length} selected
+              </span>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button type="button" onClick={() => handleBulkStatus('Active')} className="btn btn-secondary btn-sm">Set Active</button>
+                <button type="button" onClick={() => handleBulkStatus('Inactive')} className="btn btn-secondary btn-sm">Set Inactive</button>
+                <button type="button" onClick={handleBulkDelete} className="btn btn-danger btn-sm">Delete Selected</button>
+              </div>
+            </div>
+          )}
+
+          {/* Table */}
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
-              <thead>
-                <tr style={{ borderBottom: '1px solid #f1f5f9', color: '#64748b' }}>
-                  <th style={{ padding: '12px 10px', width: '32px' }}>
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.length === filteredStudents.length && filteredStudents.length > 0}
-                      onChange={handleToggleSelectAll}
-                    />
-                  </th>
-                  <th style={{ padding: '12px 14px', fontWeight: 700 }}>Student</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 700 }}>Enrollment ID</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 700 }}>Email / Phone</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 700 }}>Competition Enrolled</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 700 }}>Status</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 700 }}>Joined On</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 700 }}>Last Active</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 700, textAlign: 'center' }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredStudents.map((s) => {
-                  const isSelected = selectedIds.includes(s.id);
+            {loading ? (
+              <div style={{ padding: '48px 20px', textAlign: 'center', color: 'var(--text-muted)' }}>Loading students...</div>
+            ) : paginatedStudents.length === 0 ? (
+              <div style={{ padding: '48px 20px', textAlign: 'center', color: 'var(--text-muted)' }}> No students match your filters. Click <strong>Add Student</strong> to enroll one.
+              </div>
+            ) : (
+              <table className="data-table" style={{ width: '100%' }}>
+                <thead>
+                  <tr>
+                    <th style={{ width: '34px' }}>
+                      <input
+                        type="checkbox" checked={paginatedStudents.length > 0 && paginatedStudents.every(s => selectedIds.includes(s.id))}
+                        onChange={handleToggleSelectAll}
+                      />
+                    </th>
+                    <th>Student</th>
+                    <th>Student ID</th>
+                    <th>Contact</th>
+                    <th>Batch / Event</th>
+                    <th>Status</th>
+                    <th>Speed</th>
+                    <th style={{ textAlign: 'right' }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {paginatedStudents.map(s => {
+                    const isSelected = selectedIds.includes(s.id);
+                    const statusColor = s.status === 'Active' ? 'var(--accent-success)' : s.status === 'Completed' ? 'var(--accent-primary)' : s.status === 'Pending' || s.status === 'In Progress' || s.status === 'Registered' ? 'var(--accent-warning)' : 'var(--text-muted)';
 
-                  let statusBadge = (
-                    <span style={{ color: '#059669', fontSize: '12px', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                      <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#10b981' }} /> Active
-                    </span>
-                  );
-
-                  if (s.status === 'Completed') {
-                    statusBadge = (
-                      <span style={{ color: '#2563eb', fontSize: '12px', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#3b82f6' }} /> Completed
-                      </span>
-                    );
-                  } else if (s.status === 'In Progress') {
-                    statusBadge = (
-                      <span style={{ color: '#d97706', fontSize: '12px', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#f59e0b' }} /> In Progress
-                      </span>
-                    );
-                  } else if (s.status === 'Pending') {
-                    statusBadge = (
-                      <span style={{ color: '#d97706', fontSize: '12px', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#f59e0b' }} /> Pending
-                      </span>
-                    );
-                  } else if (s.status === 'Registered') {
-                    statusBadge = (
-                      <span style={{ color: '#7c3aed', fontSize: '12px', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#8b5cf6' }} /> Registered
-                      </span>
-                    );
-                  } else if (s.status === 'Inactive') {
-                    statusBadge = (
-                      <span style={{ color: '#64748b', fontSize: '12px', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#94a3b8' }} /> Inactive
-                      </span>
-                    );
-                  }
-
-                  return (
-                    <tr
-                      key={s.id}
-                      style={{ borderBottom: '1px solid #f8fafc', transition: 'background 0.15s ease' }}
-                      onMouseEnter={e => e.currentTarget.style.background = '#f8fafc'}
-                      onMouseLeave={e => e.currentTarget.style.background = '#ffffff'}
-                    >
-                      <td style={{ padding: '14px 10px' }}>
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => handleToggleSelectOne(s.id)}
-                        />
-                      </td>
-
-                      <td style={{ padding: '14px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                          <div style={{
-                            width: '34px', height: '34px', borderRadius: '50%',
-                            background: '#ede9fe', color: '#6d28d9', fontSize: '15px', fontWeight: 800,
-                            display: 'flex', alignItems: 'center', justifyContent: 'center'
-                          }}>
-                            {s.avatar || s.name?.charAt(0) || '👤'}
-                          </div>
-                          <span style={{ fontWeight: 800, color: '#0f172a' }}>
-                            {s.name}
-                          </span>
-                        </div>
-                      </td>
-
-                      <td style={{ padding: '14px', fontFamily: 'var(--font-mono)', fontWeight: 600, color: '#475569', fontSize: '12.5px' }}>
-                        {s.studentId || s.id}
-                      </td>
-
-                      <td style={{ padding: '14px' }}>
-                        <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '12.5px' }}>{s.email}</div>
-                        <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>{s.phone}</div>
-                      </td>
-
-                      <td style={{ padding: '14px', fontWeight: 600, color: '#0f172a', fontSize: '12.5px' }}>
-                        {s.competition || 'National Speed Typing Championship 2026'}
-                      </td>
-
-                      <td style={{ padding: '14px' }}>
-                        {statusBadge}
-                      </td>
-
-                      <td style={{ padding: '14px' }}>
-                        <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '12px' }}>{s.joinedDate || '23 Aug 2026'}</div>
-                        <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>{s.joinedTime || '10:00 AM'}</div>
-                      </td>
-
-                      <td style={{ padding: '14px' }}>
-                        <span style={{ background: '#ecfdf5', color: '#059669', fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '6px', border: '1px solid #a7f3d0' }}>
-                          {s.lastActive || 'Live Now'}
-                        </span>
-                      </td>
-
-                      <td style={{ padding: '14px', textAlign: 'center' }}>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', position: 'relative' }}>
-                          <button
-                            type="button"
-                            onClick={() => setViewingStudent(s)}
-                            title="View Student Profile"
-                            style={{
-                              width: '32px', height: '32px', borderRadius: '8px',
-                              background: '#eff6ff', border: '1px solid #bfdbfe', color: '#2563eb',
-                              display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
-                            }}
-                          >
-                            <FiEye size={14} />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingStudent(s);
-                              setFormState({
-                                name: s.name,
-                                studentId: s.studentId,
-                                email: s.email,
-                                phone: s.phone,
-                                competition: s.competition,
-                                batch: s.batch,
-                                status: s.status,
-                                password: ''
-                              });
-                              setShowAddModal(true);
-                            }}
-                            title="Edit Student"
-                            style={{
-                              width: '32px', height: '32px', borderRadius: '8px',
-                              background: '#eff6ff', border: '1px solid #bfdbfe', color: '#2563eb',
-                              display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
-                            }}
-                          >
-                            <FiEdit2 size={14} />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setOpenMenuId(openMenuId === s.id ? null : s.id)}
-                            title="More Actions"
-                            style={{
-                              width: '32px', height: '32px', borderRadius: '8px',
-                              background: '#ffffff', border: '1px solid #e2e8f0', color: '#64748b',
-                              display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
-                            }}
-                          >
-                            <FiMoreVertical size={14} />
-                          </button>
-
-                          {openMenuId === s.id && (
-                            <div style={{
-                              position: 'absolute', right: 0, top: '38px', zIndex: 60,
-                              width: '190px', background: '#ffffff', borderRadius: '12px',
-                              border: '1px solid #e2e8f0', boxShadow: '0 10px 25px rgba(0,0,0,0.1)',
-                              padding: '6px', display: 'flex', flexDirection: 'column', gap: '4px', textAlign: 'left'
+                    return (
+                      <tr key={s.id}>
+                        <td>
+                          <input type="checkbox" checked={isSelected} onChange={() => handleToggleSelectOne(s.id)} />
+                        </td>
+                        <td>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                            <span style={{
+                              width: '30px', height: '30px', borderRadius: '50%', flexShrink: 0,
+                              background: 'var(--bg-input)', color: 'var(--accent-primary)',
+                              fontSize: '12px', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center',
                             }}>
-                              <button
-                                onClick={() => { navigate('/admin/analytics'); setOpenMenuId(null); }}
-                                style={{ padding: '8px 12px', border: 'none', background: 'none', fontSize: '12px', fontWeight: 600, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', borderRadius: '6px' }}
-                              >
-                                <FiBarChart2 size={13} /> Performance Analytics
-                              </button>
-                              <button
-                                onClick={() => { handleDeleteStudent(s.id); setOpenMenuId(null); }}
-                                style={{ padding: '8px 12px', border: 'none', background: 'none', fontSize: '12px', fontWeight: 600, color: '#ef4444', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', borderRadius: '6px' }}
-                              >
-                                <FiTrash2 size={13} /> Remove Student
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                              {(s.name || 'S')[0].toUpperCase()}
+                            </span>
+                            <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{s.name}</span>
+                          </div>
+                        </td>
+                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '12.5px', fontWeight: 600 }}>{s.studentId || s.id}</td>
+                        <td style={{ fontSize: '12.5px' }}>
+                          <div style={{ color: 'var(--text-primary)' }}>{s.email || '—'}</div>
+                          <div style={{ color: 'var(--text-muted)', fontSize: '11.5px' }}>{s.phone || '—'}</div>
+                        </td>
+                        <td style={{ fontSize: '12.5px' }}>
+                          <div style={{ color: 'var(--text-primary)' }}>{s.batch || 'General'}</div>
+                          <div style={{ color: 'var(--text-muted)', fontSize: '11.5px' }}>{s.competition || '—'}</div>
+                        </td>
+                        <td>
+                          <button
+                            type="button" onClick={() => handleToggleStatus(s)}
+                            title="Click to toggle Active/Inactive" style={{
+                              border: 'none', background: 'var(--bg-input)', color: statusColor,
+                              fontSize: '11.5px', fontWeight: 500, padding: '4px 9px', borderRadius: '6px', cursor: 'pointer',
+                            }}
+                          >
+                            {s.status || 'Active'}
+                          </button>
+                        </td>
+                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '12.5px', fontWeight: 500, color: 'var(--text-primary)' }}>
+                          {s.wpm || 0} WPM
+                        </td>
+                        <td style={{ textAlign: 'right' }}>
+                          <div style={{ display: 'inline-flex', gap: '6px', position: 'relative' }}>
+                            <button type="button" onClick={() => setViewingStudent(s)} className="btn btn-secondary btn-sm" style={{ padding: '6px' }} title="View"><FiEye size={13} /></button>
+                            <button
+                              type="button" onClick={() => {
+                                setEditingStudent(s);
+                                setFormState({
+                                  name: s.name || '',
+                                  studentId: s.studentId || '',
+                                  email: s.email || '',
+                                  phone: s.phone || '',
+                                  competition: s.competition || '',
+                                  batch: s.batch || 'Batch A - Morning',
+                                  status: s.status || 'Active',
+                                  password: '' });
+                                setShowAddModal(true);
+                              }}
+                              className="btn btn-secondary btn-sm" style={{ padding: '6px' }}
+                              title="Edit" >
+                              <FiEdit2 size={13} />
+                            </button>
+                            <button type="button" onClick={() => setOpenMenuId(openMenuId === s.id ? null : s.id)} className="btn btn-secondary btn-sm" style={{ padding: '6px' }} title="More">
+                              <FiMoreVertical size={13} />
+                            </button>
+                            {openMenuId === s.id && (
+                              <div style={{
+                                position: 'absolute', right: 0, top: '34px', zIndex: 60, width: '170px',
+                                ...cardStyle, padding: '6px', boxShadow: 'var(--shadow-lg)', textAlign: 'left',
+                              }}>
+                                <button
+                                  type="button" onClick={() => { navigate('/admin/analytics'); setOpenMenuId(null); }}
+                                  style={{ width: '100%', padding: '8px 10px', border: 'none', background: 'none', color: 'var(--text-primary)', fontSize: '12.5px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', borderRadius: '6px' }}
+                                >
+                                  <FiBarChart2 size={13} /> Analytics
+                                </button>
+                                <button
+                                  type="button" onClick={() => { handleDeleteStudent(s); setOpenMenuId(null); }}
+                                  style={{ width: '100%', padding: '8px 10px', border: 'none', background: 'none', color: 'var(--accent-danger)', fontSize: '12.5px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', borderRadius: '6px' }}
+                                >
+                                  <FiTrash2 size={13} /> Remove Student
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
           </div>
 
+          {/* Real Pagination */}
           <div style={{
             display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-            marginTop: '20px', paddingTop: '16px', borderTop: '1px solid #f1f5f9',
-            flexWrap: 'wrap', gap: '12px', fontSize: '12.5px', color: '#64748b'
+            marginTop: '16px', paddingTop: '14px', borderTop: '1px solid var(--bg-glass-border)',
+            flexWrap: 'wrap', gap: '10px', fontSize: '12.5px', color: 'var(--text-secondary)',
           }}>
             <div>
-              Showing 1 to {Math.min(8, filteredStudents.length)} of {kpiMetrics.totalEnrolled.toLocaleString()} students
+              {filteredStudents.length === 0
+                ? 'Showing 0 students' : `Showing ${(safePage - 1) * PAGE_SIZE + 1}–${Math.min(safePage * PAGE_SIZE, filteredStudents.length)} of ${filteredStudents.length}`}
             </div>
-
-            <div style={{ display: 'flex', gap: '6px' }}>
-              <button style={{ width: '28px', height: '28px', borderRadius: '6px', border: '1px solid #e2e8f0', background: '#ffffff', color: '#64748b', cursor: 'pointer' }}>&lt;</button>
-              <button style={{ width: '28px', height: '28px', borderRadius: '6px', border: 'none', background: '#2563eb', color: '#ffffff', fontWeight: 800, cursor: 'pointer' }}>1</button>
-              <button style={{ width: '28px', height: '28px', borderRadius: '6px', border: '1px solid #e2e8f0', background: '#ffffff', color: '#64748b', cursor: 'pointer' }}>2</button>
-              <button style={{ width: '28px', height: '28px', borderRadius: '6px', border: '1px solid #e2e8f0', background: '#ffffff', color: '#64748b', cursor: 'pointer' }}>3</button>
-              <span style={{ display: 'flex', alignItems: 'center', padding: '0 4px', color: '#94a3b8' }}>...</span>
-              <button style={{ width: '36px', height: '28px', borderRadius: '6px', border: '1px solid #e2e8f0', background: '#ffffff', color: '#64748b', cursor: 'pointer' }}>156</button>
-              <button style={{ width: '28px', height: '28px', borderRadius: '6px', border: '1px solid #e2e8f0', background: '#ffffff', color: '#64748b', cursor: 'pointer' }}>&gt;</button>
-            </div>
-          </div>
-
-        </div>
-
-        {/* ─── RIGHT COLUMN (30%): 4 ANALYTICS & QUICK ACTION CARDS ─── */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-
-          <div style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0', padding: '22px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ fontSize: '15px', fontWeight: 800, margin: 0, color: '#0f172a' }}>
-                Enrollment Overview
-              </h3>
-              <select
-                value={analyticsTimeframe}
-                onChange={e => setAnalyticsTimeframe(e.target.value)}
-                style={{ fontSize: '11.5px', fontWeight: 700, border: '1px solid #cbd5e1', borderRadius: '8px', padding: '3px 8px', outline: 'none' }}
-              >
-                <option value="This Month">This Month</option>
-                <option value="This Year">This Year</option>
-                <option value="All Time">All Time</option>
-              </select>
-            </div>
-
-            <div style={{ position: 'relative', width: '160px', height: '160px', margin: '0 auto 16px auto' }}>
-              <Doughnut data={donutData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }} />
-              <div style={{
-                position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
-                alignItems: 'center', justifyContent: 'center', pointerEvents: 'none'
-              }}>
-                <span style={{ fontSize: '22px', fontWeight: 900, color: '#0f172a', lineHeight: 1 }}>{kpiMetrics.totalEnrolled}</span>
-                <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600, marginTop: '2px' }}>Total</span>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569' }}>
-                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#10b981' }} /> Active
-                </span>
-                <span style={{ fontWeight: 700, color: '#0f172a' }}>{kpiMetrics.activeStudents}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569' }}>
-                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#3b82f6' }} /> Completed
-                </span>
-                <span style={{ fontWeight: 700, color: '#0f172a' }}>{students.filter(s => s.status === 'Completed').length}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569' }}>
-                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#f59e0b' }} /> Pending / Registered
-                </span>
-                <span style={{ fontWeight: 700, color: '#0f172a' }}>{students.filter(s => s.status === 'Pending' || s.status === 'Registered').length}</span>
-              </div>
-            </div>
-          </div>
-
-          <div style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0', padding: '22px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ fontSize: '15px', fontWeight: 800, margin: 0, color: '#0f172a' }}>
-                Students by Competition
-              </h3>
-              <select
-                style={{ fontSize: '11.5px', fontWeight: 700, border: '1px solid #cbd5e1', borderRadius: '8px', padding: '3px 8px', outline: 'none' }}
-              >
-                <option value="All Time">All Time</option>
-              </select>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 700, color: '#0f172a', marginBottom: '4px' }}>
-                  <span>National Speed Typing Championship 2026</span>
-                  <span style={{ fontWeight: 800 }}>856</span>
-                </div>
-                <div style={{ height: '6px', background: '#f1f5f9', borderRadius: '9999px', overflow: 'hidden' }}>
-                  <div style={{ width: '85%', height: '100%', background: '#4f46e5', borderRadius: '9999px' }} />
-                </div>
-              </div>
-
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 700, color: '#0f172a', marginBottom: '4px' }}>
-                  <span>Pro Typing League</span>
-                  <span style={{ fontWeight: 800 }}>214</span>
-                </div>
-                <div style={{ height: '6px', background: '#f1f5f9', borderRadius: '9999px', overflow: 'hidden' }}>
-                  <div style={{ width: '45%', height: '100%', background: '#2563eb', borderRadius: '9999px' }} />
-                </div>
-              </div>
-
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 700, color: '#0f172a', marginBottom: '4px' }}>
-                  <span>Weekend Typing Challenge</span>
-                  <span style={{ fontWeight: 800 }}>112</span>
-                </div>
-                <div style={{ height: '6px', background: '#f1f5f9', borderRadius: '9999px', overflow: 'hidden' }}>
-                  <div style={{ width: '28%', height: '100%', background: '#059669', borderRadius: '9999px' }} />
-                </div>
-              </div>
-
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 700, color: '#0f172a', marginBottom: '4px' }}>
-                  <span>Typing Practice Contest</span>
-                  <span style={{ fontWeight: 800 }}>66</span>
-                </div>
-                <div style={{ height: '6px', background: '#f1f5f9', borderRadius: '9999px', overflow: 'hidden' }}>
-                  <div style={{ width: '15%', height: '100%', background: '#d97706', borderRadius: '9999px' }} />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0', padding: '22px' }}>
-            <h3 style={{ fontSize: '15px', fontWeight: 800, margin: '0 0 14px 0', color: '#0f172a' }}>
-              Quick Actions
-            </h3>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
+            <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
               <button
-                type="button"
-                onClick={() => {
-                  setEditingStudent(null);
-                  setFormState({
-                    name: '',
-                    studentId: '',
-                    email: '',
-                    phone: '',
-                    competition: 'National Speed Typing Championship 2026',
-                    batch: 'Batch A - Morning',
-                    status: 'Active',
-                    password: ''
-                  });
-                  setShowAddModal(true);
-                }}
-                style={{ padding: '12px 6px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', color: '#0f172a', fontSize: '11px', fontWeight: 700, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
+                type="button" disabled={safePage <= 1}
+                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                className="btn btn-secondary btn-sm" style={{ padding: '6px 8px', opacity: safePage <= 1 ? 0.45 : 1 }}
               >
-                <FiUserPlus style={{ color: '#4f46e5' }} size={16} /> Add Student
+                <FiChevronLeft size={14} />
               </button>
-
-              <button
-                type="button"
-                onClick={() => setShowImportModal(true)}
-                style={{ padding: '12px 6px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', color: '#0f172a', fontSize: '11px', fontWeight: 700, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
-              >
-                <FiDownload style={{ color: '#2563eb' }} size={16} /> Import CSV
-              </button>
-
-              <button
-                type="button"
-                onClick={handleExportCSV}
-                style={{ padding: '12px 6px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', color: '#0f172a', fontSize: '11px', fontWeight: 700, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
-              >
-                <FiUpload style={{ color: '#059669' }} size={16} /> Export CSV
-              </button>
-
-              <button
-                type="button"
-                onClick={() => alert('Message broadcast modal.')}
-                style={{ padding: '12px 6px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', color: '#0f172a', fontSize: '11px', fontWeight: 700, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
-              >
-                <FiMail style={{ color: '#db2777' }} size={16} /> Send SMS
-              </button>
-
-              <button
-                type="button"
-                onClick={() => navigate('/admin/analytics')}
-                style={{ padding: '12px 6px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', color: '#0f172a', fontSize: '11px', fontWeight: 700, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
-              >
-                <FiBarChart2 style={{ color: '#7c3aed' }} size={16} /> Analytics
-              </button>
-
-              <button
-                type="button"
-                onClick={() => navigate('/admin/batches')}
-                style={{ padding: '12px 6px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', color: '#0f172a', fontSize: '11px', fontWeight: 700, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
-              >
-                <FiPackage style={{ color: '#ea580c' }} size={16} /> Batches
-              </button>
-            </div>
-          </div>
-
-          <div style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0', padding: '22px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ fontSize: '15px', fontWeight: 800, margin: 0, color: '#0f172a' }}>
-                Recent Activity
-              </h3>
-              <span style={{ fontSize: '12px', color: '#2563eb', fontWeight: 700, cursor: 'pointer' }}>
-                View All
+              <span style={{ fontWeight: 500, color: 'var(--text-primary)', padding: '0 6px' }}>
+                {safePage} / {totalPages}
               </span>
+              <button
+                type="button" disabled={safePage >= totalPages}
+                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                className="btn btn-secondary btn-sm" style={{ padding: '6px 8px', opacity: safePage >= totalPages ? 0.45 : 1 }}
+              >
+                <FiChevronRight size={14} />
+              </button>
             </div>
+          </div>
+        </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-                <div style={{ width: '30px', height: '30px', borderRadius: '8px', background: '#ecfdf5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: '2px' }}>
-                  👤
-                </div>
-                <div>
-                  <div style={{ fontSize: '12px', fontWeight: 700, color: '#0f172a', lineHeight: 1.3 }}>
-                    Aman Verma joined National Championship
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>10:02 AM</div>
-                </div>
+        {/* RIGHT SIDEBAR: Real Analytics */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* Status Overview */}
+          <div style={{ ...cardStyle, padding: '20px' }}>
+            <h3 style={{ fontSize: '15px', fontWeight: 600, margin: '0 0 14px', color: 'var(--text-primary)' }}>Status Overview</h3>
+            <div style={{ position: 'relative', width: '146px', height: '146px', margin: '0 auto 14px' }}>
+              <Doughnut data={donutData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }} />
+              <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
+                <span style={{ fontSize: '20px', fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1 }}>{kpiMetrics.totalEnrolled}</span>
+                <span style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>Total</span>
               </div>
-
-              <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-                <div style={{ width: '30px', height: '30px', borderRadius: '8px', background: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: '2px' }}>
-                  ⚡
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12.5px' }}>
+              {[
+                { label: 'Active', count: kpiMetrics.activeStudents, color: '#059669' },
+                { label: 'Completed', count: kpiMetrics.completedStudents, color: '#2563eb' },
+                { label: 'Pending / Reg.', count: kpiMetrics.pendingStudents, color: '#d97706' },
+                { label: 'Inactive', count: kpiMetrics.inactiveStudents, color: '#64748b' },
+              ].map((row, i) => (
+                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', color: 'var(--text-secondary)' }}>
+                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: row.color }} /> {row.label}
+                  </span>
+                  <strong style={{ color: 'var(--text-primary)' }}>{row.count}</strong>
                 </div>
-                <div>
-                  <div style={{ fontSize: '12px', fontWeight: 700, color: '#0f172a', lineHeight: 1.3 }}>
-                    Priya Singh started typing
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>10:01 AM</div>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-                <div style={{ width: '30px', height: '30px', borderRadius: '8px', background: '#f5f3ff', color: '#7c3aed', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: '2px' }}>
-                  ✓
-                </div>
-                <div>
-                  <div style={{ fontSize: '12px', fontWeight: 700, color: '#0f172a', lineHeight: 1.3 }}>
-                    Rahul Sharma completed the test
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>09:58 AM</div>
-                </div>
-              </div>
+              ))}
             </div>
           </div>
 
-        </div>
+          {/* Real Competition Breakdown */}
+          <div style={{ ...cardStyle, padding: '20px' }}>
+            <h3 style={{ fontSize: '15px', fontWeight: 600, margin: '0 0 14px', color: 'var(--text-primary)' }}>By Competition</h3>
+            {competitionBreakdown.length === 0 ? (
+              <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>No student data yet.</div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {competitionBreakdown.map((item, i) => (
+                  <div key={i}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', gap: '8px' }}>
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.name}</span>
+                      <span style={{ fontFamily: 'var(--font-mono)', flexShrink: 0 }}>{item.count}</span>
+                    </div>
+                    <div style={{ height: '6px', background: 'var(--bg-input)', borderRadius: '999px', overflow: 'hidden' }}>
+                      <div style={{ width: `${item.pct}%`, height: '100%', background: 'var(--accent-primary)', borderRadius: '999px' }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
 
+          {/* Quick Actions */}
+          <div style={{ ...cardStyle, padding: '20px' }}>
+            <h3 style={{ fontSize: '15px', fontWeight: 600, margin: '0 0 12px', color: 'var(--text-primary)' }}>Quick Actions</h3>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
+              <button type="button" onClick={openCreateModal} className="btn btn-secondary btn-sm" style={{ justifyContent: 'center' }}><FiUserPlus size={13} /> Add</button>
+              <button type="button" onClick={() => setShowImportModal(true)} className="btn btn-secondary btn-sm" style={{ justifyContent: 'center' }}><FiDownload size={13} /> Import</button>
+              <button type="button" onClick={() => navigate('/admin/batches')} className="btn btn-secondary btn-sm" style={{ justifyContent: 'center' }}><FiPackage size={13} /> Batches</button>
+              <button type="button" onClick={() => navigate('/admin/analytics')} className="btn btn-secondary btn-sm" style={{ justifyContent: 'center' }}><FiBarChart2 size={13} /> Analytics</button>
+            </div>
+          </div>
+
+          {/* Real Recent Activity */}
+          <div style={{ ...cardStyle, padding: '20px' }}>
+            <h3 style={{ fontSize: '15px', fontWeight: 600, margin: '0 0 12px', color: 'var(--text-primary)' }}>Recent Students</h3>
+            {recentStudents.length === 0 ? (
+              <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>No activity yet.</div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {recentStudents.map(s => (
+                  <button
+                    key={s.id}
+                    type="button" onClick={() => setViewingStudent(s)}
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: '10px', textAlign: 'left',
+                      padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--bg-glass-border)',
+                      background: 'var(--bg-input)', color: 'var(--text-primary)', cursor: 'pointer',
+                    }}
+                  >
+                    <span style={{
+                      width: '28px', height: '28px', borderRadius: '50%', flexShrink: 0,
+                      background: 'var(--bg-secondary)', color: 'var(--accent-primary)',
+                      fontSize: '12px', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    }}>
+                      {(s.name || 'S')[0].toUpperCase()}
+                    </span>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: '12.5px', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.name}</div>
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>{s.studentId || s.id} • {s.status}</div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
-      {/* MODALS */}
+      <style>{` @media (max-width: 980px) {
+          .student-mgr-grid { grid-template-columns: 1fr !important; }
+        }
+      `}</style>
+
+      {/* ADD / EDIT MODAL */}
       {showAddModal && (
-        <div style={{
-          position: 'fixed', inset: 0, zIndex: 9999,
-          background: 'rgba(15, 23, 42, 0.75)', backdropFilter: 'blur(8px)',
-          display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px'
-        }} onClick={() => setShowAddModal(false)}>
-          <div onClick={e => e.stopPropagation()} style={{
-            maxWidth: '560px', width: '100%', background: '#ffffff', borderRadius: '24px',
-            border: '1px solid #e2e8f0', padding: '28px', boxShadow: '0 25px 50px rgba(0,0,0,0.2)'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-              <h3 style={{ fontSize: '18px', fontWeight: 900, margin: 0, color: '#0f172a' }}>
-                {editingStudent ? 'Edit Student Details' : 'Enroll New Student'}
+        <div
+          style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(15,23,42,0.62)', backdropFilter: 'blur(4px)', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px' }}
+          onClick={() => setShowAddModal(false)}
+        >
+          <div onClick={e => e.stopPropagation()} style={{ maxWidth: '540px', width: '100%', maxHeight: '90vh', overflowY: 'auto', ...cardStyle, padding: 0, boxShadow: 'var(--shadow-lg)' }}>
+            <div style={{ padding: '18px 22px', borderBottom: '1px solid var(--bg-glass-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ fontSize: '17px', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
+                {editingStudent ? 'Edit Student' : 'Add New Student'}
               </h3>
-              <button onClick={() => setShowAddModal(false)} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '50%', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
-                <FiX size={16} />
-              </button>
+              <button type="button" onClick={() => setShowAddModal(false)} className="btn btn-secondary btn-sm" style={{ padding: '6px' }}><FiX size={15} /></button>
             </div>
-
-            <form onSubmit={handleSaveStudent} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <form onSubmit={handleSaveStudent} style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
-                <label style={{ fontSize: '12.5px', fontWeight: 700, color: '#1e293b', display: 'block', marginBottom: '4px' }}>Full Name *</label>
-                <input
-                  type="text"
-                  value={formState.name}
-                  onChange={e => setFormState({ ...formState, name: e.target.value })}
-                  placeholder="e.g. Aman Verma"
-                  required
-                  style={{ width: '100%', height: '40px', padding: '0 12px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13.5px', outline: 'none', boxSizing: 'border-box' }}
-                />
+                <label style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '5px' }}>Full Name *</label>
+                <input type="text" required value={formState.name} onChange={e => setFormState({ ...formState, name: e.target.value })} placeholder="e.g. Aman Verma" style={inputStyle} />
               </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
                 <div>
-                  <label style={{ fontSize: '12.5px', fontWeight: 700, color: '#1e293b', display: 'block', marginBottom: '4px' }}>Email Address *</label>
-                  <input
-                    type="email"
-                    value={formState.email}
-                    onChange={e => setFormState({ ...formState, email: e.target.value })}
-                    placeholder="student@gmail.com"
-                    required
-                    style={{ width: '100%', height: '40px', padding: '0 12px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13.5px', outline: 'none', boxSizing: 'border-box' }}
-                  />
+                  <label style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '5px' }}>Email</label>
+                  <input type="email" value={formState.email} onChange={e => setFormState({ ...formState, email: e.target.value })} placeholder="student@gmail.com" style={inputStyle} />
                 </div>
-
                 <div>
-                  <label style={{ fontSize: '12.5px', fontWeight: 700, color: '#1e293b', display: 'block', marginBottom: '4px' }}>Phone Number *</label>
-                  <input
-                    type="text"
-                    value={formState.phone}
-                    onChange={e => setFormState({ ...formState, phone: e.target.value })}
-                    placeholder="+91 98765 43210"
-                    required
-                    style={{ width: '100%', height: '40px', padding: '0 12px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13.5px', outline: 'none', boxSizing: 'border-box' }}
-                  />
+                  <label style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '5px' }}>Phone</label>
+                  <input type="tel" value={formState.phone} onChange={e => setFormState({ ...formState, phone: e.target.value })} placeholder="9876543210" style={inputStyle} />
                 </div>
               </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
                 <div>
-                  <label style={{ fontSize: '12.5px', fontWeight: 700, color: '#1e293b', display: 'block', marginBottom: '4px' }}>Enrollment ID</label>
-                  <input
-                    type="text"
-                    value={formState.studentId}
-                    onChange={e => setFormState({ ...formState, studentId: e.target.value })}
-                    placeholder="e.g. STU2408001"
-                    style={{ width: '100%', height: '40px', padding: '0 12px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13.5px', outline: 'none', boxSizing: 'border-box' }}
-                  />
+                  <label style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '5px' }}>Student ID (auto if blank)</label>
+                  <input type="text" value={formState.studentId} onChange={e => setFormState({ ...formState, studentId: e.target.value })} placeholder="e.g. STU2408001" style={{ ...inputStyle, fontFamily: 'var(--font-mono)' }} />
                 </div>
-
                 <div>
-                  <label style={{ fontSize: '12.5px', fontWeight: 700, color: '#1e293b', display: 'block', marginBottom: '4px' }}>Status</label>
-                  <select
-                    value={formState.status}
-                    onChange={e => setFormState({ ...formState, status: e.target.value })}
-                    style={{ width: '100%', height: '40px', padding: '0 12px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13.5px', outline: 'none', boxSizing: 'border-box' }}
-                  >
+                  <label style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '5px' }}>Status</label>
+                  <select value={formState.status} onChange={e => setFormState({ ...formState, status: e.target.value })} style={inputStyle}>
                     <option value="Active">Active</option>
                     <option value="Registered">Registered</option>
                     <option value="Pending">Pending</option>
+                    <option value="Completed">Completed</option>
                     <option value="Inactive">Inactive</option>
                   </select>
                 </div>
               </div>
-
-              <div>
-                <label style={{ fontSize: '12.5px', fontWeight: 700, color: '#1e293b', display: 'block', marginBottom: '4px' }}>Assigned Competition</label>
-                <select
-                  value={formState.competition}
-                  onChange={e => setFormState({ ...formState, competition: e.target.value })}
-                  style={{ width: '100%', height: '40px', padding: '0 12px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13.5px', outline: 'none', boxSizing: 'border-box' }}
-                >
-                  <option value="National Speed Typing Championship 2026">National Speed Typing Championship 2026</option>
-                  <option value="Pro Typing League">Pro Typing League</option>
-                  <option value="Weekend Typing Challenge">Weekend Typing Challenge</option>
-                  <option value="Typing Practice Contest">Typing Practice Contest</option>
-                </select>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+                <div>
+                  <label style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '5px' }}>Batch</label>
+                  <select value={formState.batch} onChange={e => setFormState({ ...formState, batch: e.target.value })} style={inputStyle}>
+                    {batchOptions.map(b => <option key={b} value={b}>{b}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '5px' }}>Competition</label>
+                  <select value={formState.competition} onChange={e => setFormState({ ...formState, competition: e.target.value })} style={inputStyle}>
+                    <option value="">None / General</option>
+                    {competitionOptions.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
               </div>
-
               <div>
-                <label style={{ fontSize: '12.5px', fontWeight: 700, color: '#1e293b', display: 'block', marginBottom: '4px' }}>
-                  {editingStudent ? 'Reset Password (optional)' : 'Password *'}
+                <label style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '5px' }}>
+                  {editingStudent ? 'New Password (leave blank to keep unchanged)' : 'Login Password *'}
                 </label>
-                <input
-                  type="password"
-                  value={formState.password}
-                  onChange={e => setFormState({ ...formState, password: e.target.value })}
-                  placeholder={editingStudent ? 'Leave blank to keep unchanged' : 'Password for login'}
-                  required={!editingStudent}
-                  style={{ width: '100%', height: '40px', padding: '0 12px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13.5px', outline: 'none', boxSizing: 'border-box' }}
-                />
+                <input type="password" required={!editingStudent} value={formState.password} onChange={e => setFormState({ ...formState, password: e.target.value })} placeholder="Password for student login" style={inputStyle} />
               </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
-                <button
-                  type="button"
-                  onClick={() => setShowAddModal(false)}
-                  style={{ padding: '9px 18px', borderRadius: '10px', border: '1px solid #cbd5e1', background: '#fff', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  style={{ padding: '9px 22px', borderRadius: '10px', border: 'none', background: '#4f46e5', color: '#fff', fontSize: '13px', fontWeight: 800, cursor: 'pointer' }}
-                >
-                  {saving ? 'Saving...' : editingStudent ? 'Update Student' : 'Enroll Student'}
-                </button>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', paddingTop: '12px', borderTop: '1px solid var(--bg-glass-border)' }}>
+                <button type="button" onClick={() => setShowAddModal(false)} className="btn btn-secondary">Cancel</button>
+                <button type="submit" disabled={saving} className="btn btn-primary">{saving ? 'Saving...' : editingStudent ? 'Update Student' : 'Create Student'}</button>
               </div>
             </form>
           </div>
         </div>
       )}
 
-      {/* VIEW STUDENT PROFILE */}
+      {/* VIEW DRAWER */}
       {viewingStudent && (
-        <div style={{
-          position: 'fixed', inset: 0, zIndex: 9999,
-          background: 'rgba(15, 23, 42, 0.75)', backdropFilter: 'blur(8px)',
-          display: 'flex', justifyContent: 'flex-end'
-        }} onClick={() => setViewingStudent(null)}>
-          <div onClick={e => e.stopPropagation()} style={{
-            maxWidth: '500px', width: '100%', height: '100%', overflowY: 'auto',
-            background: '#ffffff', borderLeft: '1px solid #e2e8f0',
-            boxShadow: '-10px 0 40px rgba(0,0,0,0.15)', padding: '32px 28px',
-            display: 'flex', flexDirection: 'column', gap: '20px'
-          }}>
+        <div
+          style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(15,23,42,0.58)', backdropFilter: 'blur(4px)', display: 'flex', justifyContent: 'flex-end' }}
+          onClick={() => setViewingStudent(null)}
+        >
+          <div onClick={e => e.stopPropagation()} style={{ maxWidth: '420px', width: '100%', height: '100%', overflowY: 'auto', background: 'var(--bg-secondary)', borderLeft: '1px solid var(--bg-glass-border)', padding: '26px 22px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <div style={{
-                  width: '46px', height: '46px', borderRadius: '50%',
-                  background: '#ede9fe', color: '#6d28d9', fontSize: '20px', fontWeight: 800,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center'
-                }}>
-                  {viewingStudent.avatar || viewingStudent.name?.charAt(0) || '👤'}
-                </div>
-                <div>
-                  <h2 style={{ fontSize: '18px', fontWeight: 900, color: '#0f172a', margin: 0 }}>
-                    {viewingStudent.name}
-                  </h2>
-                  <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
-                    ID: {viewingStudent.studentId || viewingStudent.id} • {viewingStudent.status}
-                  </div>
+              <div>
+                <h2 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>{viewingStudent.name}</h2>
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px', fontFamily: 'var(--font-mono)' }}>
+                  {viewingStudent.studentId || viewingStudent.id} • {viewingStudent.status}
                 </div>
               </div>
-
-              <button onClick={() => setViewingStudent(null)} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '50%', width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
-                <FiX size={18} />
+              <button type="button" onClick={() => setViewingStudent(null)} className="btn btn-secondary btn-sm" style={{ padding: '6px' }}><FiX size={16} /></button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <div style={{ padding: '14px', borderRadius: '10px', background: 'var(--bg-input)', border: '1px solid var(--bg-glass-border)' }}>
+                <div style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)' }}>SPEED</div>
+                <div style={{ fontSize: '20px', fontWeight: 600, color: 'var(--accent-primary)', fontFamily: 'var(--font-mono)' }}>{viewingStudent.wpm || 0} WPM</div>
+              </div>
+              <div style={{ padding: '14px', borderRadius: '10px', background: 'var(--bg-input)', border: '1px solid var(--bg-glass-border)' }}>
+                <div style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)' }}>ACCURACY</div>
+                <div style={{ fontSize: '20px', fontWeight: 600, color: 'var(--accent-success)', fontFamily: 'var(--font-mono)' }}>{viewingStudent.accuracy || 100}%</div>
+              </div>
+            </div>
+            <div style={{ padding: '16px', borderRadius: '10px', background: 'var(--bg-input)', border: '1px solid var(--bg-glass-border)', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
+              <div><span style={{ color: 'var(--text-muted)', fontSize: '11px', fontWeight: 500 }}>EMAIL</span><div style={{ fontWeight: 600 }}>{viewingStudent.email || '—'}</div></div>
+              <div><span style={{ color: 'var(--text-muted)', fontSize: '11px', fontWeight: 500 }}>PHONE</span><div style={{ fontWeight: 600 }}>{viewingStudent.phone || '—'}</div></div>
+              <div><span style={{ color: 'var(--text-muted)', fontSize: '11px', fontWeight: 500 }}>BATCH</span><div style={{ fontWeight: 600 }}>{viewingStudent.batch || '—'}</div></div>
+              <div><span style={{ color: 'var(--text-muted)', fontSize: '11px', fontWeight: 500 }}>COMPETITION</span><div style={{ fontWeight: 600 }}>{viewingStudent.competition || '—'}</div></div>
+              <div><span style={{ color: 'var(--text-muted)', fontSize: '11px', fontWeight: 500 }}>JOINED</span><div style={{ fontWeight: 600 }}>{viewingStudent.joinedDate || '—'}</div></div>
+            </div>
+            <div style={{ display: 'flex', gap: '8px', marginTop: 'auto' }}>
+              <button type="button" onClick={() => handleToggleStatus(viewingStudent)} className="btn btn-secondary" style={{ flex: 1, justifyContent: 'center' }}> Mark {viewingStudent.status === 'Active' ? 'Inactive' : 'Active'}
               </button>
+              <button type="button" onClick={() => setViewingStudent(null)} className="btn btn-primary" style={{ flex: 1, justifyContent: 'center' }}>Close</button>
             </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px' }}>
-              <div style={{ padding: '14px', background: '#eff6ff', borderRadius: '14px', border: '1px solid #bfdbfe' }}>
-                <div style={{ fontSize: '11px', color: '#1e40af', fontWeight: 700 }}>TYPING SPEED</div>
-                <div style={{ fontSize: '24px', fontWeight: 900, color: '#2563eb' }}>{viewingStudent.wpm || 0} WPM</div>
-              </div>
-              <div style={{ padding: '14px', background: '#ecfdf5', borderRadius: '14px', border: '1px solid #a7f3d0' }}>
-                <div style={{ fontSize: '11px', color: '#065f46', fontWeight: 700 }}>ACCURACY</div>
-                <div style={{ fontSize: '24px', fontWeight: 900, color: '#10b981' }}>{viewingStudent.accuracy || 100}%</div>
-              </div>
-            </div>
-
-            <div style={{ background: '#f8fafc', borderRadius: '14px', border: '1px solid #e2e8f0', padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
-              <div>
-                <span style={{ color: '#64748b', fontSize: '11px', fontWeight: 700 }}>EMAIL:</span>
-                <div style={{ fontWeight: 700, color: '#0f172a' }}>{viewingStudent.email}</div>
-              </div>
-              <div>
-                <span style={{ color: '#64748b', fontSize: '11px', fontWeight: 700 }}>PHONE:</span>
-                <div style={{ fontWeight: 700, color: '#0f172a' }}>{viewingStudent.phone}</div>
-              </div>
-              <div>
-                <span style={{ color: '#64748b', fontSize: '11px', fontWeight: 700 }}>COMPETITION:</span>
-                <div style={{ fontWeight: 700, color: '#0f172a' }}>{viewingStudent.competition}</div>
-              </div>
-              <div>
-                <span style={{ color: '#64748b', fontSize: '11px', fontWeight: 700 }}>JOINED DATE:</span>
-                <div style={{ fontWeight: 700, color: '#0f172a' }}>{viewingStudent.joinedDate} at {viewingStudent.joinedTime}</div>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setViewingStudent(null)}
-              style={{
-                width: '100%', height: '44px', borderRadius: '12px',
-                background: '#4f46e5', color: '#ffffff', fontWeight: 800, fontSize: '13.5px', border: 'none', cursor: 'pointer', marginTop: 'auto'
-              }}
-            >
-              Close Profile
-            </button>
           </div>
         </div>
       )}
 
-      {/* IMPORT CSV MODAL */}
+      {/* REAL CSV IMPORT MODAL */}
       {showImportModal && (
-        <div style={{
-          position: 'fixed', inset: 0, zIndex: 9999,
-          background: 'rgba(15, 23, 42, 0.75)', backdropFilter: 'blur(8px)',
-          display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px'
-        }} onClick={() => setShowImportModal(false)}>
-          <div onClick={e => e.stopPropagation()} style={{
-            maxWidth: '480px', width: '100%', background: '#ffffff', borderRadius: '24px',
-            border: '1px solid #e2e8f0', padding: '28px', boxShadow: '0 25px 50px rgba(0,0,0,0.2)'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
-              <h3 style={{ fontSize: '18px', fontWeight: 800, margin: 0, color: '#0f172a' }}>
-                📥 Import Students CSV
-              </h3>
-              <button onClick={() => setShowImportModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><FiX size={18} /></button>
+        <div
+          style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(15,23,42,0.62)', backdropFilter: 'blur(4px)', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px' }}
+          onClick={() => !importing && setShowImportModal(false)}
+        >
+          <div onClick={e => e.stopPropagation()} style={{ maxWidth: '460px', width: '100%', ...cardStyle, padding: '22px', boxShadow: 'var(--shadow-lg)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+              <h3 style={{ fontSize: '17px', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>Import Students CSV</h3>
+              <button type="button" onClick={() => setShowImportModal(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}><FiX size={17} /></button>
             </div>
-
-            <p style={{ fontSize: '13px', color: '#64748b', margin: '0 0 16px 0' }}>
-              Upload a .csv file containing student records with columns: <strong>Name, Email, Phone, EnrollmentID, Batch</strong>.
+            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: '0 0 14px', lineHeight: 1.5 }}> Upload a UTF-8 CSV with columns: <strong>Name, Email, Phone, EnrollmentID, Batch, Competition, Password</strong>. If Password is empty, default is <code>Student@123</code>.
             </p>
-
-            <div style={{
-              border: '2px dashed #cbd5e1', borderRadius: '14px', padding: '32px 20px',
-              textAlign: 'center', background: '#f8fafc', cursor: 'pointer'
-            }}>
-              <FiDownload size={28} style={{ color: '#2563eb', marginBottom: '8px' }} />
-              <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
-                Click to browse or drop CSV here
-              </div>
-              <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '4px' }}>
-                Supports UTF-8 formatted CSV files
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '20px' }}>
-              <button
-                type="button"
-                onClick={() => setShowImportModal(false)}
-                style={{ padding: '8px 16px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#fff', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setActionMsg('✓ Students batch imported to Firestore!');
-                  setShowImportModal(false);
-                  setTimeout(() => setActionMsg(''), 3000);
-                }}
-                style={{ padding: '8px 18px', borderRadius: '8px', border: 'none', background: '#2563eb', color: '#fff', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
-              >
-                Upload & Process
+            <input
+              ref={csvInputRef}
+              type="file" accept=".csv,text/csv" onChange={e => setImportFile(e.target.files?.[0] || null)}
+              style={{ ...inputStyle, paddingTop: '9px', marginBottom: '16px' }}
+            />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+              <button type="button" onClick={() => setShowImportModal(false)} className="btn btn-secondary" disabled={importing}>Cancel</button>
+              <button type="button" onClick={handleProcessCsvImport} className="btn btn-primary" disabled={importing || !importFile}>
+                {importing ? 'Importing...' : 'Upload & Import'}
               </button>
             </div>
           </div>
         </div>
       )}
-
     </div>
   );
 }

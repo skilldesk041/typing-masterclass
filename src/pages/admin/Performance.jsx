@@ -38,15 +38,14 @@ export default function Performance() {
             </button>
 
             <div className="page-header">
-                <h1 className="page-title">📊 Performance Viewer</h1>
+                <h1 className="page-title"> Performance Viewer</h1>
                 <p className="page-subtitle">{competition?.title} — Detailed participant analytics</p>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', gap: '24px' }}>
                 {/* Participant List */}
                 <div className="glass-card" style={{ padding: '12px', maxHeight: '70vh', overflowY: 'auto' }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, padding: '12px', fontSize: '14px', color: 'var(--text-muted)' }}>
-                        PARTICIPANTS ({participants.length})
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 500, padding: '12px', fontSize: '14px', color: 'var(--text-muted)' }}> PARTICIPANTS ({participants.length})
                     </h3>
                     {participants.map(p => (
                         <div key={p.id} onClick={() => setSelected(p)}
@@ -70,7 +69,7 @@ export default function Performance() {
                 <div>
                     {!selected ? (
                         <div className="glass-card empty-state">
-                            <div className="empty-state-icon">👆</div>
+                            <div className="empty-state-icon"></div>
                             <div className="empty-state-title">Select a participant</div>
                             <div className="empty-state-text">Click a participant to view their detailed performance</div>
                         </div>
@@ -94,15 +93,14 @@ export default function Performance() {
 
                             {/* Score Breakdown */}
                             <div className="glass-card" style={{ marginBottom: '24px' }}>
-                                <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '16px' }}>📐 Score Formula</h3>
+                                <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 500, marginBottom: '16px' }}> Score Formula</h3>
                                 <div style={{
                                     fontFamily: 'var(--font-mono)', fontSize: '16px', padding: '16px', background: 'var(--bg-primary)',
-                                    borderRadius: 'var(--radius-md)', textAlign: 'center'
-                                }}>
+                                    borderRadius: 'var(--radius-md)', textAlign: 'center' }}>
                                     <span style={{ color: 'var(--accent-primary)' }}>Score</span> =
                                     <span style={{ color: 'var(--accent-primary)' }}> WPM ({selected.wpm})</span> ×
                                     <span style={{ color: 'var(--accent-success)' }}> (Accuracy ({selected.accuracy}%) / 100)</span> =
-                                    <span style={{ color: 'var(--rank-gold)', fontWeight: 800, fontSize: '20px' }}> {selected.score}</span>
+                                    <span style={{ color: 'var(--rank-gold)', fontWeight: 600, fontSize: '20px' }}> {selected.score}</span>
                                 </div>
                             </div>
 
@@ -113,9 +111,9 @@ export default function Performance() {
                                     <div className="stat-value" style={{ fontSize: '28px' }}>{selected.backspaceCount || 0}</div>
                                 </div>
                                 <div className="glass-card">
-                                    <h4 style={{ fontWeight: 600, marginBottom: '12px', color: 'var(--text-secondary)' }}>🔄 Tab Switches</h4>
+                                    <h4 style={{ fontWeight: 600, marginBottom: '12px', color: 'var(--text-secondary)' }}> Tab Switches</h4>
                                     <div className="stat-value" style={{ fontSize: '28px', color: selected.tabSwitches > 0 ? 'var(--accent-danger)' : 'var(--accent-success)' }}>
-                                        {selected.tabSwitches || 0} {selected.tabSwitches > 2 && '⚠️ Suspicious'}
+                                        {selected.tabSwitches || 0} {selected.tabSwitches > 2 && 'Suspicious'}
                                     </div>
                                 </div>
                             </div>
@@ -123,7 +121,7 @@ export default function Performance() {
                             {/* Wrong Words */}
                             {selected.wrongWords?.length > 0 && (
                                 <div className="glass-card" style={{ marginBottom: '24px' }}>
-                                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '16px' }}>❌ Wrong Words ({selected.wrongWords.length})</h3>
+                                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 500, marginBottom: '16px' }}>Wrong Words ({selected.wrongWords.length})</h3>
                                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                                         {selected.wrongWords.map((w, i) => (
                                             <span key={i} style={{
@@ -141,8 +139,7 @@ export default function Performance() {
                             {/* Keystroke Log */}
                             {selected.keystrokeLog?.length > 0 && (
                                 <div className="glass-card">
-                                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '16px' }}>
-                                        ⌨ Keystroke Log ({selected.keystrokeLog.length} keys)
+                                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 500, marginBottom: '16px' }}> Keystroke Log ({selected.keystrokeLog.length} keys)
                                     </h3>
                                     <div className="keystroke-log">
                                         {selected.keystrokeLog.slice(0, 200).map((entry, i) => (

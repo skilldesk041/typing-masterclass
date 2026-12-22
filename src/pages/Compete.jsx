@@ -284,7 +284,7 @@ export default function Compete() {
                 </div>
                 {competition?.prize && (
                     <div className="glass-card" style={{ padding: '12px 20px', textAlign: 'center' }}>
-                        <div style={{ color: 'var(--rank-gold)', fontWeight: 800, fontSize: '20px' }}>₹{competition.prize}</div>
+                        <div style={{ color: 'var(--rank-gold)', fontWeight: 600, fontSize: '20px' }}>₹{competition.prize}</div>
                         <div className="stat-label">Prize</div>
                     </div>
                 )}
@@ -308,10 +308,8 @@ export default function Compete() {
                 ) : status === 'active' ? (
                     formatTime(timeLeft)
                 ) : status === 'waiting' ? (
-                    'Ready?'
-                ) : (
-                    '00:00'
-                )}
+                    'Ready?' ) : (
+                    '00:00' )}
             </div>
 
             {/* Live Stats */}
@@ -346,34 +344,65 @@ export default function Compete() {
                 </div>
             )}
 
-            {/* Typing Area */}
+            {/* High-Performance Run-Length Windowed Typing Area */}
             <div
                 ref={typingAreaRef}
-                className="typing-area"
-                tabIndex={0}
+                className="typing-area" tabIndex={0}
                 onKeyDown={handleKeyDown}
                 onClick={() => status === 'active' && typingAreaRef.current?.focus()}
                 style={{ marginBottom: '24px', cursor: status === 'active' ? 'text' : 'default', outline: 'none' }}
             >
-                {paragraph.split('').map((char, i) => (
-                    <span
-                        key={i}
-                        className={`char ${charStates[i] || 'pending'} ${i === charIndex && status === 'active' ? 'current' : ''}`}
-                    >
-                        {char}
-                    </span>
-                ))}
+                {(() => {
+                    const windowStart = Math.max(0, charIndex - 60);
+                    const windowEnd = Math.min(paragraph.length, charIndex + 140);
+                    const pastRuns = [];
+                    if (windowStart > 0) {
+                        let runStart = 0;
+                        let runState = charStates[0] === 'incorrect' ? 'incorrect' : 'correct';
+                        for (let i = 1; i < windowStart; i++) {
+                            const s = charStates[i] === 'incorrect' ? 'incorrect' : 'correct';
+                            if (s !== runState) {
+                                pastRuns.push({ start: runStart, end: i, state: runState });
+                                runStart = i;
+                                runState = s;
+                            }
+                        }
+                        pastRuns.push({ start: runStart, end: windowStart, state: runState });
+                    }
+
+                    return (
+                        <>
+                            {pastRuns.map(run => (
+                                <span key={run.start} className={`char ${run.state}`}>
+                                    {paragraph.slice(run.start, run.end)}
+                                </span>
+                            ))}
+                            {paragraph.slice(windowStart, windowEnd).split('').map((char, relIdx) => {
+                                const i = windowStart + relIdx;
+                                return (
+                                    <span
+                                        key={i}
+                                        className={`char ${charStates[i] || 'pending'} ${i === charIndex && status === 'active' ? 'current' : ''}`}
+                                    >
+                                        {char}
+                                    </span>
+                                );
+                            })}
+                            {windowEnd < paragraph.length && (
+                                <span className="char pending" style={{ opacity: 0.72 }}>
+                                    {paragraph.slice(windowEnd)}
+                                </span>
+                            )}
+                        </>
+                    );
+                })()}
 
                 {/* Hidden input for mobile keyboard */}
                 <input
                     ref={inputRef}
-                    type="text"
-                    style={{ position: 'absolute', opacity: 0, width: 0, height: 0 }}
+                    type="text" style={{ position: 'absolute', opacity: 0, width: 0, height: 0 }}
                     onKeyDown={handleKeyDown}
-                    autoComplete="off"
-                    autoCapitalize="off"
-                    autoCorrect="off"
-                    spellCheck={false}
+                    autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false}
                 />
             </div>
 
@@ -388,8 +417,7 @@ export default function Compete() {
 
             {status === 'finished' && (
                 <div className="glass-card" style={{ textAlign: 'center', padding: '40px' }}>
-                    <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '28px', fontWeight: 800, marginBottom: '8px' }}>
-                        🏁 Competition Complete!
+                    <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '28px', fontWeight: 600, marginBottom: '8px' }}> Competition Complete!
                     </h2>
                     <p style={{ color: 'var(--text-secondary)', marginBottom: '24px' }}>Your results have been submitted.</p>
                     <div className="live-stats" style={{ justifyContent: 'center', marginBottom: '24px' }}>
@@ -410,8 +438,7 @@ export default function Compete() {
                         <button onClick={() => navigate(`/leaderboard/${compId}`)} className="btn btn-primary">
                             <FiAward /> View Leaderboard
                         </button>
-                        <button onClick={() => navigate('/')} className="btn btn-secondary">
-                            Back to Home
+                        <button onClick={() => navigate('/')} className="btn btn-secondary"> Back to Home
                         </button>
                     </div>
                 </div>

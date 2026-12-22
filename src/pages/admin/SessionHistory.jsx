@@ -15,12 +15,14 @@ export default function SessionHistory() {
     const instituteId = userData?.instituteId || '';
 
     useEffect(() => {
-        if (!instituteId) { setLoading(false); return; }
-        const q = query(collection(db, 'session_logs'), where('instituteId', '==', instituteId));
-        const unsub = onSnapshot(q, (snap) => {
-            const data = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-            data.sort((a, b) => (b.loginAt || '').localeCompare(a.loginAt || ''));
-            setLogs(data);
+        const unsub = onSnapshot(collection(db, 'session_logs'), (snap) => {
+            const allLogs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            // Show logs belonging to this institute, plus legacy logs missing instituteId
+            const scoped = instituteId
+                ? allLogs.filter(l => !l.instituteId || l.instituteId === instituteId || l.instituteId === 'default')
+                : allLogs;
+            scoped.sort((a, b) => (b.loginAt || b.createdAt || b.completedAt || '').localeCompare(a.loginAt || a.createdAt || a.completedAt || ''));
+            setLogs(scoped);
             setLoading(false);
         }, (err) => {
             console.error('SessionHistory error:', err);
@@ -57,35 +59,32 @@ export default function SessionHistory() {
             </button>
 
             <div className="page-header">
-                <h1 className="page-title">🕑 Session History</h1>
+                <h1 className="page-title"> Session History</h1>
                 <p className="page-subtitle">Track which students logged in, when, and from where</p>
             </div>
 
             {/* Search */}
             <div className="glass-card" style={{ marginBottom: '20px' }}>
                 <input
-                    type="text"
-                    className="input"
-                    placeholder="🔍 Search by name, ID, or location..."
-                    value={search}
+                    type="text" className="input" placeholder=" Search by name, ID, or location..." value={search}
                     onChange={e => setSearch(e.target.value)}
                 />
             </div>
 
             {/* Stats row */}
-            <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', marginBottom: '20px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '14px', marginBottom: '20px' }}>
                 {[
-                    { label: 'Total Sessions', value: logs.length, color: 'var(--accent-primary)', icon: '📋' },
-                    { label: 'Unique Students', value: new Set(logs.map(l => l.studentId)).size, color: 'var(--accent-success)', icon: '👨‍🎓' },
-                    { label: 'Today', value: logs.filter(l => l.loginAt?.startsWith(new Date().toISOString().slice(0, 10))).length, color: 'var(--rank-gold)', icon: '📅' },
+                    { label: 'Total Sessions', value: logs.length, color: 'var(--accent-primary)', icon: <FiClock size={18} /> },
+                    { label: 'Unique Students', value: new Set(logs.map(l => l.studentId)).size, color: 'var(--accent-success)', icon: <FiUser size={18} /> },
+                    { label: 'Today', value: logs.filter(l => (l.loginAt || l.createdAt || '').startsWith(new Date().toISOString().slice(0, 10))).length, color: 'var(--rank-gold)', icon: <FiMapPin size={18} /> },
                 ].map((s, i) => (
                     <div key={i} className="glass-card" style={{
-                        flex: '1', minWidth: '140px', textAlign: 'center', padding: '20px 16px',
-                        borderTop: `3px solid ${s.color}`
+                        textAlign: 'center', padding: '18px 16px',
+                        borderTop: `3px solid ${s.color}`,
                     }}>
-                        <div style={{ fontSize: '28px', marginBottom: '4px' }}>{s.icon}</div>
-                        <div style={{ fontFamily: 'var(--font-display)', fontSize: '28px', fontWeight: 800, color: s.color }}>{s.value}</div>
-                        <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600 }}>{s.label}</div>
+                        <div style={{ display: 'flex', justifyContent: 'center', color: s.color, marginBottom: '6px' }}>{s.icon}</div>
+                        <div style={{ fontFamily: 'var(--font-display)', fontSize: '26px', fontWeight: 600, color: s.color }}>{s.value}</div>
+                        <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 500, marginTop: '2px' }}>{s.label}</div>
                     </div>
                 ))}
             </div>
@@ -94,9 +93,8 @@ export default function SessionHistory() {
             <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
                 <div style={{
                     padding: '14px 20px', borderBottom: '1px solid var(--bg-glass-border)',
-                    display: 'flex', justifyContent: 'space-between', alignItems: 'center'
-                }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>
+                    display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 500 }}>
                         <FiClock style={{ marginRight: '8px' }} /> Login Logs ({filtered.length})
                     </h3>
                 </div>
@@ -104,7 +102,7 @@ export default function SessionHistory() {
                     <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>Loading...</div>
                 ) : filtered.length === 0 ? (
                     <div className="empty-state" style={{ padding: '60px' }}>
-                        <div className="empty-state-icon">🕑</div>
+                        <div className="empty-state-icon"></div>
                         <div className="empty-state-title">No sessions logged yet</div>
                         <div className="empty-state-text">Session logs will appear here when students log in to the Playground</div>
                     </div>
@@ -123,13 +121,13 @@ export default function SessionHistory() {
                             <tbody>
                                 {filtered.map(l => (
                                     <tr key={l.id}>
-                                        <td style={{ fontWeight: 700 }}>
+                                        <td style={{ fontWeight: 500 }}>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                                 <span style={{
                                                     width: '32px', height: '32px', borderRadius: '50%',
                                                     background: 'var(--accent-gradient)', display: 'flex',
                                                     alignItems: 'center', justifyContent: 'center',
-                                                    fontSize: '14px', fontWeight: 800, color: '#fff', flexShrink: 0,
+                                                    fontSize: '14px', fontWeight: 600, color: '#fff', flexShrink: 0,
                                                 }}>
                                                     {(l.studentName || '?')[0].toUpperCase()}
                                                 </span>

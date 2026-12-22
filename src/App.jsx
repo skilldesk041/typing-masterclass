@@ -54,6 +54,7 @@ import FinanceManager from './pages/admin/FinanceManager';
 import WinnerManager from './pages/admin/WinnerManager';
 import CompetitionDetail from './pages/admin/CompetitionDetail';
 import PublicCertificateVerification from './pages/PublicCertificateVerification';
+import MaintenancePage from './pages/MaintenancePage';
 
 function AdminRoute({ children }) {
   const { user, isAdmin, loading } = useAuth();

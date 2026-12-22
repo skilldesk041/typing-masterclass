@@ -17,18 +17,16 @@ export default function AccountDisabled({ note, adminNote, onBack }) {
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                     margin: '0 auto 24px', fontSize: '36px',
                 }}>
-                    🔒
+                    
                 </div>
 
                 <h1 style={{
-                    fontFamily: 'var(--font-display)', fontSize: '26px', fontWeight: 800,
+                    fontFamily: 'var(--font-display)', fontSize: '26px', fontWeight: 600,
                     color: 'var(--accent-danger)', marginBottom: '12px',
-                }}>
-                    Account Disabled
+                }}> Account Disabled
                 </h1>
 
-                <p style={{ color: 'var(--text-secondary)', fontSize: '15px', lineHeight: 1.6, marginBottom: '24px' }}>
-                    Your account has been temporarily disabled by the administrator.
+                <p style={{ color: 'var(--text-secondary)', fontSize: '15px', lineHeight: 1.6, marginBottom: '24px' }}> Your account has been temporarily disabled by the administrator.
                 </p>
 
                 {/* Admin Note */}
@@ -39,11 +37,10 @@ export default function AccountDisabled({ note, adminNote, onBack }) {
                     }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                             <FiAlertTriangle size={15} color="var(--accent-danger)" />
-                            <span style={{ fontWeight: 700, fontSize: '13px', color: 'var(--accent-danger)' }}>Reason from Admin:</span>
+                            <span style={{ fontWeight: 500, fontSize: '13px', color: 'var(--accent-danger)' }}>Reason from Admin:</span>
                         </div>
                         <p style={{ color: 'var(--text-primary)', fontSize: '14px', lineHeight: 1.6 }}>
-                            "{note || adminNote}"
-                        </p>
+                            "{note || adminNote}" </p>
                     </div>
                 )}
 
@@ -62,7 +59,7 @@ export default function AccountDisabled({ note, adminNote, onBack }) {
                         style={{
                             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
                             padding: '14px 24px', borderRadius: 'var(--radius-md)',
-                            background: 'var(--bg-glass)', color: 'var(--text-secondary)',
+                            background: 'var(--bg-secondary)', color: 'var(--text-secondary)',
                             border: '1px solid var(--bg-glass-border)', cursor: 'pointer',
                             fontWeight: 600, fontSize: '14px', fontFamily: 'var(--font-primary)',
                         }}
@@ -71,8 +68,7 @@ export default function AccountDisabled({ note, adminNote, onBack }) {
                     </button>
                 </div>
 
-                <p style={{ marginTop: '24px', fontSize: '12px', color: 'var(--text-muted)' }}>
-                    If you believe this is a mistake, contact your administrator.
+                <p style={{ marginTop: '24px', fontSize: '12px', color: 'var(--text-muted)' }}> If you believe this is a mistake, contact your administrator.
                 </p>
             </div>
         </div>

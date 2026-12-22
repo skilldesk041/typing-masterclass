@@ -150,8 +150,7 @@ export default function PrizeCalculator() {
     // Student selection handlers
     const handleToggleStudent = (id) => {
         if (isLocked) return;
-        setSelectedStudentIds(prev =>
-            prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+        setSelectedStudentIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
         );
     };
 
@@ -370,7 +369,7 @@ export default function PrizeCalculator() {
 
             setIsLocked(true);
             setLockedSnapshot(snapshot);
-            setSaveMsg({ type: 'success', text: '🔒 Prize configuration locked & authorized!' });
+            setSaveMsg({ type: 'success', text: ' Prize configuration locked & authorized!' });
         } catch (err) {
             setSaveMsg({ type: 'error', text: 'Lock error: ' + err.message });
         }
@@ -427,16 +426,15 @@ export default function PrizeCalculator() {
             <div className="page-header" style={{ marginBottom: '24px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
                     <div>
-                        <h1 className="page-title">🏆 Competition Finance & Prize Distribution</h1>
+                        <h1 className="page-title"> Competition Finance & Prize Distribution</h1>
                         <p className="page-subtitle">Select participants, calculate platform fees with integer-paise math, and lock authoritative prizes</p>
                     </div>
                     {isLocked && (
                         <div style={{
                             padding: '6px 14px', borderRadius: 'var(--radius-full)', background: 'rgba(16,185,129,0.15)',
-                            border: '1px solid rgba(16,185,129,0.3)', color: 'var(--accent-success)', fontWeight: 800,
-                            display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px'
-                        }}>
-                            <FiLock /> 🔒 Prize Configuration Locked
+                            border: '1px solid rgba(16,185,129,0.3)', color: 'var(--accent-success)', fontWeight: 600,
+                            display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}>
+                            <FiLock /> Prize Configuration Locked
                         </div>
                     )}
                 </div>
@@ -445,7 +443,7 @@ export default function PrizeCalculator() {
             {/* Notification alert */}
             {saveMsg.text && (
                 <div style={{
-                    padding: '12px 18px', borderRadius: 'var(--radius-md)', marginBottom: '20px', fontSize: '13px', fontWeight: 700,
+                    padding: '12px 18px', borderRadius: 'var(--radius-md)', marginBottom: '20px', fontSize: '13px', fontWeight: 500,
                     background: saveMsg.type === 'error' ? 'rgba(239,68,68,0.1)' : 'rgba(16,185,129,0.1)',
                     border: saveMsg.type === 'error' ? '1px solid rgba(239,68,68,0.3)' : '1px solid rgba(16,185,129,0.3)',
                     color: saveMsg.type === 'error' ? 'var(--accent-danger)' : 'var(--accent-success)',
@@ -457,29 +455,29 @@ export default function PrizeCalculator() {
             {/* Top Summary KPI Cards */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '16px', marginBottom: '24px' }}>
                 <div className="glass-card" style={{ padding: '18px 20px', borderTop: '3px solid var(--accent-primary)' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Selected Participants</div>
-                    <div style={{ fontSize: '26px', fontWeight: 800, fontFamily: 'var(--font-mono)', marginTop: '4px' }}>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500, textTransform: 'uppercase' }}>Selected Participants</div>
+                    <div style={{ fontSize: '26px', fontWeight: 600, fontFamily: 'var(--font-mono)', marginTop: '4px' }}>
                         {participantCount}
                     </div>
                 </div>
 
                 <div className="glass-card" style={{ padding: '18px 20px', borderTop: '3px solid #38bdf8' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Gross Collection</div>
-                    <div style={{ fontSize: '26px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: '#38bdf8', marginTop: '4px' }}>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500, textTransform: 'uppercase' }}>Gross Collection</div>
+                    <div style={{ fontSize: '26px', fontWeight: 600, fontFamily: 'var(--font-mono)', color: '#38bdf8', marginTop: '4px' }}>
                         {formatINR(financialPool.grossCollectionPaise)}
                     </div>
                 </div>
 
                 <div className="glass-card" style={{ padding: '18px 20px', borderTop: '3px solid var(--accent-warning)' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Platform Fee</div>
-                    <div style={{ fontSize: '26px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--accent-warning)', marginTop: '4px' }}>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500, textTransform: 'uppercase' }}>Platform Fee</div>
+                    <div style={{ fontSize: '26px', fontWeight: 600, fontFamily: 'var(--font-mono)', color: 'var(--accent-warning)', marginTop: '4px' }}>
                         {formatINR(financialPool.platformFeePaise)}
                     </div>
                 </div>
 
                 <div className="glass-card" style={{ padding: '18px 20px', borderTop: '3px solid var(--accent-success)' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Available Prize Pool</div>
-                    <div style={{ fontSize: '26px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--accent-success)', marginTop: '4px' }}>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500, textTransform: 'uppercase' }}>Available Prize Pool</div>
+                    <div style={{ fontSize: '26px', fontWeight: 600, fontFamily: 'var(--font-mono)', color: 'var(--accent-success)', marginTop: '4px' }}>
                         {formatINR(financialPool.prizePoolPaise)}
                     </div>
                 </div>
@@ -490,7 +488,7 @@ export default function PrizeCalculator() {
 
                 {/* ═══ COLUMN 1: TARGET COMPETITION & PARTICIPANTS ═══ */}
                 <div className="glass-card" style={{ padding: '24px' }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '16px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '16px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <FiAward /> 1. Target Competition & Students
                     </h3>
 
@@ -501,7 +499,7 @@ export default function PrizeCalculator() {
                             <option value="">— Select Competition —</option>
                             {competitions.map(c => (
                                 <option key={c.id} value={c.id}>
-                                    {c.title || 'Untitled'} {c.financialSnapshot?.status === 'locked' ? '🔒' : ''} ({c.date || 'No Date'})
+                                    {c.title || 'Untitled'} {c.financialSnapshot?.status === 'locked' ? '' : ''} ({c.date || 'No Date'})
                                 </option>
                             ))}
                         </select>
@@ -509,10 +507,8 @@ export default function PrizeCalculator() {
 
                     {!isLocked && (
                         <button
-                            type="button"
-                            onClick={() => setShowCreateModal(true)}
-                            className="btn btn-secondary btn-sm"
-                            style={{ width: '100%', marginBottom: '18px', justifyContent: 'center', color: 'var(--accent-primary)' }}>
+                            type="button" onClick={() => setShowCreateModal(true)}
+                            className="btn btn-secondary btn-sm" style={{ width: '100%', marginBottom: '18px', justifyContent: 'center', color: 'var(--accent-primary)' }}>
                             <FiPlus /> + Create New Prize Competition
                         </button>
                     )}
@@ -520,21 +516,17 @@ export default function PrizeCalculator() {
                     <div className="form-group">
                         <label className="input-label">Entry Fee Per Student (₹)</label>
                         <input
-                            type="number"
-                            className="input"
-                            value={entryFee}
+                            type="number" className="input" value={entryFee}
                             onChange={e => setEntryFee(e.target.value)}
                             disabled={isLocked}
-                            min="0"
-                        />
+                            min="0" />
                     </div>
 
                     {/* Custom Student Selection Search & Filters */}
                     <div style={{ marginTop: '16px', borderTop: '1px solid var(--bg-glass-border)', paddingTop: '16px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                            <span style={{ fontSize: '13px', fontWeight: 800 }}>Custom Student Selection</span>
-                            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                                Selected: <strong>{selectedStudentIds.length}</strong>
+                            <span style={{ fontSize: '13px', fontWeight: 600 }}>Custom Student Selection</span>
+                            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}> Selected: <strong>{selectedStudentIds.length}</strong>
                             </span>
                         </div>
 
@@ -544,17 +536,13 @@ export default function PrizeCalculator() {
                                     <div style={{ position: 'relative', flex: 1 }}>
                                         <FiSearch style={{ position: 'absolute', left: '10px', top: '10px', color: 'var(--text-muted)' }} />
                                         <input
-                                            type="text"
-                                            className="input input-sm"
-                                            style={{ paddingLeft: '30px' }}
-                                            placeholder="Search students..."
-                                            value={studentSearch}
+                                            type="text" className="input input-sm" style={{ paddingLeft: '30px' }}
+                                            placeholder="Search students..." value={studentSearch}
                                             onChange={e => setStudentSearch(e.target.value)}
                                         />
                                     </div>
                                     <select
-                                        className="input input-sm"
-                                        style={{ width: '110px' }}
+                                        className="input input-sm" style={{ width: '110px' }}
                                         value={filterBatch}
                                         onChange={e => setFilterBatch(e.target.value)}>
                                         <option value="all">All Batches</option>
@@ -566,18 +554,12 @@ export default function PrizeCalculator() {
 
                                 <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
                                     <button
-                                        type="button"
-                                        onClick={handleSelectAllFiltered}
-                                        className="btn btn-secondary btn-sm"
-                                        style={{ flex: 1, fontSize: '11px', justifyContent: 'center' }}>
-                                        Select Filtered ({filteredStudents.length})
+                                        type="button" onClick={handleSelectAllFiltered}
+                                        className="btn btn-secondary btn-sm" style={{ flex: 1, fontSize: '11px', justifyContent: 'center' }}> Select Filtered ({filteredStudents.length})
                                     </button>
                                     <button
-                                        type="button"
-                                        onClick={handleClearAllSelected}
-                                        className="btn btn-secondary btn-sm"
-                                        style={{ flex: 1, fontSize: '11px', justifyContent: 'center', color: 'var(--accent-danger)' }}>
-                                        Clear All
+                                        type="button" onClick={handleClearAllSelected}
+                                        className="btn btn-secondary btn-sm" style={{ flex: 1, fontSize: '11px', justifyContent: 'center', color: 'var(--accent-danger)' }}> Clear All
                                     </button>
                                 </div>
                             </>
@@ -586,11 +568,9 @@ export default function PrizeCalculator() {
                         {/* Student Row List */}
                         <div style={{
                             maxHeight: '260px', overflowY: 'auto', border: '1px solid var(--bg-glass-border)',
-                            borderRadius: 'var(--radius-md)', background: 'var(--bg-input)', padding: '4px'
-                        }}>
+                            borderRadius: 'var(--radius-md)', background: 'var(--bg-input)', padding: '4px' }}>
                             {filteredStudents.length === 0 ? (
-                                <div style={{ padding: '20px', textAlign: 'center', fontSize: '12px', color: 'var(--text-muted)' }}>
-                                    No students found matching filters.
+                                <div style={{ padding: '20px', textAlign: 'center', fontSize: '12px', color: 'var(--text-muted)' }}> No students found matching filters.
                                 </div>
                             ) : (
                                 filteredStudents.map(s => {
@@ -614,7 +594,7 @@ export default function PrizeCalculator() {
                                                     {s.name?.[0]?.toUpperCase()}
                                                 </div>
                                                 <div>
-                                                    <div style={{ fontWeight: 700, fontSize: '12px' }}>{s.name}</div>
+                                                    <div style={{ fontWeight: 500, fontSize: '12px' }}>{s.name}</div>
                                                     <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
                                                         {s.batch || 'No Batch'} • Best: {s.bestWpm || s.wpm || 0} WPM
                                                     </div>
@@ -630,7 +610,7 @@ export default function PrizeCalculator() {
 
                 {/* ═══ COLUMN 2: FINANCIAL BREAKDOWN FLOW ═══ */}
                 <div className="glass-card" style={{ padding: '24px' }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '16px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '16px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <FiDollarSign /> 2. Competition Finance Setup
                     </h3>
 
@@ -639,75 +619,64 @@ export default function PrizeCalculator() {
                         <label className="input-label">Platform Fee Calculation</label>
                         <div style={{ display: 'flex', gap: '8px', marginBottom: '8px' }}>
                             <button
-                                type="button"
-                                onClick={() => setPlatformFeeType(PLATFORM_FEE_TYPES.PERCENTAGE)}
+                                type="button" onClick={() => setPlatformFeeType(PLATFORM_FEE_TYPES.PERCENTAGE)}
                                 className={`btn btn-sm ${platformFeeType === PLATFORM_FEE_TYPES.PERCENTAGE ? 'btn-primary' : 'btn-secondary'}`}
                                 style={{ flex: 1 }}
-                                disabled={isLocked}>
-                                Percentage (%)
+                                disabled={isLocked}> Percentage (%)
                             </button>
                             <button
-                                type="button"
-                                onClick={() => setPlatformFeeType(PLATFORM_FEE_TYPES.FIXED)}
+                                type="button" onClick={() => setPlatformFeeType(PLATFORM_FEE_TYPES.FIXED)}
                                 className={`btn btn-sm ${platformFeeType === PLATFORM_FEE_TYPES.FIXED ? 'btn-primary' : 'btn-secondary'}`}
                                 style={{ flex: 1 }}
-                                disabled={isLocked}>
-                                Fixed (₹)
+                                disabled={isLocked}> Fixed (₹)
                             </button>
                         </div>
                         <input
-                            type="number"
-                            className="input"
-                            value={platformFeeValue}
+                            type="number" className="input" value={platformFeeValue}
                             onChange={e => setPlatformFeeValue(e.target.value)}
                             disabled={isLocked}
-                            min="0"
-                            placeholder={platformFeeType === PLATFORM_FEE_TYPES.PERCENTAGE ? 'e.g. 20%' : 'e.g. ₹500'}
+                            min="0" placeholder={platformFeeType === PLATFORM_FEE_TYPES.PERCENTAGE ? 'e.g. 20%' : 'e.g. ₹500'}
                         />
                     </div>
 
                     <div className="form-group">
                         <label className="input-label">Other Deductions (₹)</label>
                         <input
-                            type="number"
-                            className="input"
-                            value={otherDeductions}
+                            type="number" className="input" value={otherDeductions}
                             onChange={e => setOtherDeductions(e.target.value)}
                             disabled={isLocked}
-                            min="0"
-                        />
+                            min="0" />
                     </div>
 
                     {/* Live Calculation Breakdown Box */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '16px' }}>
                         <div style={{ padding: '12px 14px', background: 'var(--bg-input)', borderRadius: 'var(--radius-md)' }}>
-                            <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>GROSS COLLECTION</div>
-                            <div style={{ fontSize: '16px', fontWeight: 800, marginTop: '2px' }}>
+                            <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>GROSS COLLECTION</div>
+                            <div style={{ fontSize: '16px', fontWeight: 600, marginTop: '2px' }}>
                                 {participantCount} Students × ₹{financialPool.entryFeeRupees} = {formatINR(financialPool.grossCollectionPaise)}
                             </div>
                         </div>
 
                         <div style={{ padding: '12px 14px', background: 'var(--bg-input)', borderRadius: 'var(--radius-md)' }}>
-                            <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>
-                                PLATFORM FEE ({financialPool.platformFeeType === 'percentage' ? `${financialPool.platformFeeValue}%` : 'Fixed'})
+                            <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}> PLATFORM FEE ({financialPool.platformFeeType === 'percentage' ? `${financialPool.platformFeeValue}%` : 'Fixed'})
                             </div>
-                            <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--accent-warning)', marginTop: '2px' }}>
+                            <div style={{ fontSize: '16px', fontWeight: 600, color: 'var(--accent-warning)', marginTop: '2px' }}>
                                 − {formatINR(financialPool.platformFeePaise)}
                             </div>
                         </div>
 
                         {financialPool.otherDeductionsPaise > 0 && (
                             <div style={{ padding: '12px 14px', background: 'var(--bg-input)', borderRadius: 'var(--radius-md)' }}>
-                                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>OTHER DEDUCTIONS</div>
-                                <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--accent-danger)', marginTop: '2px' }}>
+                                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>OTHER DEDUCTIONS</div>
+                                <div style={{ fontSize: '16px', fontWeight: 600, color: 'var(--accent-danger)', marginTop: '2px' }}>
                                     − {formatINR(financialPool.otherDeductionsPaise)}
                                 </div>
                             </div>
                         )}
 
                         <div style={{ padding: '14px', background: 'rgba(16,185,129,0.1)', borderRadius: 'var(--radius-md)', border: '1px solid rgba(16,185,129,0.3)' }}>
-                            <div style={{ fontSize: '11px', color: 'var(--accent-success)', fontWeight: 800 }}>AUTHORIZED PRIZE POOL</div>
-                            <div style={{ fontSize: '22px', fontWeight: 900, color: 'var(--accent-success)', marginTop: '2px', fontFamily: 'var(--font-mono)' }}>
+                            <div style={{ fontSize: '11px', color: 'var(--accent-success)', fontWeight: 600 }}>AUTHORIZED PRIZE POOL</div>
+                            <div style={{ fontSize: '22px', fontWeight: 600, color: 'var(--accent-success)', marginTop: '2px', fontFamily: 'var(--font-mono)' }}>
                                 {formatINR(financialPool.prizePoolPaise)}
                             </div>
                         </div>
@@ -716,7 +685,7 @@ export default function PrizeCalculator() {
 
                 {/* ═══ COLUMN 3: PRIZE DISTRIBUTION & PREVIEW ═══ */}
                 <div className="glass-card" style={{ padding: '24px' }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '16px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '16px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <FiAward /> 3. Prize Distribution & Lock
                     </h3>
 
@@ -746,22 +715,20 @@ export default function PrizeCalculator() {
                             <tbody>
                                 {distributionResult.distribution.map((d, i) => (
                                     <tr key={i}>
-                                        <td style={{ fontWeight: 700 }}>
-                                            {i === 0 ? '🥇 1st' : i === 1 ? '🥈 2nd' : i === 2 ? '🥉 3rd' : `#${d.rank}`}
+                                        <td style={{ fontWeight: 500 }}>
+                                            {i === 0 ? '#1 1st' : i === 1 ? '#2 2nd' : i === 2 ? '#3 3rd' : `#${d.rank}`}
                                         </td>
                                         <td>
                                             {distributionMode === DISTRIBUTION_MODES.CUSTOM_RANK && !isLocked ? (
                                                 <input
-                                                    type="number"
-                                                    value={d.percentage}
+                                                    type="number" value={d.percentage}
                                                     onChange={e => handlePercentageChange(i, e.target.value)}
                                                     style={{ width: '50px', padding: '2px 4px', fontSize: '11px' }}
                                                 />
                                             ) : (
-                                                `${d.percentage}%`
-                                            )}
+                                                `${d.percentage}%` )}
                                         </td>
-                                        <td style={{ fontWeight: 800, color: 'var(--accent-success)', fontFamily: 'var(--font-mono)' }}>
+                                        <td style={{ fontWeight: 600, color: 'var(--accent-success)', fontFamily: 'var(--font-mono)' }}>
                                             {formatINR(d.amountPaise)}
                                         </td>
                                         {!isLocked && distributionMode === DISTRIBUTION_MODES.CUSTOM_RANK && (
@@ -785,7 +752,7 @@ export default function PrizeCalculator() {
 
                     {/* Distribution Status Message */}
                     <div style={{
-                        padding: '10px 12px', borderRadius: 'var(--radius-md)', marginBottom: '16px', fontSize: '12px', fontWeight: 700,
+                        padding: '10px 12px', borderRadius: 'var(--radius-md)', marginBottom: '16px', fontSize: '12px', fontWeight: 500,
                         background: distributionResult.isValid ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)',
                         color: distributionResult.isValid ? 'var(--accent-success)' : 'var(--accent-danger)',
                         border: distributionResult.isValid ? '1px solid rgba(16,185,129,0.3)' : '1px solid rgba(239,68,68,0.3)',
@@ -796,15 +763,13 @@ export default function PrizeCalculator() {
                     {/* Big Professional Prize Preview before locking */}
                     <div style={{
                         padding: '14px', borderRadius: 'var(--radius-md)', background: 'var(--bg-input)',
-                        border: '1px solid var(--bg-glass-border)', marginBottom: '16px'
-                    }}>
-                        <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--rank-gold)', marginBottom: '6px' }}>
-                            🏆 Prize Allocation Preview
+                        border: '1px solid var(--bg-glass-border)', marginBottom: '16px' }}>
+                        <div style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--rank-gold)', marginBottom: '6px' }}> Prize Allocation Preview
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px' }}>
                             {distributionResult.distribution.slice(0, 3).map((d, idx) => (
-                                <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}>
-                                    <span>{idx === 0 ? '🥇 1st Prize:' : idx === 1 ? '🥈 2nd Prize:' : '🥉 3rd Prize:'}</span>
+                                <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 500 }}>
+                                    <span>{idx === 0 ? '#1 1st Prize:' : idx === 1 ? '#2 2nd Prize:' : '#3 3rd Prize:'}</span>
                                     <span style={{ color: 'var(--accent-success)', fontFamily: 'var(--font-mono)' }}>{formatINR(d.amountPaise)}</span>
                                 </div>
                             ))}
@@ -821,9 +786,8 @@ export default function PrizeCalculator() {
                                 <button
                                     onClick={handleLockPrize}
                                     disabled={saving || !validation.valid || selectedStudentIds.length === 0}
-                                    className="btn btn-primary"
-                                    style={{ flex: 1.3, justifyContent: 'center', background: 'var(--accent-success)' }}>
-                                    <FiLock /> 🔒 Lock Prize
+                                    className="btn btn-primary" style={{ flex: 1.3, justifyContent: 'center', background: 'var(--accent-success)' }}>
+                                    <FiLock /> Lock Prize
                                 </button>
                             </>
                         ) : (
@@ -839,25 +803,20 @@ export default function PrizeCalculator() {
             {showCreateModal && (
                 <div style={{
                     position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', zIndex: 1000,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px'
-                }}>
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
                     <div className="glass-card" style={{ maxWidth: '480px', width: '100%', padding: '28px', position: 'relative' }}>
                         <button onClick={() => setShowCreateModal(false)} className="btn-icon" style={{ position: 'absolute', right: '16px', top: '16px' }}>
                             <FiX size={18} />
                         </button>
 
-                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '18px', marginBottom: '16px' }}>
-                            🏆 Create New Prize Competition
+                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '18px', marginBottom: '16px' }}> Create New Prize Competition
                         </h3>
 
                         <form onSubmit={handleCreateCompetition} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                             <div className="form-group">
                                 <label className="input-label">Competition Name</label>
                                 <input
-                                    type="text"
-                                    className="input"
-                                    placeholder="e.g. Sunday Typing Championship"
-                                    value={newCompForm.title}
+                                    type="text" className="input" placeholder="e.g. Sunday Typing Championship" value={newCompForm.title}
                                     onChange={e => setNewCompForm({ ...newCompForm, title: e.target.value })}
                                     required
                                 />
@@ -867,9 +826,7 @@ export default function PrizeCalculator() {
                                 <div className="form-group" style={{ flex: 1 }}>
                                     <label className="input-label">Date</label>
                                     <input
-                                        type="date"
-                                        className="input"
-                                        value={newCompForm.date}
+                                        type="date" className="input" value={newCompForm.date}
                                         onChange={e => setNewCompForm({ ...newCompForm, date: e.target.value })}
                                         required
                                     />
@@ -877,9 +834,7 @@ export default function PrizeCalculator() {
                                 <div className="form-group" style={{ flex: 1 }}>
                                     <label className="input-label">Start Time</label>
                                     <input
-                                        type="time"
-                                        className="input"
-                                        value={newCompForm.startTime}
+                                        type="time" className="input" value={newCompForm.startTime}
                                         onChange={e => setNewCompForm({ ...newCompForm, startTime: e.target.value })}
                                     />
                                 </div>
@@ -889,41 +844,30 @@ export default function PrizeCalculator() {
                                 <div className="form-group" style={{ flex: 1 }}>
                                     <label className="input-label">Duration (Seconds)</label>
                                     <input
-                                        type="number"
-                                        className="input"
-                                        value={newCompForm.duration}
+                                        type="number" className="input" value={newCompForm.duration}
                                         onChange={e => setNewCompForm({ ...newCompForm, duration: e.target.value })}
-                                        min="15"
-                                        max="600"
-                                    />
+                                        min="15" max="600" />
                                 </div>
                                 <div className="form-group" style={{ flex: 1 }}>
                                     <label className="input-label">Entry Fee (₹)</label>
                                     <input
-                                        type="number"
-                                        className="input"
-                                        value={newCompForm.entryFee}
+                                        type="number" className="input" value={newCompForm.entryFee}
                                         onChange={e => setNewCompForm({ ...newCompForm, entryFee: e.target.value })}
-                                        min="0"
-                                    />
+                                        min="0" />
                                 </div>
                             </div>
 
                             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 14px', background: 'var(--bg-input)', borderRadius: 'var(--radius-md)' }}>
                                 <input
-                                    type="checkbox"
-                                    id="prizeToggle"
-                                    checked={newCompForm.isPrizeCompetition}
+                                    type="checkbox" id="prizeToggle" checked={newCompForm.isPrizeCompetition}
                                     onChange={e => setNewCompForm({ ...newCompForm, isPrizeCompetition: e.target.checked })}
                                 />
-                                <label htmlFor="prizeToggle" style={{ fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>
-                                    Prize Competition: Enabled
+                                <label htmlFor="prizeToggle" style={{ fontSize: '13px', fontWeight: 500, cursor: 'pointer' }}> Prize Competition: Enabled
                                 </label>
                             </div>
 
                             <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
-                                <button type="button" onClick={() => setShowCreateModal(false)} className="btn btn-secondary" style={{ flex: 1, justifyContent: 'center' }}>
-                                    Cancel
+                                <button type="button" onClick={() => setShowCreateModal(false)} className="btn btn-secondary" style={{ flex: 1, justifyContent: 'center' }}> Cancel
                                 </button>
                                 <button type="submit" disabled={creatingComp} className="btn btn-primary" style={{ flex: 1, justifyContent: 'center' }}>
                                     {creatingComp ? 'Creating...' : 'Create & Link'}

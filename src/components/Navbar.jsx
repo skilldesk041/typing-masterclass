@@ -3,7 +3,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useStudentAuth } from '../context/StudentAuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { FiHome, FiAward, FiBarChart2, FiLogOut, FiSettings, FiType, FiRadio, FiSun, FiMoon, FiLogIn, FiMenu, FiX, FiUsers, FiPlay, FiUserPlus, FiPackage, FiClipboard, FiClock, FiActivity, FiCalendar, FiUser, FiFileText, FiShield } from 'react-icons/fi';
+import { FiHome, FiAward, FiBarChart2, FiLogOut, FiSettings, FiType, FiRadio, FiSun, FiMoon, FiLogIn, FiMenu, FiX, FiUsers, FiPlay, FiUserPlus, FiPackage, FiClipboard, FiClock, FiActivity, FiCalendar, FiUser, FiFileText, FiShield, FiZap } from 'react-icons/fi';
 
 export default function Navbar() {
     const { user, isAdmin, logout } = useAuth();
@@ -21,15 +21,15 @@ export default function Navbar() {
     const closeSidebar = () => setSidebarOpen(false);
 
     const links = [
-        { to: '/', icon: <FiHome size={18} />, label: 'Home', end: true },
-        { to: '/practice', icon: <FiType size={18} />, label: 'Practice' },
-        { to: '/playground', icon: <FiPlay size={18} />, label: 'Playground' },
-        { to: '/live', icon: <FiRadio size={18} />, label: 'Live' },
-        { to: '/leaderboard', icon: <FiAward size={18} />, label: 'Rankings' },
-        { to: '/compare', icon: <FiBarChart2 size={18} />, label: 'Compare' },
-        { to: '/winners', icon: <FiAward size={18} />, label: 'Winners' },
-        { to: '/events', icon: <FiCalendar size={18} />, label: 'Events' },
-        { to: '/enroll', icon: <FiUserPlus size={18} />, label: 'Enroll Now' },
+        { to: '/', icon: <FiHome size={15} />, label: 'Home', end: true },
+        { to: '/practice', icon: <FiType size={15} />, label: 'Practice' },
+        { to: '/playground', icon: <FiPlay size={15} />, label: 'Playground' },
+        { to: '/live', icon: <FiRadio size={15} />, label: 'Live' },
+        { to: '/leaderboard', icon: <FiAward size={15} />, label: 'Rankings' },
+        { to: '/compare', icon: <FiBarChart2 size={15} />, label: 'Compare' },
+        { to: '/winners', icon: <FiAward size={15} />, label: 'Winners' },
+        { to: '/events', icon: <FiCalendar size={15} />, label: 'Events' },
+        { to: '/enroll', icon: <FiUserPlus size={15} />, label: 'Enroll Now' },
     ];
 
     const adminLinks = [
@@ -54,7 +54,13 @@ export default function Navbar() {
         <>
             <nav className="navbar">
                 <NavLink to="/" className="navbar-brand" onClick={closeSidebar}>
-                    <span style={{ fontSize: '24px' }}>⚡</span>
+                    <span style={{
+                        width: '30px', height: '30px', borderRadius: '8px',
+                        background: 'var(--accent-primary)', color: '#fff',
+                        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                    }}>
+                        <FiZap size={16} />
+                    </span>
                     <span className="navbar-logo">Z Typers</span>
                 </NavLink>
 
@@ -62,7 +68,7 @@ export default function Navbar() {
                 <div className="navbar-links navbar-desktop">
                     {links.filter(l => !(l.to === '/enroll' && adminMode)).map(l => (
                         <NavLink key={l.to} to={l.to} end={l.end} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-                            style={l.to === '/enroll' ? { background: 'var(--accent-gradient)', color: '#fff', borderRadius: 'var(--radius-full)', padding: '6px 14px', fontWeight: 700, fontSize: '12px' } : undefined}>
+                            style={l.to === '/enroll' ? { background: 'var(--accent-primary)', color: '#fff', borderRadius: '8px', padding: '0 14px', marginLeft: '4px', fontWeight: 500, fontSize: '13px', height: '36px' } : undefined}>
                             {l.icon}
                             <span className="nav-text">{l.label}</span>
                         </NavLink>
@@ -70,7 +76,7 @@ export default function Navbar() {
 
                     {student && (
                         <NavLink to="/student/dashboard" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-                            style={{ background: 'rgba(37,99,235,0.1)', color: 'var(--accent-primary)', borderRadius: 'var(--radius-full)', padding: '6px 14px', fontWeight: 700, fontSize: '12px' }}>
+                            style={{ background: 'rgba(37,99,235,0.1)', color: 'var(--accent-primary)', borderRadius: 'var(--radius-full)', padding: '6px 14px', fontWeight: 500, fontSize: '12px' }}>
                             <FiUser size={15} />
                             <span className="nav-text">Portal ({student.name?.split(' ')[0]})</span>
                         </NavLink>
@@ -78,8 +84,8 @@ export default function Navbar() {
 
                     {user && isAdmin() && (
                         <NavLink to="/admin" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-                            style={{ borderLeft: '1px solid var(--bg-glass-border)', marginLeft: '4px', paddingLeft: '16px' }}>
-                            <FiSettings size={17} />
+                            style={{ borderLeft: '1px solid var(--bg-glass-border)', borderRadius: '0 8px 8px 0', marginLeft: '6px', paddingLeft: '14px' }}>
+                            <FiSettings size={15} />
                             <span className="nav-text">Admin</span>
                         </NavLink>
                     )}
@@ -119,7 +125,13 @@ export default function Navbar() {
             <div className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
                 <div className="sidebar-header">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <span style={{ fontSize: '24px' }}>⚡</span>
+                        <span style={{
+                            width: '28px', height: '28px', borderRadius: '8px',
+                            background: 'var(--accent-primary)', color: '#fff',
+                            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                        }}>
+                            <FiZap size={15} />
+                        </span>
                         <span className="navbar-logo">Z Typers</span>
                     </div>
                     <button onClick={closeSidebar} className="btn-icon" style={{ border: 'none' }}>
@@ -131,7 +143,7 @@ export default function Navbar() {
                     {links.filter(l => !(l.to === '/enroll' && adminMode)).map(l => (
                         <NavLink key={l.to} to={l.to} end={l.end} onClick={closeSidebar}
                             className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
-                            style={l.to === '/enroll' ? { background: 'var(--accent-gradient)', color: '#fff', borderRadius: 'var(--radius-md)', fontWeight: 700 } : undefined}>
+                            style={l.to === '/enroll' ? { background: 'var(--accent-primary)', color: '#fff', borderRadius: 'var(--radius-md)', fontWeight: 500 } : undefined}>
                             {l.icon}
                             <span>{l.label}</span>
                         </NavLink>

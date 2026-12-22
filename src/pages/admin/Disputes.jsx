@@ -48,17 +48,16 @@ export default function Disputes() {
             </button>
 
             <div className="page-header">
-                <h1 className="page-title">🧾 Objection Handling System</h1>
+                <h1 className="page-title"> Objection Handling System</h1>
                 <p className="page-subtitle">{competition?.title} — Full audit trail for dispute resolution</p>
             </div>
 
             {/* How it works */}
             <div className="glass-card" style={{ marginBottom: '24px', borderColor: 'rgba(0,212,255,0.2)' }}>
-                <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '8px' }}>
+                <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 500, marginBottom: '8px' }}>
                     <FiShield style={{ marginRight: '8px' }} />How Disputes Work
                 </h3>
-                <p style={{ color: 'var(--text-secondary)', fontSize: '14px', lineHeight: 1.7 }}>
-                    If a student claims "Winner mai hu", you can open their full keystroke history, exact time log,
+                <p style={{ color: 'var(--text-secondary)', fontSize: '14px', lineHeight: 1.7 }}> If a student claims "Winner mai hu", you can open their full keystroke history, exact time log,
                     error report, and see the real calculated score formula. The system stores every key pressed
                     with timestamps — providing transparent, verifiable proof of each participant's performance.
                 </p>
@@ -66,16 +65,15 @@ export default function Disputes() {
 
             {/* Suspicion Flags */}
             <div className="glass-card" style={{ marginBottom: '24px' }}>
-                <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '16px' }}>
+                <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 500, marginBottom: '16px' }}>
                     <FiAlertTriangle style={{ marginRight: '8px', color: 'var(--accent-warning)' }} /> Auto-Flagged Participants
                 </h3>
                 {participants.filter(p => getSuspicion(p).length > 0).length === 0 ? (
                     <div style={{
                         display: 'flex', alignItems: 'center', gap: '12px', padding: '16px',
-                        background: 'rgba(16,185,129,0.1)', borderRadius: 'var(--radius-md)', border: '1px solid rgba(16,185,129,0.3)'
-                    }}>
+                        background: 'rgba(16,185,129,0.1)', borderRadius: 'var(--radius-md)', border: '1px solid rgba(16,185,129,0.3)' }}>
                         <FiCheckCircle size={20} style={{ color: 'var(--accent-success)' }} />
-                        <span style={{ color: 'var(--accent-success)', fontWeight: 600 }}>No suspicious activity detected. Fair play! ✅</span>
+                        <span style={{ color: 'var(--accent-success)', fontWeight: 600 }}>No suspicious activity detected. Fair play! </span>
                     </div>
                 ) : (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -99,7 +97,7 @@ export default function Disputes() {
                                         <span key={i} style={{
                                             padding: '4px 10px', borderRadius: 'var(--radius-full)', fontSize: '11px',
                                             background: 'rgba(239,68,68,0.15)', color: 'var(--accent-danger)', fontWeight: 500,
-                                        }}>⚠ {flag}</span>
+                                        }}>{flag}</span>
                                     ))}
                                 </div>
                             </div>
@@ -110,7 +108,7 @@ export default function Disputes() {
 
             {/* Compare Two Participants */}
             <div className="glass-card" style={{ marginBottom: '24px' }}>
-                <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '16px' }}>
+                <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 500, marginBottom: '16px' }}>
                     <FiSearch style={{ marginRight: '8px' }} /> Compare Participants (Dispute Resolution)
                 </h3>
                 <div className="form-row" style={{ marginBottom: '20px' }}>
@@ -164,10 +162,9 @@ export default function Disputes() {
                                             <td style={{ textAlign: 'center', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>{row.a}</td>
                                             <td style={{ textAlign: 'center', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>{row.b}</td>
                                             <td style={{
-                                                textAlign: 'center', fontWeight: 700,
-                                                color: winner === compareA.name ? 'var(--accent-primary)' : winner === compareB.name ? 'var(--accent-secondary)' : 'var(--text-muted)'
-                                            }}>
-                                                {winner === 'Tie' ? '🤝 Tie' : winner === '-' ? '-' : `✅ ${winner}`}
+                                                textAlign: 'center', fontWeight: 500,
+                                                color: winner === compareA.name ? 'var(--accent-primary)' : winner === compareB.name ? 'var(--accent-secondary)' : 'var(--text-muted)' }}>
+                                                {winner === 'Tie' ? ' Tie' : winner === '-' ? '-' : `${winner}`}
                                             </td>
                                         </tr>
                                     );
@@ -177,17 +174,17 @@ export default function Disputes() {
 
                         {/* Score Proof */}
                         <div style={{ marginTop: '20px' }}>
-                            <h4 style={{ fontWeight: 700, marginBottom: '12px', color: 'var(--text-secondary)' }}>📐 Score Calculation Proof</h4>
+                            <h4 style={{ fontWeight: 500, marginBottom: '12px', color: 'var(--text-secondary)' }}> Score Calculation Proof</h4>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                                 {[compareA, compareB].map((p, i) => (
                                     <div key={i} style={{
                                         padding: '16px', borderRadius: 'var(--radius-md)', background: 'var(--bg-primary)',
                                         fontFamily: 'var(--font-mono)', fontSize: '13px', lineHeight: 2,
                                     }}>
-                                        <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: '8px' }}>{p.name}</div>
+                                        <div style={{ fontWeight: 500, color: 'var(--text-primary)', marginBottom: '8px' }}>{p.name}</div>
                                         <div>WPM = <span style={{ color: 'var(--accent-primary)' }}>{p.wpm}</span></div>
                                         <div>Accuracy = <span style={{ color: 'var(--accent-success)' }}>{p.accuracy}%</span></div>
-                                        <div>Score = {p.wpm} × ({p.accuracy}/100) = <span style={{ color: 'var(--rank-gold)', fontWeight: 800 }}>{p.score}</span></div>
+                                        <div>Score = {p.wpm} × ({p.accuracy}/100) = <span style={{ color: 'var(--rank-gold)', fontWeight: 600 }}>{p.score}</span></div>
                                     </div>
                                 ))}
                             </div>
@@ -199,7 +196,7 @@ export default function Disputes() {
             {/* Full Audit Table */}
             <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
                 <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--bg-glass-border)' }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>📋 Full Audit Trail</h3>
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 500 }}> Full Audit Trail</h3>
                 </div>
                 <table className="data-table">
                     <thead>
@@ -222,24 +219,22 @@ export default function Disputes() {
                             return (
                                 <tr key={p.id}>
                                     <td style={{
-                                        fontWeight: 800, fontFamily: 'var(--font-display)',
-                                        color: p.rank <= 3 ? ['var(--rank-gold)', 'var(--rank-silver)', 'var(--rank-bronze)'][p.rank - 1] : 'var(--text-secondary)'
-                                    }}>
-                                        #{p.rank}
+                                        fontWeight: 600, fontFamily: 'var(--font-display)',
+                                        color: p.rank <= 3 ? ['var(--rank-gold)', 'var(--rank-silver)', 'var(--rank-bronze)'][p.rank - 1] : 'var(--text-secondary)' }}> #{p.rank}
                                     </td>
                                     <td style={{ fontWeight: 600 }}>{p.name}</td>
                                     <td style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)' }}>{p.wpm}</td>
                                     <td style={{ fontFamily: 'var(--font-mono)', color: p.accuracy >= 90 ? 'var(--accent-success)' : 'var(--accent-warning)' }}>{p.accuracy}%</td>
-                                    <td style={{ fontFamily: 'var(--font-display)', fontWeight: 800, color: 'var(--rank-gold)' }}>{p.score}</td>
+                                    <td style={{ fontFamily: 'var(--font-display)', fontWeight: 600, color: 'var(--rank-gold)' }}>{p.score}</td>
                                     <td>{p.totalKeystrokes || 0}</td>
                                     <td style={{ color: 'var(--accent-danger)' }}>{p.mistakes || 0}</td>
                                     <td>{p.backspaceCount || 0}</td>
                                     <td style={{ color: p.tabSwitches > 0 ? 'var(--accent-danger)' : 'var(--text-muted)' }}>{p.tabSwitches || 0}</td>
                                     <td>
                                         {flags.length > 0 ? (
-                                            <span style={{ color: 'var(--accent-danger)', fontSize: '12px', fontWeight: 600 }}>⚠ {flags.length} flags</span>
+                                            <span style={{ color: 'var(--accent-danger)', fontSize: '12px', fontWeight: 600 }}>{flags.length} flags</span>
                                         ) : (
-                                            <span style={{ color: 'var(--accent-success)', fontSize: '12px' }}>✅ Clean</span>
+                                            <span style={{ color: 'var(--accent-success)', fontSize: '12px' }}>Clean</span>
                                         )}
                                     </td>
                                 </tr>

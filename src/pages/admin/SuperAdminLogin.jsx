@@ -87,7 +87,7 @@ export default function SuperAdminLogin() {
                 if (data?.user?.identities?.length === 0) {
                     setError('This email is already registered. Try logging in.');
                 } else {
-                    setSuccess('✅ Account created! You can now log in.');
+                    setSuccess('Account created! You can now log in.');
                     setIsSignupMode(false);
                 }
             } else {
@@ -149,11 +149,9 @@ export default function SuperAdminLogin() {
                     }}>
                         <FiShield size={28} color="#fff" />
                     </div>
-                    <h1 style={{ fontSize: '22px', fontWeight: 800, color: '#fff', margin: 0 }}>
-                        Super Admin
+                    <h1 style={{ fontSize: '22px', fontWeight: 600, color: '#fff', margin: 0 }}> Super Admin
                     </h1>
-                    <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.4)', marginTop: '6px' }}>
-                        Supabase Secure Auth
+                    <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.4)', marginTop: '6px' }}> Supabase Secure Auth
                     </p>
                 </div>
 
@@ -166,11 +164,9 @@ export default function SuperAdminLogin() {
                     }}>
                         <FiAlertTriangle size={16} color="#ef4444" />
                         <div>
-                            <div style={{ fontSize: '12px', fontWeight: 700, color: '#ef4444' }}>
-                                Account Locked
+                            <div style={{ fontSize: '12px', fontWeight: 500, color: '#ef4444' }}> Account Locked
                             </div>
-                            <div style={{ fontSize: '11px', color: 'rgba(239,68,68,0.7)' }}>
-                                Wait {formatTime(lockCountdown)} before trying again
+                            <div style={{ fontSize: '11px', color: 'rgba(239,68,68,0.7)' }}> Wait {formatTime(lockCountdown)} before trying again
                             </div>
                         </div>
                     </div>
@@ -201,14 +197,12 @@ export default function SuperAdminLogin() {
                 {/* Form */}
                 <form onSubmit={handleSubmit}>
                     <div style={{ marginBottom: '16px' }}>
-                        <label style={{ fontSize: '12px', fontWeight: 600, color: 'rgba(255,255,255,0.5)', display: 'block', marginBottom: '6px' }}>
-                            Email
+                        <label style={{ fontSize: '12px', fontWeight: 600, color: 'rgba(255,255,255,0.5)', display: 'block', marginBottom: '6px' }}> Email
                         </label>
                         <div style={{ position: 'relative' }}>
                             <FiMail size={16} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'rgba(255,255,255,0.3)' }} />
                             <input type="email" value={email} onChange={e => setEmail(e.target.value)}
-                                placeholder="admin@example.com" autoComplete="email"
-                                disabled={lockCountdown > 0}
+                                placeholder="admin@example.com" autoComplete="email" disabled={lockCountdown > 0}
                                 style={{
                                     width: '100%', padding: '12px 14px 12px 42px', borderRadius: '12px',
                                     border: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.04)',
@@ -222,14 +216,12 @@ export default function SuperAdminLogin() {
                     </div>
 
                     <div style={{ marginBottom: '24px' }}>
-                        <label style={{ fontSize: '12px', fontWeight: 600, color: 'rgba(255,255,255,0.5)', display: 'block', marginBottom: '6px' }}>
-                            Password
+                        <label style={{ fontSize: '12px', fontWeight: 600, color: 'rgba(255,255,255,0.5)', display: 'block', marginBottom: '6px' }}> Password
                         </label>
                         <div style={{ position: 'relative' }}>
                             <FiLock size={16} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'rgba(255,255,255,0.3)' }} />
                             <input type={showPw ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)}
-                                placeholder="••••••••" autoComplete="current-password"
-                                disabled={lockCountdown > 0}
+                                placeholder="••••••••" autoComplete="current-password" disabled={lockCountdown > 0}
                                 style={{
                                     width: '100%', padding: '12px 42px 12px 42px', borderRadius: '12px',
                                     border: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.04)',
@@ -254,11 +246,11 @@ export default function SuperAdminLogin() {
                         style={{
                             width: '100%', padding: '14px', borderRadius: '12px', border: 'none',
                             background: lockCountdown > 0 ? 'rgba(255,255,255,0.05)' : 'linear-gradient(135deg, #7c3aed, #3b82f6)',
-                            color: '#fff', fontWeight: 700, fontSize: '14px', cursor: lockCountdown > 0 ? 'not-allowed' : 'pointer',
+                            color: '#fff', fontWeight: 500, fontSize: '14px', cursor: lockCountdown > 0 ? 'not-allowed' : 'pointer',
                             transition: 'all 0.2s',
                             opacity: loading ? 0.7 : 1,
                         }}>
-                        {loading ? (isSignupMode ? '🔐 Creating...' : '🔐 Verifying...') : lockCountdown > 0 ? `Locked (${formatTime(lockCountdown)})` : (isSignupMode ? '🔐 Create Super Admin Account' : '🔐 Access Super Admin')}
+                        {loading ? (isSignupMode ? ' Creating...' : ' Verifying...') : lockCountdown > 0 ? `Locked (${formatTime(lockCountdown)})` : (isSignupMode ? ' Create Super Admin Account' : ' Access Super Admin')}
                     </button>
                 </form>
 
@@ -268,12 +260,11 @@ export default function SuperAdminLogin() {
                             background: 'none', border: 'none', cursor: 'pointer',
                             fontSize: '12px', color: 'rgba(124,58,237,0.7)', fontWeight: 600,
                         }}>
-                        {isSignupMode ? '← Back to Login' : '🆕 First Time? Create Account'}
+                        {isSignupMode ? '← Back to Login' : ' First Time? Create Account'}
                     </button>
                 </div>
 
-                <div style={{ textAlign: 'center', marginTop: '12px', fontSize: '11px', color: 'rgba(255,255,255,0.2)' }}>
-                    Protected by Supabase Auth
+                <div style={{ textAlign: 'center', marginTop: '12px', fontSize: '11px', color: 'rgba(255,255,255,0.2)' }}> Protected by Supabase Auth
                 </div>
             </div>
         </div>

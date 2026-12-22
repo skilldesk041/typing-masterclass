@@ -105,7 +105,7 @@ export async function checkAndSeedFirestore(instituteId = 'default') {
     });
 
     // 2. Real Students Dataset
-    const defaultPasswordHash = await hashPasswordWeb('Student@123');
+    const { hash: defaultPasswordHash, salt: defaultPasswordSalt } = await hashPasswordWeb('Student@123');
 
     const REAL_STUDENTS = [
       {
@@ -125,6 +125,7 @@ export async function checkAndSeedFirestore(instituteId = 'default') {
         accuracy: 98,
         testsCompleted: 12,
         passwordHash: defaultPasswordHash,
+        passwordSalt: defaultPasswordSalt,
         instituteId,
         createdAt: new Date(now.getTime() - 1800000).toISOString()
       },
@@ -145,6 +146,7 @@ export async function checkAndSeedFirestore(instituteId = 'default') {
         accuracy: 97,
         testsCompleted: 11,
         passwordHash: defaultPasswordHash,
+        passwordSalt: defaultPasswordSalt,
         instituteId,
         createdAt: new Date(now.getTime() - 2400000).toISOString()
       },
@@ -165,6 +167,7 @@ export async function checkAndSeedFirestore(instituteId = 'default') {
         accuracy: 96,
         testsCompleted: 10,
         passwordHash: defaultPasswordHash,
+        passwordSalt: defaultPasswordSalt,
         instituteId,
         createdAt: new Date(now.getTime() - 3600000).toISOString()
       },
@@ -185,6 +188,7 @@ export async function checkAndSeedFirestore(instituteId = 'default') {
         accuracy: 95,
         testsCompleted: 8,
         passwordHash: defaultPasswordHash,
+        passwordSalt: defaultPasswordSalt,
         instituteId,
         createdAt: new Date(now.getTime() - 1200000).toISOString()
       },
@@ -205,6 +209,7 @@ export async function checkAndSeedFirestore(instituteId = 'default') {
         accuracy: 94,
         testsCompleted: 9,
         passwordHash: defaultPasswordHash,
+        passwordSalt: defaultPasswordSalt,
         instituteId,
         createdAt: new Date(now.getTime() - 4000000).toISOString()
       },
@@ -225,6 +230,7 @@ export async function checkAndSeedFirestore(instituteId = 'default') {
         accuracy: 92,
         testsCompleted: 6,
         passwordHash: defaultPasswordHash,
+        passwordSalt: defaultPasswordSalt,
         instituteId,
         createdAt: new Date(now.getTime() - 86400000).toISOString()
       },
@@ -245,6 +251,7 @@ export async function checkAndSeedFirestore(instituteId = 'default') {
         accuracy: 93,
         testsCompleted: 7,
         passwordHash: defaultPasswordHash,
+        passwordSalt: defaultPasswordSalt,
         instituteId,
         createdAt: new Date(now.getTime() - 87000000).toISOString()
       },
@@ -265,6 +272,7 @@ export async function checkAndSeedFirestore(instituteId = 'default') {
         accuracy: 91,
         testsCompleted: 4,
         passwordHash: defaultPasswordHash,
+        passwordSalt: defaultPasswordSalt,
         instituteId,
         createdAt: new Date(now.getTime() - 86400000 * 3).toISOString()
       }

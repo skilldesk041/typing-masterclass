@@ -121,15 +121,14 @@ export default function StudentAnalytics() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px', marginBottom: '20px' }}>
                 {/* WPM Trend Chart */}
                 <div className="glass-card" style={{ padding: '20px' }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '15px', fontWeight: 700, marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '15px', fontWeight: 500, marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <FiZap style={{ color: 'var(--accent-primary)' }} /> Speed Trend (WPM Progression)
                     </h3>
                     <div style={{ height: '220px' }}>
                         {sessions.length > 0 ? (
                             <Line data={wpmData} options={chartOptions} />
                         ) : (
-                            <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
-                                Not enough practice sessions yet.
+                            <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: '13px' }}> Not enough practice sessions yet.
                             </div>
                         )}
                     </div>
@@ -137,15 +136,14 @@ export default function StudentAnalytics() {
 
                 {/* Accuracy Trend Chart */}
                 <div className="glass-card" style={{ padding: '20px' }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '15px', fontWeight: 700, marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '15px', fontWeight: 500, marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <FiTarget style={{ color: 'var(--accent-success)' }} /> Accuracy Consistency (%)
                     </h3>
                     <div style={{ height: '220px' }}>
                         {sessions.length > 0 ? (
                             <Line data={accuracyData} options={chartOptions} />
                         ) : (
-                            <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
-                                Not enough practice sessions yet.
+                            <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: '13px' }}> Not enough practice sessions yet.
                             </div>
                         )}
                     </div>

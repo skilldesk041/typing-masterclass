@@ -69,8 +69,7 @@ export default function ManageCompetition() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '32px', flexWrap: 'wrap', gap: '16px' }}>
                 <div>
                     <h1 className="page-title">{competition?.title || 'Competition'}</h1>
-                    <p className="page-subtitle">
-                        Duration: {competition?.duration}s · Prize: ₹{competition?.prize || 0} ·{' '}
+                    <p className="page-subtitle"> Duration: {competition?.duration}s · Prize: ₹{competition?.prize || 0} ·{' '}
                         <span className={`badge badge-${competition?.status}`}>{competition?.status}</span>
                     </p>
                 </div>
@@ -78,7 +77,7 @@ export default function ManageCompetition() {
 
             {/* Controls */}
             <div className="glass-card" style={{ marginBottom: '24px' }}>
-                <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '16px' }}>🎮 Competition Controls</h3>
+                <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 500, marginBottom: '16px' }}> Competition Controls</h3>
                 <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
                     {competition?.status !== 'active' && competition?.status !== 'ended' && (
                         <button onClick={() => updateStatus('active')} className="btn btn-success btn-lg">
@@ -99,8 +98,7 @@ export default function ManageCompetition() {
                         <div style={{
                             padding: '12px 20px', background: 'rgba(16,185,129,0.1)', borderRadius: 'var(--radius-md)',
                             border: '1px solid rgba(16,185,129,0.3)', color: 'var(--accent-success)', fontWeight: 600
-                        }}>
-                            ✅ Results Declared
+                        }}> Results Declared
                         </div>
                     )}
                 </div>
@@ -110,9 +108,8 @@ export default function ManageCompetition() {
             <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
                 <div style={{
                     padding: '20px 24px', borderBottom: '1px solid var(--bg-glass-border)',
-                    display: 'flex', justifyContent: 'space-between', alignItems: 'center'
-                }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>
+                    display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 500 }}>
                         <FiUsers style={{ marginRight: '8px' }} />Live Participants ({participants.length})
                     </h3>
                     <div style={{ display: 'flex', gap: '8px' }}>
@@ -127,7 +124,7 @@ export default function ManageCompetition() {
 
                 {participants.length === 0 ? (
                     <div className="empty-state">
-                        <div className="empty-state-icon">👥</div>
+                        <div className="empty-state-icon"></div>
                         <div className="empty-state-title">No participants yet</div>
                         <div className="empty-state-text">Students will appear here as they join</div>
                     </div>
@@ -149,22 +146,19 @@ export default function ManageCompetition() {
                             {participants.map(p => (
                                 <tr key={p.id}>
                                     <td style={{
-                                        fontFamily: 'var(--font-display)', fontWeight: 800,
-                                        color: p.rank <= 3 ? ['var(--rank-gold)', 'var(--rank-silver)', 'var(--rank-bronze)'][p.rank - 1] : 'var(--text-secondary)'
-                                    }}>
-                                        #{p.rank}
+                                        fontFamily: 'var(--font-display)', fontWeight: 600,
+                                        color: p.rank <= 3 ? ['var(--rank-gold)', 'var(--rank-silver)', 'var(--rank-bronze)'][p.rank - 1] : 'var(--text-secondary)' }}> #{p.rank}
                                     </td>
                                     <td style={{ fontWeight: 600 }}>{p.name}</td>
                                     <td style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)' }}>{p.wpm}</td>
                                     <td style={{
                                         fontFamily: 'var(--font-mono)',
-                                        color: p.accuracy >= 90 ? 'var(--accent-success)' : 'var(--accent-warning)'
-                                    }}>{p.accuracy}%</td>
-                                    <td style={{ fontFamily: 'var(--font-display)', fontWeight: 800, color: 'var(--rank-gold)' }}>{p.score}</td>
+                                        color: p.accuracy >= 90 ? 'var(--accent-success)' : 'var(--accent-warning)' }}>{p.accuracy}%</td>
+                                    <td style={{ fontFamily: 'var(--font-display)', fontWeight: 600, color: 'var(--rank-gold)' }}>{p.score}</td>
                                     <td>{p.totalKeystrokes || 0}</td>
                                     <td style={{ color: 'var(--accent-danger)' }}>{p.mistakes || 0}</td>
                                     <td style={{ color: p.tabSwitches > 0 ? 'var(--accent-danger)' : 'var(--text-muted)' }}>
-                                        {p.tabSwitches || 0} {p.tabSwitches > 2 && '⚠️'}
+                                        {p.tabSwitches || 0} {p.tabSwitches > 2 && ''}
                                     </td>
                                 </tr>
                             ))}

@@ -51,9 +51,8 @@ export default function PracticeHistory() {
             <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
                 <div style={{
                     padding: '16px 20px', borderBottom: '1px solid var(--bg-glass-border)',
-                    display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px'
-                }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '16px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '16px', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <FiClock style={{ color: 'var(--accent-primary)' }} /> Complete Practice History
                     </h3>
 
@@ -62,20 +61,17 @@ export default function PracticeHistory() {
                         <button
                             onClick={() => setFilter('all')}
                             className={`btn btn-sm ${filter === 'all' ? 'btn-primary' : 'btn-secondary'}`}
-                            style={{ fontSize: '11px', padding: '4px 12px' }}>
-                            All ({history.length})
+                            style={{ fontSize: '11px', padding: '4px 12px' }}> All ({history.length})
                         </button>
                         <button
                             onClick={() => setFilter('90plus')}
                             className={`btn btn-sm ${filter === '90plus' ? 'btn-primary' : 'btn-secondary'}`}
-                            style={{ fontSize: '11px', padding: '4px 12px' }}>
-                            🎯 High Accuracy (&ge;90%)
+                            style={{ fontSize: '11px', padding: '4px 12px' }}> High Accuracy (&ge;90%)
                         </button>
                         <button
                             onClick={() => setFilter('50wpm')}
                             className={`btn btn-sm ${filter === '50wpm' ? 'btn-primary' : 'btn-secondary'}`}
-                            style={{ fontSize: '11px', padding: '4px 12px' }}>
-                            ⚡ Fast (&ge;50 WPM)
+                            style={{ fontSize: '11px', padding: '4px 12px' }}> Fast (&ge;50 WPM)
                         </button>
                     </div>
                 </div>
@@ -83,8 +79,7 @@ export default function PracticeHistory() {
                 {dataLoading ? (
                     <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>Loading records...</div>
                 ) : filteredLogs.length === 0 ? (
-                    <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
-                        No practice sessions match the selected filter.
+                    <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}> No practice sessions match the selected filter.
                     </div>
                 ) : (
                     <div style={{ overflowX: 'auto' }}>
@@ -107,16 +102,15 @@ export default function PracticeHistory() {
                                         <td style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
                                             {log.completedAt ? new Date(log.completedAt).toLocaleString() : 'N/A'}
                                         </td>
-                                        <td style={{ fontWeight: 700, fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)' }}>
+                                        <td style={{ fontWeight: 500, fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)' }}>
                                             {log.wpm} WPM
                                         </td>
                                         <td style={{
                                             fontFamily: 'var(--font-mono)',
-                                            color: (log.accuracy || 0) >= 90 ? 'var(--accent-success)' : 'var(--accent-warning)'
-                                        }}>
+                                            color: (log.accuracy || 0) >= 90 ? 'var(--accent-success)' : 'var(--accent-warning)' }}>
                                             {log.accuracy}%
                                         </td>
-                                        <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--rank-gold)' }}>
+                                        <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 500, color: 'var(--rank-gold)' }}>
                                             {log.score || Math.round(((log.wpm || 0) * (log.accuracy || 100)) / 100)}
                                         </td>
                                         <td style={{ fontFamily: 'var(--font-mono)', fontSize: '12px' }}>

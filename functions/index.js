@@ -846,9 +846,19 @@ exports.studentLogin = onCall({ region: "asia-south1", cors: true }, async (requ
 
     // 3. Password Verification & Auto-Migration
     let passwordValid = false;
-    if (studentData.passwordHash && studentData.passwordSalt) {
+    if (typeof studentData.passwordHash === "string" && studentData.passwordSalt) {
         // Modern salted hash check
         passwordValid = verifyStudentPassword(trimmedPassword, studentData.passwordHash, studentData.passwordSalt);
+    } else if (studentData.passwordHash && typeof studentData.passwordHash === "object" && studentData.passwordHash.hash && studentData.passwordHash.salt) {
+        // Legacy nested { hash, salt } object created by older admin/seeder code
+        passwordValid = verifyStudentPassword(trimmedPassword, studentData.passwordHash.hash, studentData.passwordHash.salt);
+        if (passwordValid) {
+            await db.collection("students").doc(studentDocId).update({
+                passwordHash: studentData.passwordHash.hash,
+                passwordSalt: studentData.passwordHash.salt,
+                migratedAt: FieldValue.serverTimestamp(),
+            });
+        }
     } else if (studentData.password) {
         // Legacy plaintext password check
         if (String(studentData.password).trim() === trimmedPassword) {

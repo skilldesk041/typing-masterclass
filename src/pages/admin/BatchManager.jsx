@@ -171,8 +171,7 @@ export default function BatchManager() {
     };
 
     const toggleStudent = (sid) => {
-        setSelectedStudents(prev =>
-            prev.includes(sid) ? prev.filter(s => s !== sid) : [...prev, sid]
+        setSelectedStudents(prev => prev.includes(sid) ? prev.filter(s => s !== sid) : [...prev, sid]
         );
     };
 
@@ -259,25 +258,21 @@ export default function BatchManager() {
                 <div style={{
                     padding: '12px 18px', background: 'rgba(16,185,129,0.15)', border: '1px solid var(--accent-success)',
                     color: 'var(--accent-success)', borderRadius: 'var(--radius-md)', marginBottom: '18px',
-                    fontWeight: 700, fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px'
-                }}>
+                    fontWeight: 500, fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <FiCheck /> {actionMsg}
                 </div>
             )}
 
             {/* Batches Grid */}
             {loading ? (
-                <div className="glass-card" style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>
-                    Loading batches...
+                <div className="glass-card" style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}> Loading batches...
                 </div>
             ) : batches.length === 0 ? (
                 <div className="glass-card" style={{ textAlign: 'center', padding: '56px 20px' }}>
-                    <div style={{ fontSize: '48px', marginBottom: '16px' }}>📚</div>
-                    <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '20px', marginBottom: '8px' }}>
-                        No Batches Created Yet
+                    <div style={{ fontSize: '48px', marginBottom: '16px' }}></div>
+                    <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '20px', marginBottom: '8px' }}> No Batches Created Yet
                     </h2>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: '14px', maxWidth: '440px', margin: '0 auto 24px' }}>
-                        Create your first typing batch to schedule classes, track attendance, and run batch competitions.
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '14px', maxWidth: '440px', margin: '0 auto 24px' }}> Create your first typing batch to schedule classes, track attendance, and run batch competitions.
                     </p>
                     <button onClick={openCreateModal} className="btn btn-primary">
                         <FiPlus /> Create First Batch
@@ -291,11 +286,11 @@ export default function BatchManager() {
                             <div key={b.id} className="glass-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '24px' }}>
                                 <div>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
-                                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '18px', margin: 0 }}>
+                                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '18px', margin: 0 }}>
                                             {b.name}
                                         </h3>
                                         <span style={{
-                                            padding: '3px 10px', borderRadius: 'var(--radius-full)', fontSize: '11px', fontWeight: 800,
+                                            padding: '3px 10px', borderRadius: 'var(--radius-full)', fontSize: '11px', fontWeight: 600,
                                             background: b.status === 'active' || !b.status ? 'rgba(16,185,129,0.15)' : 'rgba(100,116,139,0.15)',
                                             color: b.status === 'active' || !b.status ? 'var(--accent-success)' : 'var(--text-muted)',
                                         }}>
@@ -343,13 +338,13 @@ export default function BatchManager() {
                 <div className="modal-overlay" onClick={() => setShowBatchModal(false)}>
                     <div className="modal" onClick={e => e.stopPropagation()} style={{
                         maxWidth: '500px', width: '100%',
-                        background: 'var(--bg-glass)', backdropFilter: 'blur(24px)',
+                        background: 'var(--bg-secondary)', backdropFilter: 'none',
                         border: '1px solid var(--bg-glass-border)', borderRadius: '20px',
                         padding: '28px', boxShadow: '0 25px 60px rgba(0,0,0,0.35)',
                     }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                            <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '20px', margin: 0 }}>
-                                {editingBatch ? '✏️ Edit Batch' : '📚 Create New Batch'}
+                            <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '20px', margin: 0 }}>
+                                {editingBatch ? ' Edit Batch' : ' Create New Batch'}
                             </h2>
                             <button onClick={() => setShowBatchModal(false)} className="btn-icon"><FiX size={18} /></button>
                         </div>
@@ -358,10 +353,7 @@ export default function BatchManager() {
                             <div className="form-group">
                                 <label className="input-label">Batch Name *</label>
                                 <input
-                                    type="text"
-                                    className="input"
-                                    placeholder="e.g. Morning Speedsters (10 AM)"
-                                    value={batchForm.name}
+                                    type="text" className="input" placeholder="e.g. Morning Speedsters (10 AM)" value={batchForm.name}
                                     onChange={e => setBatchForm(prev => ({ ...prev, name: e.target.value }))}
                                     required
                                 />
@@ -371,10 +363,7 @@ export default function BatchManager() {
                                 <div className="form-group" style={{ flex: 1 }}>
                                     <label className="input-label">Course Type</label>
                                     <input
-                                        type="text"
-                                        className="input"
-                                        placeholder="e.g. English Typing"
-                                        value={batchForm.course}
+                                        type="text" className="input" placeholder="e.g. English Typing" value={batchForm.course}
                                         onChange={e => setBatchForm(prev => ({ ...prev, course: e.target.value }))}
                                     />
                                 </div>
@@ -382,10 +371,7 @@ export default function BatchManager() {
                                 <div className="form-group" style={{ flex: 1 }}>
                                     <label className="input-label">Timing / Schedule</label>
                                     <input
-                                        type="text"
-                                        className="input"
-                                        placeholder="e.g. 10:00 AM - 11:00 AM"
-                                        value={batchForm.timing}
+                                        type="text" className="input" placeholder="e.g. 10:00 AM - 11:00 AM" value={batchForm.timing}
                                         onChange={e => setBatchForm(prev => ({ ...prev, timing: e.target.value }))}
                                     />
                                 </div>
@@ -395,10 +381,7 @@ export default function BatchManager() {
                                 <div className="form-group" style={{ flex: 1 }}>
                                     <label className="input-label">Instructor / Teacher Name</label>
                                     <input
-                                        type="text"
-                                        className="input"
-                                        placeholder="e.g. Sir Vinkal"
-                                        value={batchForm.teacher}
+                                        type="text" className="input" placeholder="e.g. Sir Vinkal" value={batchForm.teacher}
                                         onChange={e => setBatchForm(prev => ({ ...prev, teacher: e.target.value }))}
                                     />
                                 </div>
@@ -406,8 +389,7 @@ export default function BatchManager() {
                                 <div className="form-group" style={{ flex: 1 }}>
                                     <label className="input-label">Status</label>
                                     <select
-                                        className="input"
-                                        value={batchForm.status}
+                                        className="input" value={batchForm.status}
                                         onChange={e => setBatchForm(prev => ({ ...prev, status: e.target.value }))}
                                     >
                                         <option value="active">Active</option>
@@ -417,8 +399,7 @@ export default function BatchManager() {
                             </div>
 
                             <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end', marginTop: '20px' }}>
-                                <button type="button" onClick={() => setShowBatchModal(false)} className="btn btn-secondary">
-                                    Cancel
+                                <button type="button" onClick={() => setShowBatchModal(false)} className="btn btn-secondary"> Cancel
                                 </button>
                                 <button type="submit" disabled={saving} className="btn btn-primary" style={{ minWidth: '130px' }}>
                                     {saving ? 'Saving...' : <><FiSave /> {editingBatch ? 'Save Changes' : 'Create Batch'}</>}
@@ -434,17 +415,15 @@ export default function BatchManager() {
                 <div className="modal-overlay" onClick={() => setAssignModal(null)}>
                     <div className="modal" onClick={e => e.stopPropagation()} style={{
                         maxWidth: '640px', width: '100%', maxHeight: '85vh', display: 'flex', flexDirection: 'column',
-                        background: 'var(--bg-glass)', backdropFilter: 'blur(24px)',
+                        background: 'var(--bg-secondary)', backdropFilter: 'none',
                         border: '1px solid var(--bg-glass-border)', borderRadius: '20px',
                         padding: '24px', boxShadow: '0 25px 60px rgba(0,0,0,0.35)',
                     }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
                             <div>
-                                <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '20px', margin: 0 }}>
-                                    👥 Assign Students: {assignModal.name}
+                                <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '20px', margin: 0 }}> Assign Students: {assignModal.name}
                                 </h2>
-                                <p style={{ fontSize: '12px', color: 'var(--text-secondary)', margin: '4px 0 0 0' }}>
-                                    Select students to enroll in this batch. Currently selected: <strong style={{ color: 'var(--accent-primary)' }}>{selectedStudents.length}</strong>
+                                <p style={{ fontSize: '12px', color: 'var(--text-secondary)', margin: '4px 0 0 0' }}> Select students to enroll in this batch. Currently selected: <strong style={{ color: 'var(--accent-primary)' }}>{selectedStudents.length}</strong>
                                 </p>
                             </div>
                             <button onClick={() => setAssignModal(null)} className="btn-icon"><FiX size={18} /></button>
@@ -455,10 +434,7 @@ export default function BatchManager() {
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, background: 'var(--bg-input)', padding: '8px 14px', borderRadius: 'var(--radius-md)' }}>
                                 <FiSearch style={{ color: 'var(--text-muted)' }} />
                                 <input
-                                    type="text"
-                                    className="input"
-                                    placeholder="Search by Name, Student ID, Phone Number..."
-                                    value={assignSearch}
+                                    type="text" className="input" placeholder="Search by Name, Student ID, Phone Number..." value={assignSearch}
                                     onChange={e => setAssignSearch(e.target.value)}
                                     style={{ border: 'none', background: 'transparent', padding: 0 }}
                                 />
@@ -468,10 +444,8 @@ export default function BatchManager() {
                             </div>
 
                             <button
-                                type="button"
-                                onClick={() => selectAllFiltered(filteredAssignStudents)}
-                                className="btn btn-secondary btn-sm"
-                                style={{ whiteSpace: 'nowrap' }}
+                                type="button" onClick={() => selectAllFiltered(filteredAssignStudents)}
+                                className="btn btn-secondary btn-sm" style={{ whiteSpace: 'nowrap' }}
                             >
                                 {filteredAssignStudents.every(s => selectedStudents.includes(s.id)) ? 'Clear Matching' : 'Select Matching'}
                             </button>
@@ -480,8 +454,7 @@ export default function BatchManager() {
                         {/* Students Selection List */}
                         <div style={{ flex: 1, overflowY: 'auto', border: '1px solid var(--bg-glass-border)', borderRadius: 'var(--radius-md)', padding: '8px' }}>
                             {filteredAssignStudents.length === 0 ? (
-                                <div style={{ padding: '32px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
-                                    No students matching "{assignSearch}".
+                                <div style={{ padding: '32px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}> No students matching "{assignSearch}".
                                 </div>
                             ) : (
                                 filteredAssignStudents.map(s => {
@@ -505,22 +478,21 @@ export default function BatchManager() {
                                                     {isSelected ? <FiCheckSquare /> : <FiSquare />}
                                                 </div>
                                                 <div>
-                                                    <div style={{ fontWeight: 700, fontSize: '14px' }}>{s.name}</div>
+                                                    <div style={{ fontWeight: 500, fontSize: '14px' }}>{s.name}</div>
                                                     <div style={{ fontSize: '11px', color: 'var(--text-muted)', display: 'flex', gap: '8px' }}>
-                                                        <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)', fontWeight: 700 }}>{s.studentId || s.id}</span>
-                                                        {s.phone && <span>• 📞 {s.phone}</span>}
+                                                        <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)', fontWeight: 500 }}>{s.studentId || s.id}</span>
+                                                        {s.phone && <span>•  {s.phone}</span>}
                                                     </div>
                                                 </div>
                                             </div>
 
                                             <div>
                                                 {isSelected ? (
-                                                    <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--accent-success)', background: 'rgba(16,185,129,0.15)', padding: '2px 8px', borderRadius: 'var(--radius-full)' }}>
+                                                    <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--accent-success)', background: 'rgba(16,185,129,0.15)', padding: '2px 8px', borderRadius: 'var(--radius-full)' }}>
                                                         ✓ Enrolled
                                                     </span>
                                                 ) : inAnotherBatch ? (
-                                                    <span style={{ fontSize: '10px', color: 'var(--text-muted)', background: 'var(--bg-input)', padding: '2px 6px', borderRadius: '4px' }}>
-                                                        In: {s.batch}
+                                                    <span style={{ fontSize: '10px', color: 'var(--text-muted)', background: 'var(--bg-input)', padding: '2px 6px', borderRadius: '4px' }}> In: {s.batch}
                                                     </span>
                                                 ) : null}
                                             </div>
@@ -536,8 +508,7 @@ export default function BatchManager() {
                                 {selectedStudents.length} of {students.length} students selected
                             </span>
                             <div style={{ display: 'flex', gap: '10px' }}>
-                                <button type="button" onClick={() => setAssignModal(null)} className="btn btn-secondary">
-                                    Cancel
+                                <button type="button" onClick={() => setAssignModal(null)} className="btn btn-secondary"> Cancel
                                 </button>
                                 <button type="button" onClick={saveAssignment} disabled={saving} className="btn btn-primary" style={{ minWidth: '140px' }}>
                                     {saving ? 'Saving...' : <><FiCheck /> Save Assignment</>}

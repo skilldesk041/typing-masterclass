@@ -53,14 +53,13 @@ export default function Results() {
     return (
         <div className="page-container fade-in">
             <div className="page-header" style={{ textAlign: 'center' }}>
-                <h1 className="page-title" style={{ fontSize: '36px' }}>🏆 Competition Results</h1>
+                <h1 className="page-title" style={{ fontSize: '36px' }}> Competition Results</h1>
                 <p className="page-subtitle" style={{ fontSize: '16px' }}>{competition?.title || 'Typing Competition'}</p>
                 {competition?.prize > 0 && (
                     <div style={{
                         display: 'inline-flex', alignItems: 'center', gap: '6px', marginTop: '10px',
                         padding: '6px 16px', borderRadius: 'var(--radius-full)', background: 'rgba(251,191,36,0.15)',
-                        border: '1px solid rgba(251,191,36,0.3)', color: 'var(--rank-gold)', fontWeight: 800, fontSize: '14px'
-                    }}>
+                        border: '1px solid rgba(251,191,36,0.3)', color: 'var(--rank-gold)', fontWeight: 600, fontSize: '14px' }}>
                         <FiAward /> Total Prize Pool: ₹{competition.prize}
                     </div>
                 )}
@@ -75,12 +74,11 @@ export default function Results() {
                                 <div className="avatar avatar-lg">{participants[1]?.name?.[0]}</div>
                                 <div style={{ fontWeight: 600 }}>{participants[1]?.name}</div>
                                 <div className="podium-block second">
-                                    <div style={{ fontSize: '32px' }}>🥈</div>
-                                    <div style={{ fontWeight: 800, fontSize: '18px' }}>{participants[1]?.score}</div>
+                                    <div style={{ fontSize: '32px' }}>#2</div>
+                                    <div style={{ fontWeight: 600, fontSize: '18px' }}>{participants[1]?.score}</div>
                                     <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{participants[1]?.wpm} WPM · {participants[1]?.accuracy}%</div>
                                     {participants[1]?.prize > 0 && (
-                                        <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--accent-success)', marginTop: '4px' }}>
-                                            ₹{participants[1].prize} Prize
+                                        <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--accent-success)', marginTop: '4px' }}> ₹{participants[1].prize} Prize
                                         </div>
                                     )}
                                 </div>
@@ -90,14 +88,13 @@ export default function Results() {
                             <div className="avatar avatar-lg" style={{ width: '80px', height: '80px', fontSize: '32px', boxShadow: '0 0 30px rgba(251,191,36,0.5)' }}>
                                 {participants[0]?.name?.[0]}
                             </div>
-                            <div style={{ fontWeight: 700, fontSize: '18px' }}>{participants[0]?.name}</div>
+                            <div style={{ fontWeight: 500, fontSize: '18px' }}>{participants[0]?.name}</div>
                             <div className="podium-block first">
-                                <div style={{ fontSize: '48px' }}>🥇</div>
-                                <div style={{ fontWeight: 800, fontSize: '24px', color: 'var(--rank-gold)' }}>{participants[0]?.score}</div>
+                                <div style={{ fontSize: '48px' }}>#1</div>
+                                <div style={{ fontWeight: 600, fontSize: '24px', color: 'var(--rank-gold)' }}>{participants[0]?.score}</div>
                                 <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{participants[0]?.wpm} WPM · {participants[0]?.accuracy}%</div>
                                 {participants[0]?.prize > 0 && (
-                                    <div style={{ fontSize: '14px', fontWeight: 900, color: 'var(--accent-success)', marginTop: '6px' }}>
-                                        ₹{participants[0].prize} Prize
+                                    <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--accent-success)', marginTop: '6px' }}> ₹{participants[0].prize} Prize
                                     </div>
                                 )}
                             </div>
@@ -107,12 +104,11 @@ export default function Results() {
                                 <div className="avatar avatar-lg">{participants[2]?.name?.[0]}</div>
                                 <div style={{ fontWeight: 600 }}>{participants[2]?.name}</div>
                                 <div className="podium-block third">
-                                    <div style={{ fontSize: '28px' }}>🥉</div>
-                                    <div style={{ fontWeight: 800, fontSize: '18px' }}>{participants[2]?.score}</div>
+                                    <div style={{ fontSize: '28px' }}>#3</div>
+                                    <div style={{ fontWeight: 600, fontSize: '18px' }}>{participants[2]?.score}</div>
                                     <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{participants[2]?.wpm} WPM · {participants[2]?.accuracy}%</div>
                                     {participants[2]?.prize > 0 && (
-                                        <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--accent-success)', marginTop: '4px' }}>
-                                            ₹{participants[2].prize} Prize
+                                        <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--accent-success)', marginTop: '4px' }}> ₹{participants[2].prize} Prize
                                         </div>
                                     )}
                                 </div>
@@ -125,7 +121,7 @@ export default function Results() {
             {/* Full Results Table */}
             <div className="glass-card" style={{ padding: 0, overflow: 'hidden', marginBottom: '32px' }}>
                 <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--bg-glass-border)' }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>Final Rankings & Award Allocation</h3>
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 500 }}>Final Rankings & Award Allocation</h3>
                 </div>
                 <table className="data-table">
                     <thead>
@@ -144,10 +140,9 @@ export default function Results() {
                         {participants.map((p) => (
                             <tr key={p.id}>
                                 <td style={{
-                                    fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '18px',
-                                    color: p.rank === 1 ? 'var(--rank-gold)' : p.rank === 2 ? 'var(--rank-silver)' : p.rank === 3 ? 'var(--rank-bronze)' : 'var(--text-secondary)'
-                                }}>
-                                    {p.rank <= 3 ? ['🥇', '🥈', '🥉'][p.rank - 1] : `#${p.rank}`}
+                                    fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '18px',
+                                    color: p.rank === 1 ? 'var(--rank-gold)' : p.rank === 2 ? 'var(--rank-silver)' : p.rank === 3 ? 'var(--rank-bronze)' : 'var(--text-secondary)' }}>
+                                    {p.rank <= 3 ? ['#1', '#2', '#3'][p.rank - 1] : `#${p.rank}`}
                                 </td>
                                 <td>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -158,10 +153,9 @@ export default function Results() {
                                 <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--accent-primary)' }}>{p.wpm}</td>
                                 <td style={{
                                     fontFamily: 'var(--font-mono)', fontWeight: 600,
-                                    color: p.accuracy >= 90 ? 'var(--accent-success)' : 'var(--accent-warning)'
-                                }}>{p.accuracy}%</td>
-                                <td style={{ fontFamily: 'var(--font-display)', fontWeight: 800, color: 'var(--rank-gold)' }}>{p.score}</td>
-                                <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, color: p.prize > 0 ? 'var(--accent-success)' : 'var(--text-muted)' }}>
+                                    color: p.accuracy >= 90 ? 'var(--accent-success)' : 'var(--accent-warning)' }}>{p.accuracy}%</td>
+                                <td style={{ fontFamily: 'var(--font-display)', fontWeight: 600, color: 'var(--rank-gold)' }}>{p.score}</td>
+                                <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: p.prize > 0 ? 'var(--accent-success)' : 'var(--text-muted)' }}>
                                     {p.prize > 0 ? `₹${p.prize}` : '₹0'}
                                 </td>
                                 <td style={{ color: 'var(--accent-danger)' }}>{p.mistakes || 0}</td>

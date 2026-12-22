@@ -97,7 +97,7 @@ export default function EventAnalytics() {
                     <Link to="/admin/events" style={{ color: 'var(--text-muted)', fontSize: '13px', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '8px' }}>
                         <FiArrowLeft size={14} /> Back to Events
                     </Link>
-                    <h1 className="page-title">📈 {event?.title || 'Event'} Analytics</h1>
+                    <h1 className="page-title"> {event?.title || 'Event'} Analytics</h1>
                     <p className="page-subtitle">Track enrollments, revenue, and participant data</p>
                 </div>
                 <div style={{ display: 'flex', gap: '8px' }}>
@@ -139,7 +139,7 @@ export default function EventAnalytics() {
             {/* Enrollment Table */}
             <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
                 <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--bg-glass-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '16px' }}>
+                    <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: '16px' }}>
                         <FiUsers style={{ marginRight: '8px' }} />Enrolled Participants
                     </h2>
                     <span className="badge badge-active">{enrollments.length} enrolled</span>
@@ -162,7 +162,7 @@ export default function EventAnalytics() {
                             <tbody>
                                 {enrollments.map((e, i) => (
                                     <tr key={e.id}>
-                                        <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-muted)' }}>{i + 1}</td>
+                                        <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 500, color: 'var(--text-muted)' }}>{i + 1}</td>
                                         <td style={{ fontWeight: 600 }}>{e.name}</td>
                                         <td style={{ color: 'var(--text-secondary)', fontSize: '13px' }}>{e.email || '-'}</td>
                                         <td style={{ color: 'var(--text-secondary)', fontSize: '13px' }}>{e.phone || '-'}</td>

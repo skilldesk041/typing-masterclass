@@ -60,21 +60,22 @@ export const theme = {
 };
 
 export const PARAGRAPH_CATEGORIES = [
-    { id: 'all', label: '🌐 All Topics' },
-    { id: 'tech', label: '💻 Tech & AI' },
-    { id: 'motivation', label: '💡 Motivation & Quotes' },
-    { id: 'science', label: '🌿 Science & Nature' },
-    { id: 'stories', label: '📖 Stories & Literature' },
-    { id: 'business', label: '💼 Business & Economy' },
-    { id: 'drills', label: '🎯 Speed Drills & Punctuation' },
+    { id: 'all', label: 'All Topics' },
+    { id: 'tech', label: 'Tech & AI' },
+    { id: 'exams', label: 'Govt & Exam Typing (SSC / CPCT)' },
+    { id: 'motivation', label: 'Motivation & Productivity' },
+    { id: 'science', label: 'Science & Nature' },
+    { id: 'stories', label: 'Stories & Culture' },
+    { id: 'business', label: 'Business & Economy' },
+    { id: 'drills', label: 'Speed Drills, Numbers & Symbols' },
 ];
 
 export const PARAGRAPH_LENGTHS = [
-    { id: 'any', label: '⚡ Any Length', minWords: 0, maxWords: 9999 },
-    { id: 'short', label: '🔹 Short (~30w)', minWords: 15, maxWords: 40 },
-    { id: 'medium', label: '🔸 Medium (~60w)', minWords: 41, maxWords: 85 },
-    { id: 'long', label: '🔷 Long (~120w)', minWords: 86, maxWords: 160 },
-    { id: 'marathon', label: '🏆 Marathon (200w+)', minWords: 161, maxWords: 9999 },
+    { id: 'any', label: 'Any Length', minWords: 0, maxWords: 9999 },
+    { id: 'short', label: 'Short (~30-45w)', minWords: 15, maxWords: 50 },
+    { id: 'medium', label: 'Medium (~60-90w)', minWords: 51, maxWords: 100 },
+    { id: 'long', label: 'Long (~120-160w)', minWords: 101, maxWords: 180 },
+    { id: 'marathon', label: 'Marathon (200w+)', minWords: 181, maxWords: 9999 },
 ];
 
 // Helper to count words
@@ -332,6 +333,213 @@ export const PARAGRAPH_LIBRARY = [
         difficulty: 'hard',
         category: 'drills',
     },
+    // ── EASY EXTRA (Warmup, Daily Life, Basic Exams) ──
+    {
+        id: 'ex_e1',
+        text: "Good habits make every day smooth and calm. Wake up early, drink a glass of clean water, and stretch your arms for five minutes. A quiet morning helps your mind stay sharp and ready for work and study.",
+        difficulty: 'easy',
+        category: 'motivation',
+    },
+    {
+        id: 'ex_e2',
+        text: "A clean desk helps you focus better when you type. Place your keyboard straight in front of you and keep your wrists flat. Sit tall with both feet on the floor so your shoulders stay relaxed.",
+        difficulty: 'easy',
+        category: 'motivation',
+    },
+    {
+        id: 'ex_e3',
+        text: "Books open doors to new ideas and places. Even twenty minutes of reading each night builds strong words and better focus. Start with a topic you enjoy and read a few pages every single day.",
+        difficulty: 'easy',
+        category: 'stories',
+    },
+    {
+        id: 'ex_e4',
+        text: "Computers store files inside folders so you can find them quickly. Always save your work before closing a program. Keep a simple backup copy of your important notes on a cloud drive or USB stick.",
+        difficulty: 'easy',
+        category: 'tech',
+    },
+    {
+        id: 'ex_e5',
+        text: "The local train station gets busy early in the morning. Students, office workers, and traders wait on the platform with bags in hand. When the bell rings, the train pulls in right on time.",
+        difficulty: 'easy',
+        category: 'stories',
+    },
+    {
+        id: 'ex_e6',
+        text: "Plants need sunlight, water, and healthy soil to grow strong. Green leaves take in air and sunlight to make food for the whole plant. Watering pots in the cool morning keeps roots fresh all day.",
+        difficulty: 'easy',
+        category: 'science',
+    },
+    {
+        id: 'ex_e7',
+        text: "Saving a small part of your income each month builds safety over time. Write down what you spend in a notebook so you can see where your money goes. Simple plans lead to strong results.",
+        difficulty: 'easy',
+        category: 'business',
+    },
+    {
+        id: 'ex_e8',
+        text: "Notice No. 14/2026: All students must bring their admit card and a valid photo ID to the exam hall thirty minutes before the test begins. Mobile phones and smart watches are not allowed inside the room.",
+        difficulty: 'easy',
+        category: 'exams',
+    },
+    {
+        id: 'ex_e9',
+        text: "Order summary: 2 notebooks at 45 each, 3 pens at 15 each, and 1 ruler at 20. Total bill equals 155 rupees. Check the date, time, and receipt number before leaving the shop counter.",
+        difficulty: 'easy',
+        category: 'drills',
+    },
+    {
+        id: 'ex_e10',
+        text: "The village market opens every Sunday near the old banyan tree. Farmers bring fresh greens, tomatoes, onions, and bright yellow lemons. Neighbors greet each other warmly while carrying cloth bags back home.",
+        difficulty: 'easy',
+        category: 'stories',
+    },
+    {
+        id: 'ex_e11',
+        text: "Keep your eyes on the screen instead of looking down at the keys. At first you may type slowly, but your fingers will learn every spot soon. Steady practice for ten minutes daily brings real speed.",
+        difficulty: 'easy',
+        category: 'motivation',
+    },
+    {
+        id: 'ex_e12',
+        text: "Cloud email lets you read messages from any phone or laptop. Never share your password or one-time code with a stranger. Strong passwords use letters, numbers, and at least one symbol.",
+        difficulty: 'easy',
+        category: 'tech',
+    },
+    // ── MEDIUM EXTRA (SSC/CPCT Exam, Tech, Business, Science, Marathon) ──
+    {
+        id: 'ex_m1',
+        text: "Public administration relies on accurate documentation, timely communication, and clear record keeping across every department. Clerks and data entry operators play a vital role by converting handwritten applications, official notices, and financial registers into reliable digital archives. When records are typed with high accuracy and consistent formatting, citizens receive faster services and audits become transparent. Regular skill assessments encourage staff to maintain steady typing rhythm without sacrificing attention to spelling, punctuation, or numerical precision.",
+        difficulty: 'medium',
+        category: 'exams',
+    },
+    {
+        id: 'ex_m2',
+        text: "Digital payment networks have transformed everyday commerce in both metropolitan cities and small rural towns across India. Shopkeepers who once depended solely on cash can now accept instant transfers using a printed QR code displayed beside the register. This shift reduces the risk of carrying loose change, creates a verifiable transaction trail, and helps small business owners qualify for formal credit. Continued growth depends on reliable mobile connectivity, customer awareness, and strong cybersecurity safeguards against phishing attempts.",
+        difficulty: 'medium',
+        category: 'business',
+    },
+    {
+        id: 'ex_m3',
+        text: "Software reliability begins long before an application reaches users. Developers write automated tests to verify individual functions, review pull requests with teammates, and monitor server logs after each deployment. Clear error messages save hours of debugging because they point engineers directly to the failing component. Teams that value documentation, predictable release cycles, and measurable performance budgets ship faster over the long run than groups that rush features into production without verification.",
+        difficulty: 'medium',
+        category: 'tech',
+    },
+    {
+        id: 'ex_m4',
+        text: "Solar microgrids are bringing dependable electricity to remote villages where extending traditional power lines is expensive and slow. Panels mounted on rooftops charge battery banks during daylight hours, powering classroom lights, water pumps, and small workshops long after sunset. Local technicians receive hands-on training to inspect wiring, clean dust from panels, and replace worn connectors. Clean decentralized energy strengthens local independence while lowering carbon emissions and monthly fuel expenses.",
+        difficulty: 'medium',
+        category: 'science',
+    },
+    {
+        id: 'ex_m5',
+        text: "Consistent effort outperforms sudden bursts of motivation in almost every demanding skill. Musicians practice scales every morning, athletes follow measured conditioning plans, and top typists drill accuracy before chasing peak speed. Mistakes break rhythm far more than a slightly slower pace, so slowing down by five words per minute to stay above ninety-eight percent accuracy actually increases net score. Track your progress weekly rather than comparing today with someone who has practiced for years.",
+        difficulty: 'medium',
+        category: 'motivation',
+    },
+    {
+        id: 'ex_m6',
+        text: "The Department of Personnel has announced the revised schedule for the upcoming typing proficiency examination. Candidates appearing for the morning shift must report at 08:30 AM, while afternoon batch candidates must arrive by 01:15 PM sharp. Verification of original certificates, roll numbers, and thumb impressions will take place at Gate No. 2 prior to seating. During the ten-minute skill test, candidates are expected to reproduce the printed passage accurately, paying close attention to paragraph breaks, commas, hyphens, and capitalization. Any form of misconduct or unauthorized electronic gadget inside the laboratory will lead to immediate disqualification.",
+        difficulty: 'medium',
+        category: 'exams',
+    },
+    {
+        id: 'ex_m7',
+        text: "Quarterly review notes (Q3-2026): Revenue grew 18.4% year-over-year, rising from Rs. 42,50,000 to Rs. 50,32,000. Customer retention reached 94.2%, while average support response time dropped from 6.5 hours to 2.1 hours. Action items: (1) finalize vendor contracts by 15/11/2026, (2) audit invoice IDs #INV-1042 through #INV-1189, and (3) share updated targets with regional leads before Friday 05:00 PM.",
+        difficulty: 'medium',
+        category: 'drills',
+    },
+    {
+        id: 'ex_m8',
+        text: "Along the coastal highways of southern India, small family bakeries wake well before sunrise. The warm scent of cardamom buns, crisp rusks, and freshly brewed filter coffee drifts into quiet lanes while fishing boats return along the horizon. Customers stop by for breakfast wrapped in brown paper, exchanging news about the weather and upcoming festivals. Traditions like these persist because they combine simple ingredients, honest craft, and genuine warmth shared across generations.",
+        difficulty: 'medium',
+        category: 'stories',
+    },
+    {
+        id: 'ex_m9',
+        text: "Effective project planning breaks a large goal into concrete milestones with clear owners and realistic deadlines. Instead of keeping requirements scattered across chat threads, strong teams maintain a single written brief describing scope, priorities, and acceptance criteria. Short weekly check-ins surface blockers early, allowing adjustments before small delays compound across departments. When everyone understands what success looks like, decisions happen faster and unnecessary rework drops sharply.",
+        difficulty: 'medium',
+        category: 'business',
+    },
+    {
+        id: 'ex_m10',
+        text: "In a quiet university laboratory, researchers test how temperature shifts affect seed germination across twelve native grain varieties. Each tray receives measured moisture, identical soil depth, and scheduled light exposure controlled by digital timers. Students record sprout heights every forty-eight hours in structured spreadsheets so trends can be compared objectively. Careful observation and patient record keeping remain the true backbone of scientific discovery.",
+        difficulty: 'medium',
+        category: 'science',
+    },
+    {
+        id: 'ex_m11',
+        text: "Keyboard mastery requires training finger independence so every digit returns effortlessly to the home row after each strike. Start with deliberate, unhurried repetitions of high-frequency letter combinations and common prefixes such as tion, ment, ing, and ence. Over time, muscle memory takes over whole words instead of individual characters, freeing your eyes to read ahead smoothly. Reading two words ahead of your cursor creates natural flow, prevents hesitation between lines, and stabilizes speed even during demanding ten-minute championship rounds where fatigue normally lowers accuracy and increases careless typos.",
+        difficulty: 'medium',
+        category: 'motivation',
+    },
+    {
+        id: 'ex_m12',
+        text: "Ref: SSC-CHSL/2026/TECH-09 — Keyboard Test Instructions: Total duration is 15 minutes (900 seconds). Minimum qualifying speed for English typing is 35 words per minute, calculated as five keystrokes per word. Partial errors, omitted words, extra spaces, and incorrect punctuation marks carry penalty deductions under official evaluation rules. Candidates should confirm keyboard layout settings during the mock trial period before the final countdown begins.",
+        difficulty: 'medium',
+        category: 'exams',
+    },
+    // ── HARD EXTRA (Marathon, Legal/Govt, Technical, Drills, Championship) ──
+    {
+        id: 'ex_h1',
+        text: "Constitutional governance demands a continuous equilibrium between legislative responsiveness, executive accountability, and independent judicial oversight. When public institutions publish transparent budgets, enforce statutory timelines, and protect citizen grievance mechanisms, institutional trust deepens across diverse socioeconomic groups. Conversely, procedural opacity and inconsistent enforcement erode administrative legitimacy, forcing courts to absorb disputes better resolved through predictable policy frameworks. Sustained reform therefore hinges not merely on drafting ambitious statutes, but on modernizing record-keeping infrastructure, cultivating impartial civil services, and guaranteeing equitable access to verifiable public data across urban municipalities and rural panchayats alike.",
+        difficulty: 'hard',
+        category: 'exams',
+    },
+    {
+        id: 'ex_h2',
+        text: "Modern distributed databases balance competing guarantees summarized by consistency, availability, and partition tolerance whenever network links fail between geographically separated replicas. Engineers configure consensus protocols such as Raft or Paxos to elect authoritative leaders, serialize write operations through replicated commit logs, and verify quorum acknowledgments before confirming transactions to clients. Under heavy concurrent load, tail latency often rises due to lock contention, garbage collection pauses, or uneven shard distribution. Observability stacks combining structured logs, high-cardinality metrics, and distributed traces enable operators to diagnose cascading bottlenecks quickly and restore predictable throughput without corrupting committed state.",
+        difficulty: 'hard',
+        category: 'tech',
+    },
+    {
+        id: 'ex_h3',
+        text: "Enterprise capital allocation requires distinguishing genuinely compounding investments from transient growth illusions driven by unsustainable subsidies. Chief financial officers scrutinize cohort retention curves, gross margin trajectories, working capital cycles, and customer acquisition payback periods before authorizing multi-year expansion budgets. During periods of elevated interest rates, balance-sheet resilience and disciplined free cash flow generation command a substantial valuation premium over speculative revenue expansion. Organizations that institutionalize rigorous scenario modeling—stress-testing supply chain disruptions, currency volatility, and regulatory shifts—navigate macroeconomic downturns decisively while competitors struggle to preserve liquidity.",
+        difficulty: 'hard',
+        category: 'business',
+    },
+    {
+        id: 'ex_h4',
+        text: "Climate attribution science combines paleoclimate proxies, satellite radiometry, and coupled ocean-atmosphere simulations to quantify how anthropogenic greenhouse gases reshape regional weather extremes. As atmospheric moisture capacity climbs roughly seven percent per degree Celsius of warming, convective storms deliver sharper rainfall bursts interspersed with prolonged hydrological droughts. Urban planners respond by expanding permeable pavements, restoring coastal wetlands, enforcing heat-resilient building codes, and deploying real-time early-warning telemetry. Translating probabilistic climate projections into durable civic infrastructure represents one of the most intricate engineering and policy challenges of the twenty-first century.",
+        difficulty: 'hard',
+        category: 'science',
+    },
+    {
+        id: 'ex_h5',
+        text: "API Payload Audit [v2.4.1] — GET /api/v1/competitions/{id}/results?limit=50&sort=score_desc -> HTTP 200 OK (48ms). Checksum SHA-256: 9f86d081884c7d659a2feaa0c55ad015; Thresholds: wpm >= 65.0, accuracy >= 96.5%, errors <= 4; Formula: score = Math.round(wpm * (accuracy / 100) * 10); Webhook: https://events.ztypers.in/hooks/rzp_live_2026! Verify TLS 1.3 certificate expiry (2027-06-30) before deploying release tag #v2.4.1-rc3.",
+        difficulty: 'hard',
+        category: 'drills',
+    },
+    {
+        id: 'ex_h6',
+        text: "Circular No. FIN/AUD/2026-27/418 dated 22nd December, 2026: Pursuant to the Comptroller's audit observations regarding decentralized procurement across zonal offices, all Drawing and Disbursing Officers are hereby directed to reconcile pending advances exceeding Rs. 2,50,000/- on or before 31st January, 2027. Consolidated expenditure statements, accompanied by GST-compliant invoices, utilization certificates, and bank reconciliation sheets, must be uploaded exclusively to the centralized portal in PDF/A format. Non-compliance shall attract immediate suspension of discretionary sanction limits until outstanding objections are formally cleared by the Internal Audit Wing.",
+        difficulty: 'hard',
+        category: 'exams',
+    },
+    {
+        id: 'ex_h7',
+        text: "Across centuries of maritime trade along the Indian Ocean, navigators synchronized departures with reversing monsoon winds, charting invisible corridors between Malabar pepper ports, Arabian frankincense markets, and East African timber harbors. Merchants forged enduring credit networks grounded in reputation, multilingual correspondence, and standardized weights that functioned smoothly without centralized empires. Beneath the bustling warehouses and stone lighthouses, shipwrights honed joinery techniques suited to turbulent swells while astronomers refined celestial tables at dusk. Understanding history through these intertwined commercial and cultural currents reveals how deeply interconnected distant civilizations have always been.",
+        difficulty: 'hard',
+        category: 'stories',
+    },
+    {
+        id: 'ex_h8',
+        text: "Championship Marathon Round (200+ words): High-performance execution under competitive pressure is rarely achieved through raw adrenaline alone; rather, it emerges from disciplined preparation, deliberate feedback loops, and emotional composure when unexpected friction appears. Consider how experienced typists approach an unforgiving ten-minute national final containing unfamiliar terminology, nested punctuation, fluctuating sentence rhythms, and dense numerical strings. During the opening sixty seconds, impulsive competitors frequently sprint beyond their sustainable threshold, triggering clusters of rushed transpositions that erode both confidence and accuracy. Calm professionals adopt an entirely different cadence: they establish steady breathing, relax their shoulders, maintain neutral wrist posture, and keep their gaze anchored two to three words ahead of the active cursor. Whenever a stray mistake occurs, they resist frantic double-backspacing and immediately re-center on the upcoming syllable. Across hundreds of words, that quiet consistency compounds effortlessly—producing superior net speed, minimal error penalties, and resilient focus all the way to the final period.",
+        difficulty: 'hard',
+        category: 'motivation',
+    },
+    {
+        id: 'ex_h9',
+        text: "Quantum error correction addresses the fundamental fragility of physical qubits, whose superposed and entangled states decohere rapidly when exposed to microscopic thermal fluctuations or electromagnetic noise. Rather than isolating a single pristine qubit indefinitely, fault-tolerant architectures encode logical information redundantly across grids of neighboring physical qubits monitored continuously by stabilizer measurements. Surface codes, among the most promising planar designs, tolerate comparatively generous physical error rates yet impose steep hardware overhead requiring thousands of physical components per reliable logical qubit. Breakthroughs in cryogenic control electronics, photonic interconnects, and low-overhead LDPC codes will determine whether practical fault-tolerant quantum computation arrives within the coming decade.",
+        difficulty: 'hard',
+        category: 'tech',
+    },
+    {
+        id: 'ex_h10',
+        text: "Numeric & Symbol Marathon: [Batch #09-A] 104, 298, 376, 481, 592, 603, 748, 819, 950; Rates: 7.25%, 11.80%, 14.35%, -2.60%, +19.45%; Ratios: (3:4), (7:12), (15:28); Dates: 01/04/2026, 15/08/2026, 26/01/2027; IDs: ZT-2026-0041, ZT-2026-0198, ZT-2026-0872; Check: (48 * 25) / 12 = 100.00; Currency: $1,250.50 | €980.25 | ₹1,04,750.00; Status: [VERIFIED] -> OK!",
+        difficulty: 'hard',
+        category: 'drills',
+    },
 ];
 
 // ════════════════════ BACKWARD COMPATIBLE ARRAYS ════════════════════
@@ -397,6 +605,69 @@ export const getShuffledParagraph = ({
 
     const selected = candidatePool[Math.floor(Math.random() * candidatePool.length)];
     return selected?.text || "The quick brown fox jumps over the lazy dog. Type with rhythm, focus on accuracy, and watch your speed rise.";
+};
+
+// Calculate recommended word count for a given duration (in seconds)
+// Uses an ~85 WPM buffer so even fast typists do not finish before time expires
+export const getTargetWordsForDuration = (durationSeconds = 60) => {
+    const mins = Math.max(0.25, Number(durationSeconds) / 60);
+    if (durationSeconds <= 15) return 35;
+    if (durationSeconds <= 30) return 55;
+    if (durationSeconds <= 60) return 100;
+    return Math.round(mins * 85);
+};
+
+// Build a seamless, non-repeating paragraph passage sized to match duration
+export const getParagraphForDuration = ({
+    durationSeconds = 60,
+    difficulty = 'medium',
+    category = 'all',
+    excludeText = '',
+} = {}) => {
+    const targetWords = getTargetWordsForDuration(durationSeconds);
+
+    // Filter matching pool first, relax gracefully if too small
+    let pool = PARAGRAPH_LIBRARY.filter(p =>
+        (difficulty === 'all' || p.difficulty === difficulty.toLowerCase()) &&
+        (category === 'all' || p.category === category)
+    );
+    if (pool.length < 3) {
+        pool = PARAGRAPH_LIBRARY.filter(p => difficulty === 'all' || p.difficulty === difficulty.toLowerCase());
+    }
+    if (pool.length === 0) {
+        pool = PARAGRAPH_LIBRARY;
+    }
+
+    // Fisher-Yates shuffle
+    const shuffle = (arr) => {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+    };
+
+    const chunks = [];
+    let totalWords = 0;
+    let guard = 0;
+
+    while (totalWords < targetWords && guard < 25) {
+        guard++;
+        let candidates = shuffle(pool);
+        // Avoid repeating the exact same text as the previous run on the first chunk
+        if (chunks.length === 0 && excludeText) {
+            const filtered = candidates.filter(p => p.text.trim() !== excludeText.trim());
+            if (filtered.length > 0) candidates = filtered;
+        }
+        for (const item of candidates) {
+            chunks.push(item.text.trim());
+            totalWords += countWords(item.text);
+            if (totalWords >= targetWords) break;
+        }
+    }
+
+    return chunks.join(' ');
 };
 
 // Legacy fallback helper

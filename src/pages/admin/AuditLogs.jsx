@@ -74,15 +74,15 @@ export default function AuditLogs() {
 
     const getSeverityBadge = (sev = AUDIT_SEVERITY.LOW) => {
         if (sev === AUDIT_SEVERITY.CRITICAL) {
-            return <span style={{ padding: '2px 8px', borderRadius: 'var(--radius-full)', background: 'rgba(220,38,38,0.2)', color: '#dc2626', fontSize: '10px', fontWeight: 800 }}>CRITICAL</span>;
+            return <span style={{ padding: '2px 8px', borderRadius: 'var(--radius-full)', background: 'rgba(220,38,38,0.2)', color: '#dc2626', fontSize: '10px', fontWeight: 600 }}>CRITICAL</span>;
         }
         if (sev === AUDIT_SEVERITY.HIGH) {
-            return <span style={{ padding: '2px 8px', borderRadius: 'var(--radius-full)', background: 'rgba(239,68,68,0.15)', color: 'var(--accent-danger)', fontSize: '10px', fontWeight: 800 }}>HIGH</span>;
+            return <span style={{ padding: '2px 8px', borderRadius: 'var(--radius-full)', background: 'rgba(239,68,68,0.15)', color: 'var(--accent-danger)', fontSize: '10px', fontWeight: 600 }}>HIGH</span>;
         }
         if (sev === AUDIT_SEVERITY.MEDIUM) {
-            return <span style={{ padding: '2px 8px', borderRadius: 'var(--radius-full)', background: 'rgba(245,158,11,0.15)', color: 'var(--accent-warning)', fontSize: '10px', fontWeight: 800 }}>MEDIUM</span>;
+            return <span style={{ padding: '2px 8px', borderRadius: 'var(--radius-full)', background: 'rgba(245,158,11,0.15)', color: 'var(--accent-warning)', fontSize: '10px', fontWeight: 600 }}>MEDIUM</span>;
         }
-        return <span style={{ padding: '2px 8px', borderRadius: 'var(--radius-full)', background: 'rgba(100,116,139,0.15)', color: 'var(--text-muted)', fontSize: '10px', fontWeight: 800 }}>LOW</span>;
+        return <span style={{ padding: '2px 8px', borderRadius: 'var(--radius-full)', background: 'rgba(100,116,139,0.15)', color: 'var(--text-muted)', fontSize: '10px', fontWeight: 600 }}>LOW</span>;
     };
 
     // Quick Security Action: Adjudicate or Log
@@ -117,36 +117,36 @@ export default function AuditLogs() {
             </button>
 
             <div className="page-header" style={{ marginBottom: '24px' }}>
-                <h1 className="page-title">🛡️ Security Center & Immutable Audit Logs</h1>
+                <h1 className="page-title"> Security Center & Immutable Audit Logs</h1>
                 <p className="page-subtitle">Centralized chronological security feed, anti-cheat adjudication, and tamper-proof administrative trail</p>
             </div>
 
             {/* KPI Cards */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px', marginBottom: '24px' }}>
                 <div className="glass-card" style={{ padding: '16px 20px', borderTop: '3px solid var(--accent-primary)' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>Total Audit Events</div>
-                    <div style={{ fontSize: '26px', fontWeight: 800, fontFamily: 'var(--font-mono)', marginTop: '4px' }}>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>Total Audit Events</div>
+                    <div style={{ fontSize: '26px', fontWeight: 600, fontFamily: 'var(--font-mono)', marginTop: '4px' }}>
                         {kpis.totalEvents}
                     </div>
                 </div>
 
                 <div className="glass-card" style={{ padding: '16px 20px', borderTop: '3px solid var(--accent-warning)' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>Security / Anti-Cheat Flags</div>
-                    <div style={{ fontSize: '26px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--accent-warning)', marginTop: '4px' }}>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>Security / Anti-Cheat Flags</div>
+                    <div style={{ fontSize: '26px', fontWeight: 600, fontFamily: 'var(--font-mono)', color: 'var(--accent-warning)', marginTop: '4px' }}>
                         {kpis.securityFlags}
                     </div>
                 </div>
 
                 <div className="glass-card" style={{ padding: '16px 20px', borderTop: '3px solid #38bdf8' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>Failed Login Attempts</div>
-                    <div style={{ fontSize: '26px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: '#38bdf8', marginTop: '4px' }}>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>Failed Login Attempts</div>
+                    <div style={{ fontSize: '26px', fontWeight: 600, fontFamily: 'var(--font-mono)', color: '#38bdf8', marginTop: '4px' }}>
                         {kpis.failedLogins}
                     </div>
                 </div>
 
                 <div className="glass-card" style={{ padding: '16px 20px', borderTop: '3px solid var(--accent-danger)' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>Critical Actions</div>
-                    <div style={{ fontSize: '26px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--accent-danger)', marginTop: '4px' }}>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>Critical Actions</div>
+                    <div style={{ fontSize: '26px', fontWeight: 600, fontFamily: 'var(--font-mono)', color: 'var(--accent-danger)', marginTop: '4px' }}>
                         {kpis.criticalActions}
                     </div>
                 </div>
@@ -157,10 +157,7 @@ export default function AuditLogs() {
                 <div style={{ position: 'relative', flex: '1', minWidth: '220px' }}>
                     <FiSearch size={15} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
                     <input
-                        type="text"
-                        className="input"
-                        placeholder="Search actor, target ID, or action..."
-                        value={search}
+                        type="text" className="input" placeholder="Search actor, target ID, or action..." value={search}
                         onChange={e => setSearch(e.target.value)}
                         style={{ paddingLeft: '38px', fontSize: '13px' }}
                     />
@@ -188,8 +185,7 @@ export default function AuditLogs() {
                 {loading ? (
                     <div style={{ padding: '60px', textAlign: 'center', color: 'var(--text-muted)' }}>Loading security audit logs...</div>
                 ) : filtered.length === 0 ? (
-                    <div style={{ padding: '60px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
-                        No audit records match the current filters.
+                    <div style={{ padding: '60px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}> No audit records match the current filters.
                     </div>
                 ) : (
                     <div style={{ overflowX: 'auto' }}>
@@ -213,11 +209,11 @@ export default function AuditLogs() {
                                         </td>
                                         <td>{getSeverityBadge(l.severity)}</td>
                                         <td>
-                                            <span style={{ fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--accent-primary)' }}>
+                                            <span style={{ fontSize: '10px', fontWeight: 500, textTransform: 'uppercase', color: 'var(--accent-primary)' }}>
                                                 {l.category || 'SECURITY'}
                                             </span>
                                         </td>
-                                        <td style={{ fontWeight: 700, fontSize: '13px' }}>
+                                        <td style={{ fontWeight: 500, fontSize: '13px' }}>
                                             {l.action}
                                         </td>
                                         <td style={{ fontSize: '12px' }}>

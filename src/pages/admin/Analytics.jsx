@@ -10,7 +10,7 @@ import {
 
 // Detect device type from userAgent
 function parseDevice(ua = '') {
-    if (!ua) return { type: 'Unknown', icon: '❓', browser: 'Unknown', os: 'Unknown' };
+    if (!ua) return { type: 'Unknown', icon: '', browser: 'Unknown', os: 'Unknown' };
     const isMobile = /android|iphone|ipad|ipod|blackberry|windows phone/i.test(ua);
     let browser = 'Other';
     if (/Chrome/i.test(ua) && !/Edg/i.test(ua)) browser = 'Chrome';
@@ -23,14 +23,14 @@ function parseDevice(ua = '') {
     else if (/Android/i.test(ua)) os = 'Android';
     else if (/iPhone|iPad/i.test(ua)) os = 'iOS';
     else if (/Linux/i.test(ua)) os = 'Linux';
-    return { type: isMobile ? 'Mobile' : 'Desktop', icon: isMobile ? '📱' : '🖥️', browser, os };
+    return { type: isMobile ? 'Mobile' : 'Desktop', icon: isMobile ? '' : '', browser, os };
 }
 
 const statCard = (icon, label, value, color, subtext) => (
     <div className="glass-card" style={{ flex: '1', minWidth: '150px', textAlign: 'center', padding: '18px 14px', borderTop: `3px solid ${color}`, position: 'relative', overflow: 'hidden' }}>
-        <div style={{ position: 'absolute', top: '-10px', right: '-10px', fontSize: '48px', opacity: 0.05, fontWeight: 900 }}>{icon}</div>
+        <div style={{ position: 'absolute', top: '-10px', right: '-10px', fontSize: '48px', opacity: 0.05, fontWeight: 600 }}>{icon}</div>
         <div style={{ fontSize: '24px', marginBottom: '4px', position: 'relative' }}>{icon}</div>
-        <div style={{ fontFamily: 'var(--font-display)', fontSize: '26px', fontWeight: 800, color, position: 'relative' }}>{value}</div>
+        <div style={{ fontFamily: 'var(--font-display)', fontSize: '26px', fontWeight: 600, color, position: 'relative' }}>{value}</div>
         <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600, position: 'relative' }}>{label}</div>
         {subtext && <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px', position: 'relative' }}>{subtext}</div>}
     </div>
@@ -41,11 +41,11 @@ const BarChart = ({ data, title, color = 'var(--accent-primary)' }) => {
     const maxVal = Math.max(...data.map(d => d.value), 1);
     return (
         <div>
-            <h4 style={{ fontWeight: 700, marginBottom: '16px', fontSize: '14px' }}>{title}</h4>
+            <h4 style={{ fontWeight: 500, marginBottom: '16px', fontSize: '14px' }}>{title}</h4>
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: '6px', height: '130px', padding: '0 4px' }}>
                 {data.map((d, i) => (
                     <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end' }}>
-                        <div style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
+                        <div style={{ fontSize: '10px', fontWeight: 500, color: 'var(--text-muted)', marginBottom: '4px' }}>
                             {d.value > 0 ? d.value : ''}
                         </div>
                         <div style={{
@@ -101,7 +101,7 @@ const ActivityHeatmap = ({ logs }) => {
 
     return (
         <div>
-            <h4 style={{ fontWeight: 700, marginBottom: '12px', fontSize: '14px' }}>📅 Practice Activity Heatmap (Last 28 Days)</h4>
+            <h4 style={{ fontWeight: 500, marginBottom: '12px', fontSize: '14px' }}> Practice Activity Heatmap (Last 28 Days)</h4>
             <div style={{ display: 'flex', gap: '2px', flexDirection: 'column' }}>
                 <div style={{ display: 'flex', gap: '2px', marginBottom: '4px' }}>
                     {dayLabels.map(d => (
@@ -117,7 +117,7 @@ const ActivityHeatmap = ({ logs }) => {
                                     background: getColor(day.count), cursor: 'pointer',
                                     transition: 'all 0.2s ease', minHeight: '14px',
                                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                    fontSize: '8px', fontWeight: 700, color: day.count > 0 ? 'rgba(255,255,255,0.8)' : 'transparent',
+                                    fontSize: '8px', fontWeight: 500, color: day.count > 0 ? 'rgba(255,255,255,0.8)' : 'transparent',
                                 }}>
                                 {day.count > 0 ? day.count : ''}
                             </div>
@@ -247,8 +247,7 @@ export default function Analytics() {
             const batchStudents = students.filter(s => s.batch === b.name || s.batchId === b.id);
             const totalAssigned = batchStudents.length;
 
-            const batchLogs = filteredLogs.filter(l =>
-                batchStudents.some(s => s.studentId === l.studentId || s.id === l.studentId)
+            const batchLogs = filteredLogs.filter(l => batchStudents.some(s => s.studentId === l.studentId || s.id === l.studentId)
             );
             const activeStudents = new Set(batchLogs.map(l => l.studentId)).size;
             const participationRate = totalAssigned > 0 ? Math.round((activeStudents / totalAssigned) * 100) : 0;
@@ -374,7 +373,7 @@ export default function Analytics() {
                 </button>
 
                 {/* Date Range Filter Bar */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'var(--bg-glass)', padding: '4px 8px', borderRadius: 'var(--radius-full)', border: '1px solid var(--bg-glass-border)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'var(--bg-secondary)', padding: '4px 8px', borderRadius: 'var(--radius-full)', border: '1px solid var(--bg-glass-border)' }}>
                     <FiCalendar style={{ color: 'var(--text-muted)', fontSize: '13px', marginLeft: '4px' }} />
                     <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}>Period:</span>
                     {[['7d', '7 Days'], ['30d', '30 Days'], ['all', 'All Time']].map(([key, label]) => (
@@ -390,33 +389,33 @@ export default function Analytics() {
             </div>
 
             <div className="page-header" style={{ marginBottom: '20px' }}>
-                <h1 className="page-title">📊 Advanced Analytics & Intelligence</h1>
+                <h1 className="page-title"> Advanced Analytics & Intelligence</h1>
                 <p className="page-subtitle">Real-time performance metrics, batch participation rates, and competition analysis</p>
             </div>
 
             {/* Overview Stats Bar */}
             <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '24px' }}>
-                {statCard('📋', 'Total Sessions', filteredLogs.length, 'var(--accent-primary)')}
-                {statCard('👨‍🎓', 'Total Students', students.length, '#7c3aed')}
-                {statCard('⚡', 'Average Speed', `${avgWPM} WPM`, 'var(--rank-gold)', `Max: ${maxWPM} WPM`)}
-                {statCard('🎯', 'Comp Completion', `${compAnalytics.completionRate}%`, 'var(--accent-success)', `${compAnalytics.completed} Finished`)}
-                {statCard('🛡️', 'Anti-Cheat Flags', compAnalytics.flaggedCount, 'var(--accent-warning)', 'Pending / Flagged')}
+                {statCard('', 'Total Sessions', filteredLogs.length, 'var(--accent-primary)')}
+                {statCard('S', 'Total Students', students.length, '#7c3aed')}
+                {statCard('', 'Average Speed', `${avgWPM} WPM`, 'var(--rank-gold)', `Max: ${maxWPM} WPM`)}
+                {statCard('', 'Comp Completion', `${compAnalytics.completionRate}%`, 'var(--accent-success)', `${compAnalytics.completed} Finished`)}
+                {statCard('', 'Anti-Cheat Flags', compAnalytics.flaggedCount, 'var(--accent-warning)', 'Pending / Flagged')}
             </div>
 
             {/* Main Tabs Navigation */}
-            <div style={{ display: 'flex', gap: '4px', marginBottom: '20px', background: 'var(--bg-glass)', padding: '4px', borderRadius: 'var(--radius-lg)', border: '1px solid var(--bg-glass-border)', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: '4px', marginBottom: '20px', background: 'var(--bg-secondary)', padding: '4px', borderRadius: 'var(--radius-lg)', border: '1px solid var(--bg-glass-border)', flexWrap: 'wrap' }}>
                 {[
-                    ['overview', '📈 Overview'],
-                    ['students', '👨‍🎓 Student Analytics'],
-                    ['batches', '👥 Batch Analytics'],
-                    ['competitions', '🏆 Competition Analytics'],
-                    ['sessions', '🕑 Login Logs'],
-                    ['devices', '📱 Devices & Geo'],
+                    ['overview', ' Overview'],
+                    ['students', ' Student Analytics'],
+                    ['batches', ' Batch Analytics'],
+                    ['competitions', ' Competition Analytics'],
+                    ['sessions', ' Login Logs'],
+                    ['devices', ' Devices & Geo'],
                 ].map(([key, label]) => (
                     <button key={key} onClick={() => setTab(key)}
                         style={{
                             flex: 1, padding: '10px 14px', borderRadius: 'var(--radius-md)', border: 'none', cursor: 'pointer',
-                            fontWeight: 700, fontSize: '12px', transition: 'all 0.2s ease', minWidth: '110px',
+                            fontWeight: 500, fontSize: '12px', transition: 'all 0.2s ease', minWidth: '110px',
                             background: tab === key ? 'var(--accent-gradient)' : 'transparent',
                             color: tab === key ? '#fff' : 'var(--text-secondary)',
                         }}>
@@ -433,10 +432,10 @@ export default function Analytics() {
                     {tab === 'overview' && (
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px', marginBottom: '24px' }}>
                             <div className="glass-card">
-                                <BarChart data={wpmDistribution} title="⚡ Student Speed Distribution (WPM)" color="var(--accent-primary)" />
+                                <BarChart data={wpmDistribution} title=" Student Speed Distribution (WPM)" color="var(--accent-primary)" />
                             </div>
                             <div className="glass-card">
-                                <BarChart data={weeklyTrend} title="📈 Weekly Practice Frequency" color="var(--accent-success)" />
+                                <BarChart data={weeklyTrend} title=" Weekly Practice Frequency" color="var(--accent-success)" />
                             </div>
                             <div className="glass-card">
                                 <ActivityHeatmap logs={filteredLogs} />
@@ -449,19 +448,17 @@ export default function Analytics() {
                         <div>
                             {/* Weak Keys Card */}
                             <div className="glass-card" style={{ marginBottom: '20px', padding: '20px' }}>
-                                <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '15px', fontWeight: 700, marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '15px', fontWeight: 500, marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                                     <FiAlertTriangle style={{ color: 'var(--accent-warning)' }} /> Frequent Mistake Keys (Weak Keys Heatmap)
                                 </h3>
-                                <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '14px' }}>
-                                    Keys that triggered the most backspaces and typing mistakes across student practice tests:
+                                <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '14px' }}> Keys that triggered the most backspaces and typing mistakes across student practice tests:
                                 </p>
                                 <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
                                     {weakKeysAnalysis.map((item, idx) => (
                                         <div key={item.key} style={{
                                             padding: '12px 18px', background: 'var(--bg-input)', borderRadius: 'var(--radius-md)',
-                                            border: '1px solid var(--bg-glass-border)', textAlign: 'center', minWidth: '90px'
-                                        }}>
-                                            <div style={{ fontSize: '20px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: idx < 2 ? 'var(--accent-danger)' : 'var(--accent-warning)' }}>
+                                            border: '1px solid var(--bg-glass-border)', textAlign: 'center', minWidth: '90px' }}>
+                                            <div style={{ fontSize: '20px', fontWeight: 600, fontFamily: 'var(--font-mono)', color: idx < 2 ? 'var(--accent-danger)' : 'var(--accent-warning)' }}>
                                                 {item.key}
                                             </div>
                                             <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
@@ -475,14 +472,10 @@ export default function Analytics() {
                             {/* Searchable Student Matrix */}
                             <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
                                 <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--bg-glass-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-                                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '15px', fontWeight: 700 }}>
-                                        👨‍🎓 Student Performance & Improvement ({searchedStudents.length})
+                                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '15px', fontWeight: 500 }}> Student Performance & Improvement ({searchedStudents.length})
                                     </h3>
                                     <input
-                                        type="text"
-                                        className="input"
-                                        placeholder="Search by name or ID..."
-                                        style={{ maxWidth: '240px', padding: '6px 12px', fontSize: '12px' }}
+                                        type="text" className="input" placeholder="Search by name or ID..." style={{ maxWidth: '240px', padding: '6px 12px', fontSize: '12px' }}
                                         value={search}
                                         onChange={e => setSearch(e.target.value)}
                                     />
@@ -503,15 +496,15 @@ export default function Analytics() {
                                         <tbody>
                                             {searchedStudents.map((s, i) => (
                                                 <tr key={s.id}>
-                                                    <td style={{ fontFamily: 'var(--font-display)', fontWeight: 800, color: i === 0 ? 'var(--rank-gold)' : i === 1 ? 'var(--rank-silver)' : i === 2 ? 'var(--rank-bronze)' : 'var(--text-muted)' }}>
-                                                        {i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`}
+                                                    <td style={{ fontFamily: 'var(--font-display)', fontWeight: 600, color: i === 0 ? 'var(--rank-gold)' : i === 1 ? 'var(--rank-silver)' : i === 2 ? 'var(--rank-bronze)' : 'var(--text-muted)' }}>
+                                                        {i === 0 ? '#1' : i === 1 ? '#2' : i === 2 ? '#3' : `#${i + 1}`}
                                                     </td>
                                                     <td>
-                                                        <div style={{ fontWeight: 700 }}>{s.name}</div>
+                                                        <div style={{ fontWeight: 500 }}>{s.name}</div>
                                                         <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>{s.studentId}</div>
                                                     </td>
                                                     <td style={{ fontSize: '12px' }}>{s.batch || 'General'}</td>
-                                                    <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--accent-primary)' }}>
+                                                    <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 500, color: 'var(--accent-primary)' }}>
                                                         {s.bestWPM || s.wpm || 0} WPM
                                                     </td>
                                                     <td style={{ fontFamily: 'var(--font-mono)', color: (s.accuracy || 100) >= 90 ? 'var(--accent-success)' : 'var(--accent-warning)' }}>
@@ -520,7 +513,7 @@ export default function Analytics() {
                                                     <td>{s.totalCompetitions || 0}</td>
                                                     <td>
                                                         <span style={{
-                                                            padding: '2px 8px', borderRadius: 'var(--radius-full)', fontSize: '11px', fontWeight: 700,
+                                                            padding: '2px 8px', borderRadius: 'var(--radius-full)', fontSize: '11px', fontWeight: 500,
                                                             background: s.status === 'disabled' ? 'rgba(239,68,68,0.1)' : 'rgba(16,185,129,0.1)',
                                                             color: s.status === 'disabled' ? '#ef4444' : '#10b981',
                                                         }}>
@@ -540,13 +533,11 @@ export default function Analytics() {
                     {tab === 'batches' && (
                         <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
                             <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--bg-glass-border)' }}>
-                                <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '15px', fontWeight: 700 }}>
-                                    👥 Batch Performance & Participation Rates
+                                <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '15px', fontWeight: 500 }}> Batch Performance & Participation Rates
                                 </h3>
                             </div>
                             {batchMetrics.length === 0 ? (
-                                <div style={{ padding: '30px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
-                                    No batches created yet. Visit Batch Manager to add batches.
+                                <div style={{ padding: '30px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}> No batches created yet. Visit Batch Manager to add batches.
                                 </div>
                             ) : (
                                 <div style={{ overflowX: 'auto' }}>
@@ -564,7 +555,7 @@ export default function Analytics() {
                                         <tbody>
                                             {batchMetrics.map(b => (
                                                 <tr key={b.id}>
-                                                    <td style={{ fontWeight: 700 }}>{b.name}</td>
+                                                    <td style={{ fontWeight: 500 }}>{b.name}</td>
                                                     <td>{b.totalAssigned} Students</td>
                                                     <td>{b.activeStudents} Students</td>
                                                     <td>
@@ -572,10 +563,10 @@ export default function Analytics() {
                                                             <div style={{ width: '60px', height: '6px', background: 'var(--bg-glass-border)', borderRadius: '3px', overflow: 'hidden' }}>
                                                                 <div style={{ width: `${b.participationRate}%`, height: '100%', background: 'var(--accent-success)' }} />
                                                             </div>
-                                                            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 700 }}>{b.participationRate}%</span>
+                                                            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 500 }}>{b.participationRate}%</span>
                                                         </div>
                                                     </td>
-                                                    <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--accent-primary)' }}>
+                                                    <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 500, color: 'var(--accent-primary)' }}>
                                                         {b.avgWpm} WPM
                                                     </td>
                                                     <td>
@@ -596,28 +587,27 @@ export default function Analytics() {
                         <div>
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px', marginBottom: '20px' }}>
                                 <div className="glass-card">
-                                    <BarChart data={compAnalytics.scoreBuckets} title="🎯 Score Distribution Across Tournaments" color="var(--rank-gold)" />
+                                    <BarChart data={compAnalytics.scoreBuckets} title=" Score Distribution Across Tournaments" color="var(--rank-gold)" />
                                 </div>
                                 <div className="glass-card" style={{ padding: '20px' }}>
-                                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '15px', fontWeight: 700, marginBottom: '14px' }}>
-                                        📉 Competition Completion & Retention
+                                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '15px', fontWeight: 500, marginBottom: '14px' }}> Competition Completion & Retention
                                     </h3>
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px' }}>
                                         <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--bg-glass-border)' }}>
                                             <span style={{ color: 'var(--text-secondary)' }}>Total Tournaments Evaluated</span>
-                                            <span style={{ fontWeight: 700, fontFamily: 'var(--font-mono)' }}>{compAnalytics.totalCompetitions}</span>
+                                            <span style={{ fontWeight: 500, fontFamily: 'var(--font-mono)' }}>{compAnalytics.totalCompetitions}</span>
                                         </div>
                                         <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--bg-glass-border)' }}>
                                             <span style={{ color: 'var(--text-secondary)' }}>Successful Completions</span>
-                                            <span style={{ fontWeight: 700, color: 'var(--accent-success)' }}>{compAnalytics.completed}</span>
+                                            <span style={{ fontWeight: 500, color: 'var(--accent-success)' }}>{compAnalytics.completed}</span>
                                         </div>
                                         <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--bg-glass-border)' }}>
                                             <span style={{ color: 'var(--text-secondary)' }}>Drop-offs / Early Exits</span>
-                                            <span style={{ fontWeight: 700, color: 'var(--accent-warning)' }}>{compAnalytics.dropped}</span>
+                                            <span style={{ fontWeight: 500, color: 'var(--accent-warning)' }}>{compAnalytics.dropped}</span>
                                         </div>
                                         <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0' }}>
                                             <span style={{ color: 'var(--text-secondary)' }}>Flagged Suspicious Sessions</span>
-                                            <span style={{ fontWeight: 700, color: 'var(--accent-danger)' }}>{compAnalytics.flaggedCount}</span>
+                                            <span style={{ fontWeight: 500, color: 'var(--accent-danger)' }}>{compAnalytics.flaggedCount}</span>
                                         </div>
                                     </div>
                                 </div>
@@ -629,7 +619,7 @@ export default function Analytics() {
                     {tab === 'sessions' && (
                         <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
                             <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--bg-glass-border)' }}>
-                                <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>
+                                <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 500 }}>
                                     <FiClock style={{ marginRight: '8px' }} /> Login Sessions ({filteredLogs.length})
                                 </h3>
                             </div>
@@ -671,17 +661,17 @@ export default function Analytics() {
                     {tab === 'devices' && (
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
                             <div className="glass-card">
-                                <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '20px' }}>📱 Device Breakdown</h3>
+                                <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 500, marginBottom: '20px' }}> Device Breakdown</h3>
                                 {[
-                                    { label: 'Desktop', count: desktopCount, icon: '🖥️', color: '#0ea5e9' },
-                                    { label: 'Mobile', count: mobileCount, icon: '📱', color: '#f97316' },
+                                    { label: 'Desktop', count: desktopCount, icon: '', color: '#0ea5e9' },
+                                    { label: 'Mobile', count: mobileCount, icon: '', color: '#f97316' },
                                 ].map((d, i) => {
                                     const pct = logs.length ? Math.round((d.count / logs.length) * 100) : 0;
                                     return (
                                         <div key={i} style={{ marginBottom: '20px' }}>
                                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
                                                 <span style={{ fontWeight: 600 }}>{d.icon} {d.label}</span>
-                                                <span style={{ fontFamily: 'var(--font-mono)', color: d.color, fontWeight: 700 }}>{d.count} ({pct}%)</span>
+                                                <span style={{ fontFamily: 'var(--font-mono)', color: d.color, fontWeight: 500 }}>{d.count} ({pct}%)</span>
                                             </div>
                                             <div style={{ height: '8px', background: 'var(--bg-input)', borderRadius: '99px', overflow: 'hidden' }}>
                                                 <div style={{ height: '100%', width: `${pct}%`, background: d.color, borderRadius: '99px', transition: 'width 1s ease' }} />

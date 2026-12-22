@@ -22,23 +22,25 @@ export default function StudentPortalLayout({ children }) {
     };
 
     return (
-        <div className="page-container" style={{ maxWidth: '1200px', paddingTop: '20px' }}>
+        <div className="page-container" style={{ maxWidth: '1200px', padding: '24px 20px 56px' }}>
             {/* Top Student Header Card */}
-            <div className="glass-card" style={{
-                marginBottom: '20px', padding: '16px 20px',
+            <div style={{
+                marginBottom: '18px', padding: '18px 22px',
+                background: 'var(--bg-secondary)', border: '1px solid var(--bg-glass-border)',
+                borderRadius: '14px', boxShadow: 'var(--shadow-sm)',
                 display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px'
             }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                     <div style={{
-                        width: '42px', height: '42px', borderRadius: '50%',
-                        background: 'var(--accent-gradient)', display: 'flex',
+                        width: '42px', height: '42px', borderRadius: '10px',
+                        background: 'var(--accent-primary)', display: 'flex',
                         alignItems: 'center', justifyContent: 'center',
-                        fontSize: '18px', fontWeight: 800, color: '#fff'
+                        fontSize: '17px', fontWeight: 600, color: '#fff'
                     }}>
                         {(student?.name || 'S')[0].toUpperCase()}
                     </div>
                     <div>
-                        <div style={{ fontWeight: 800, fontSize: '16px', fontFamily: 'var(--font-display)' }}>
+                        <div style={{ fontWeight: 600, fontSize: '16px', fontFamily: 'var(--font-display)', color: 'var(--text-primary)' }}>
                             {student?.name || 'Student'}
                         </div>
                         <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
@@ -49,19 +51,19 @@ export default function StudentPortalLayout({ children }) {
                 </div>
 
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                    <Link to="/playground" className="btn btn-sm btn-primary" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                        <FiPlay /> Live Playground
+                    <Link to="/playground" className="btn btn-sm btn-primary" style={{ height: '36px', padding: '0 14px' }}>
+                        <FiPlay size={13} /> Live Playground
                     </Link>
-                    <button onClick={handleLogout} className="btn btn-sm btn-secondary" title="Logout" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                        <FiLogOut /> Logout
+                    <button onClick={handleLogout} className="btn btn-sm btn-secondary" title="Logout" style={{ height: '36px', padding: '0 14px' }}>
+                        <FiLogOut size={13} /> Logout
                     </button>
                 </div>
             </div>
 
             {/* Navigation Tabs Bar */}
             <div style={{
-                display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '12px',
-                marginBottom: '20px', scrollbarWidth: 'none'
+                display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '6px',
+                marginBottom: '22px', scrollbarWidth: 'none'
             }}>
                 {navItems.map(item => {
                     const isActive = location.pathname === item.path;
@@ -72,7 +74,7 @@ export default function StudentPortalLayout({ children }) {
                             className={`btn btn-sm ${isActive ? 'btn-primary' : 'btn-secondary'}`}
                             style={{
                                 whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: '6px',
-                                padding: '8px 16px', fontSize: '13px', borderRadius: 'var(--radius-full)'
+                                padding: '8px 15px', fontSize: '13px', borderRadius: '10px'
                             }}>
                             {item.icon}
                             {item.label}

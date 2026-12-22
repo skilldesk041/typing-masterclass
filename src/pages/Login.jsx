@@ -44,13 +44,12 @@ export default function Login() {
         }}>
             <div className="glass-card fade-in" style={{ maxWidth: '420px', width: '100%', padding: '40px' }}>
                 <div style={{ textAlign: 'center', marginBottom: '32px' }}>
-                    <span style={{ fontSize: '48px', display: 'block' }}>🔐</span>
+                    <span style={{ fontSize: '48px', display: 'block' }}></span>
                     <h1 style={{
-                        fontFamily: 'var(--font-display)', fontSize: '28px', fontWeight: 800, marginTop: '12px',
+                        fontFamily: 'var(--font-display)', fontSize: '28px', fontWeight: 600, marginTop: '12px',
                         background: 'var(--accent-gradient)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
                     }}>Admin Login</h1>
-                    <p style={{ color: 'var(--text-secondary)', marginTop: '8px', fontSize: '14px' }}>
-                        Sign in to manage competitions and students
+                    <p style={{ color: 'var(--text-secondary)', marginTop: '8px', fontSize: '14px' }}> Sign in to manage competitions and students
                     </p>
                 </div>
 
@@ -60,20 +59,18 @@ export default function Login() {
                         background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)',
                         color: 'var(--accent-danger)', fontSize: '13px', fontWeight: 500,
                     }}>
-                        ⚠️ {error}
+                        {error}
                     </div>
                 )}
 
                 <form onSubmit={handleSubmit}>
                     <div className="form-group">
                         <label className="input-label"><FiMail style={{ marginRight: '6px' }} />Email</label>
-                        <input type="email" className="input" placeholder="admin@example.com"
-                            value={email} onChange={e => setEmail(e.target.value)} required autoComplete="email" />
+                        <input type="email" className="input" placeholder="admin@example.com" value={email} onChange={e => setEmail(e.target.value)} required autoComplete="email" />
                     </div>
                     <div className="form-group">
                         <label className="input-label"><FiLock style={{ marginRight: '6px' }} />Password</label>
-                        <input type="password" className="input" placeholder="••••••••"
-                            value={password} onChange={e => setPassword(e.target.value)} required autoComplete="current-password" />
+                        <input type="password" className="input" placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} required autoComplete="current-password" />
                     </div>
                     <button type="submit" className="btn btn-primary" disabled={loading}
                         style={{ width: '100%', marginTop: '8px', padding: '14px', fontSize: '15px' }}>

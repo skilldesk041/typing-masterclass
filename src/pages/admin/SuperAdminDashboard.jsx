@@ -178,11 +178,9 @@ export default function SuperAdminDashboard() {
         setPromoting(true);
         setActionMsg({ text: '', type: '' });
         try {
-            const fn = promoteRole === 'superadmin'
-                ? httpsCallable(functions, 'promoteSuperAdmin')
+            const fn = promoteRole === 'superadmin' ? httpsCallable(functions, 'promoteSuperAdmin')
                 : httpsCallable(functions, 'setUserRole');
-            const payload = promoteRole === 'superadmin'
-                ? { targetUid: promoteUid.trim() }
+            const payload = promoteRole === 'superadmin' ? { targetUid: promoteUid.trim() }
                 : { targetUid: promoteUid.trim(), newRole: promoteRole };
             const result = await fn(payload);
             setActionMsg({ text: result.data.message, type: 'success' });
@@ -449,19 +447,19 @@ export default function SuperAdminDashboard() {
     if (!verified) return null;
 
     const TABS = [
-        { id: 'overview', label: '📊 Overview', icon: FiActivity },
-        { id: 'users', label: '👥 Users', icon: FiUsers },
-        { id: 'admins', label: '👔 Admins', icon: FiUserPlus },
-        { id: 'promote', label: '🛡 Promote', icon: FiUserCheck },
-        { id: 'institutes', label: '🏫 Institutes', icon: FiGlobe },
-        { id: 'payments', label: '💰 Payments', icon: FiDollarSign },
-        { id: 'events', label: '📅 Events', icon: FiCalendar },
-        { id: 'content', label: '📝 Content', icon: FiFileText },
-        { id: 'announce', label: '📢 Announce', icon: FiBell },
-        { id: 'security', label: '🔒 Security', icon: FiLock },
-        { id: 'logs', label: '📋 Logs', icon: FiActivity },
-        { id: 'database', label: '🗄 Database', icon: FiDatabase },
-        { id: 'control', label: '⚙ Control', icon: FiSettings },
+        { id: 'overview', label: ' Overview', icon: FiActivity },
+        { id: 'users', label: ' Users', icon: FiUsers },
+        { id: 'admins', label: ' Admins', icon: FiUserPlus },
+        { id: 'promote', label: ' Promote', icon: FiUserCheck },
+        { id: 'institutes', label: ' Institutes', icon: FiGlobe },
+        { id: 'payments', label: ' Payments', icon: FiDollarSign },
+        { id: 'events', label: ' Events', icon: FiCalendar },
+        { id: 'content', label: ' Content', icon: FiFileText },
+        { id: 'announce', label: ' Announce', icon: FiBell },
+        { id: 'security', label: ' Security', icon: FiLock },
+        { id: 'logs', label: ' Logs', icon: FiActivity },
+        { id: 'database', label: ' Database', icon: FiDatabase },
+        { id: 'control', label: ' Control', icon: FiSettings },
     ];
 
     return (
@@ -485,7 +483,7 @@ export default function SuperAdminDashboard() {
                         <FiShield size={18} color="#fff" />
                     </div>
                     <div>
-                        <div style={{ fontWeight: 800, fontSize: '16px' }}>Super Admin Panel</div>
+                        <div style={{ fontWeight: 600, fontSize: '16px' }}>Super Admin Panel</div>
                         <div style={{ fontSize: '11px', color: t.textSubtle }}>
                             {currentUser?.email} — Supabase Auth
                         </div>
@@ -503,7 +501,7 @@ export default function SuperAdminDashboard() {
                     <button onClick={handleLogout} style={{
                         padding: '8px 16px', borderRadius: '10px', border: 'none',
                         background: 'rgba(239,68,68,0.1)', color: '#ef4444',
-                        cursor: 'pointer', fontWeight: 700, fontSize: '12px',
+                        cursor: 'pointer', fontWeight: 500, fontSize: '12px',
                         display: 'flex', alignItems: 'center', gap: '6px',
                     }}>
                         <FiLogOut size={14} /> Logout
@@ -521,7 +519,7 @@ export default function SuperAdminDashboard() {
                         padding: '8px 16px', borderRadius: '10px', border: 'none', cursor: 'pointer',
                         background: tab === tb.id ? 'linear-gradient(135deg, #7c3aed, #3b82f6)' : t.card,
                         color: tab === tb.id ? '#fff' : t.textMuted,
-                        fontWeight: 700, fontSize: '12px', whiteSpace: 'nowrap',
+                        fontWeight: 500, fontSize: '12px', whiteSpace: 'nowrap',
                         transition: 'all 0.2s',
                     }}>
                         {tb.label}
@@ -540,7 +538,7 @@ export default function SuperAdminDashboard() {
                 }}>
                     {actionMsg.text}
                     <button onClick={() => setActionMsg({ text: '', type: '' })} style={{
-                        background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', fontWeight: 700,
+                        background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', fontWeight: 500,
                     }}>✕</button>
                 </div>
             )}
@@ -553,21 +551,21 @@ export default function SuperAdminDashboard() {
                     <>
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '14px', marginBottom: '28px' }}>
                             {[
-                                { label: 'Total Users', value: allUsers.length, icon: '👥', color: '#3b82f6' },
-                                { label: 'Admins', value: totalAdmins, icon: '🛡', color: '#7c3aed' },
-                                { label: 'Super Admins', value: totalSuperAdmins, icon: '⚡', color: '#f59e0b' },
-                                { label: 'Total Students', value: allStudents.length, icon: '🎓', color: '#10b981' },
-                                { label: 'Institutes', value: institutes.length, icon: '🏫', color: '#ec4899' },
-                                { label: 'Events', value: allEvents.length, icon: '📅', color: '#06b6d4' },
+                                { label: 'Total Users', value: allUsers.length, icon: 'S', color: '#3b82f6' },
+                                { label: 'Admins', value: totalAdmins, icon: '', color: '#7c3aed' },
+                                { label: 'Super Admins', value: totalSuperAdmins, icon: '', color: '#f59e0b' },
+                                { label: 'Total Students', value: allStudents.length, icon: '', color: '#10b981' },
+                                { label: 'Institutes', value: institutes.length, icon: '', color: '#ec4899' },
+                                { label: 'Events', value: allEvents.length, icon: '', color: '#06b6d4' },
                             ].map(s => (
                                 <div key={s.label} style={{
                                     background: t.card, border: `1px solid ${t.cardBorder}`,
                                     borderRadius: '14px', padding: '20px', transition: 'all 0.2s',
                                 }}>
-                                    <div style={{ fontSize: '10px', fontWeight: 700, color: t.textSubtle, textTransform: 'uppercase', marginBottom: '8px' }}>
+                                    <div style={{ fontSize: '10px', fontWeight: 500, color: t.textSubtle, textTransform: 'uppercase', marginBottom: '8px' }}>
                                         {s.icon} {s.label}
                                     </div>
-                                    <div style={{ fontSize: '28px', fontWeight: 900, color: s.color }}>{s.value}</div>
+                                    <div style={{ fontSize: '28px', fontWeight: 600, color: s.color }}>{s.value}</div>
                                 </div>
                             ))}
                         </div>
@@ -577,13 +575,13 @@ export default function SuperAdminDashboard() {
                             background: t.card, border: `1px solid ${t.cardBorder}`,
                             borderRadius: '16px', padding: '20px',
                         }}>
-                            <h3 style={{ fontWeight: 800, fontSize: '15px', marginBottom: '14px' }}>🕐 Recent Sessions</h3>
+                            <h3 style={{ fontWeight: 600, fontSize: '15px', marginBottom: '14px' }}> Recent Sessions</h3>
                             <div style={{ overflowX: 'auto' }}>
                                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
                                     <thead>
                                         <tr style={{ borderBottom: `1px solid ${t.cardBorder}` }}>
                                             {['Student', 'Location', 'Device', 'Time'].map(h => (
-                                                <th key={h} style={{ padding: '8px 12px', textAlign: 'left', fontWeight: 700, color: t.textSubtle, fontSize: '10px', textTransform: 'uppercase' }}>{h}</th>
+                                                <th key={h} style={{ padding: '8px 12px', textAlign: 'left', fontWeight: 500, color: t.textSubtle, fontSize: '10px', textTransform: 'uppercase' }}>{h}</th>
                                             ))}
                                         </tr>
                                     </thead>
@@ -593,7 +591,7 @@ export default function SuperAdminDashboard() {
                                                 <td style={{ padding: '8px 12px', fontWeight: 600 }}>{s.studentName || '-'}</td>
                                                 <td style={{ padding: '8px 12px', color: t.textMuted }}>{s.location || '-'}</td>
                                                 <td style={{ padding: '8px 12px', color: t.textMuted }}>
-                                                    {/mobile|android|iphone/i.test(s.userAgent || '') ? '📱' : '💻'}
+                                                    {/mobile|android|iphone/i.test(s.userAgent || '') ? '' : ''}
                                                 </td>
                                                 <td style={{ padding: '8px 12px', color: t.textMuted }}>
                                                     {s.loginAt ? new Date(s.loginAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-'}
@@ -625,8 +623,7 @@ export default function SuperAdminDashboard() {
                                 background: t.card, color: t.text, cursor: 'pointer', fontWeight: 600, fontSize: '12px',
                                 display: 'flex', alignItems: 'center', gap: '6px',
                             }}>
-                                <FiRefreshCw size={14} style={{ animation: refreshing ? 'spin 1s linear infinite' : 'none' }} />
-                                Sync Auth Users
+                                <FiRefreshCw size={14} style={{ animation: refreshing ? 'spin 1s linear infinite' : 'none' }} /> Sync Auth Users
                             </button>
                         </div>
 
@@ -651,16 +648,16 @@ export default function SuperAdminDashboard() {
                                                 background: u.role === 'superadmin' ? 'linear-gradient(135deg,#7c3aed,#3b82f6)' : u.role === 'admin' ? 'rgba(59,130,246,0.1)' : 'rgba(255,255,255,0.05)',
                                                 display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '16px',
                                             }}>
-                                                {u.role === 'superadmin' ? '⚡' : u.role === 'admin' ? '🛡' : '👤'}
+                                                {u.role === 'superadmin' ? '' : u.role === 'admin' ? '' : 'S'}
                                             </div>
                                             <div>
-                                                <div style={{ fontWeight: 700, fontSize: '13px' }}>{u.name || u.displayName || 'Unnamed'}</div>
+                                                <div style={{ fontWeight: 500, fontSize: '13px' }}>{u.name || u.displayName || 'Unnamed'}</div>
                                                 <div style={{ fontSize: '11px', color: t.textSubtle }}>{u.email || '-'}</div>
                                             </div>
                                         </div>
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                             <span style={{
-                                                padding: '3px 10px', borderRadius: '6px', fontSize: '10px', fontWeight: 700,
+                                                padding: '3px 10px', borderRadius: '6px', fontSize: '10px', fontWeight: 500,
                                                 background: u.role === 'superadmin' ? 'rgba(124,58,237,0.1)' : u.role === 'admin' ? 'rgba(59,130,246,0.1)' : 'rgba(255,255,255,0.05)',
                                                 color: u.role === 'superadmin' ? '#7c3aed' : u.role === 'admin' ? '#3b82f6' : t.textMuted,
                                             }}>{u.role || 'user'}</span>
@@ -727,20 +724,17 @@ export default function SuperAdminDashboard() {
                             background: t.card, border: `1px solid ${t.cardBorder}`,
                             borderRadius: '16px', padding: '28px', maxWidth: '500px',
                         }}>
-                            <h3 style={{ fontWeight: 800, fontSize: '16px', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <h3 style={{ fontWeight: 600, fontSize: '16px', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                                 <FiUserPlus size={18} /> Promote User
                             </h3>
-                            <p style={{ fontSize: '12px', color: t.textSubtle, marginBottom: '20px' }}>
-                                Enter the target user's UID to change their role via Firebase Custom Claims.
+                            <p style={{ fontSize: '12px', color: t.textSubtle, marginBottom: '20px' }}> Enter the target user's UID to change their role via Firebase Custom Claims.
                             </p>
 
                             <div style={{ marginBottom: '14px' }}>
-                                <label style={{ fontSize: '11px', fontWeight: 600, color: t.textSubtle, display: 'block', marginBottom: '6px' }}>
-                                    Target UID
+                                <label style={{ fontSize: '11px', fontWeight: 600, color: t.textSubtle, display: 'block', marginBottom: '6px' }}> Target UID
                                 </label>
                                 <input value={promoteUid} onChange={e => setPromoteUid(e.target.value)}
-                                    placeholder="Paste user UID here..."
-                                    style={{
+                                    placeholder="Paste user UID here..." style={{
                                         width: '100%', padding: '10px 14px', borderRadius: '10px',
                                         border: `1px solid ${t.cardBorder}`, background: t.inputBg,
                                         color: t.text, fontSize: '13px', outline: 'none', boxSizing: 'border-box',
@@ -749,8 +743,7 @@ export default function SuperAdminDashboard() {
                             </div>
 
                             <div style={{ marginBottom: '20px' }}>
-                                <label style={{ fontSize: '11px', fontWeight: 600, color: t.textSubtle, display: 'block', marginBottom: '6px' }}>
-                                    New Role
+                                <label style={{ fontSize: '11px', fontWeight: 600, color: t.textSubtle, display: 'block', marginBottom: '6px' }}> New Role
                                 </label>
                                 <select value={promoteRole} onChange={e => setPromoteRole(e.target.value)}
                                     style={{
@@ -758,27 +751,26 @@ export default function SuperAdminDashboard() {
                                         border: `1px solid ${t.cardBorder}`, background: t.inputBg,
                                         color: t.text, fontSize: '13px', outline: 'none',
                                     }}>
-                                    <option value="superadmin">⚡ Super Admin</option>
-                                    <option value="admin">🛡 Admin</option>
-                                    <option value="user">👤 User</option>
+                                    <option value="superadmin"> Super Admin</option>
+                                    <option value="admin"> Admin</option>
+                                    <option value="user"> User</option>
                                 </select>
                             </div>
 
                             <button onClick={handlePromote} disabled={promoting || !promoteUid.trim()} style={{
                                 width: '100%', padding: '12px', borderRadius: '10px', border: 'none',
                                 background: promoting ? t.inputBg : 'linear-gradient(135deg, #7c3aed, #3b82f6)',
-                                color: '#fff', fontWeight: 700, fontSize: '13px',
+                                color: '#fff', fontWeight: 500, fontSize: '13px',
                                 cursor: promoting ? 'not-allowed' : 'pointer',
                             }}>
-                                {promoting ? '⏳ Processing...' : '🔐 Set Custom Claims'}
+                                {promoting ? ' Processing...' : ' Set Custom Claims'}
                             </button>
 
                             <div style={{
                                 marginTop: '16px', padding: '12px', borderRadius: '10px',
                                 background: 'rgba(245,158,11,0.05)', border: '1px solid rgba(245,158,11,0.1)',
                                 fontSize: '11px', color: '#f59e0b',
-                            }}>
-                                ⚠ After promotion, the user must re-login or call <code style={{ background: t.inputBg, padding: '2px 6px', borderRadius: '4px' }}>getIdToken(true)</code> for the claims to take effect.
+                            }}> After promotion, the user must re-login or call <code style={{ background: t.inputBg, padding: '2px 6px', borderRadius: '4px' }}>getIdToken(true)</code> for the claims to take effect.
                             </div>
                         </div>
                     </div>
@@ -798,14 +790,13 @@ export default function SuperAdminDashboard() {
                                 }}>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                                         <div>
-                                            <div style={{ fontWeight: 800, fontSize: '15px' }}>🏫 {inst.name || 'Unnamed'}</div>
-                                            <div style={{ fontSize: '11px', color: t.textSubtle }}>
-                                                Admin: {instAdmin?.name || inst.ownerEmail || '-'}
+                                            <div style={{ fontWeight: 600, fontSize: '15px' }}> {inst.name || 'Unnamed'}</div>
+                                            <div style={{ fontSize: '11px', color: t.textSubtle }}> Admin: {instAdmin?.name || inst.ownerEmail || '-'}
                                             </div>
                                         </div>
                                         <div style={{ display: 'flex', gap: '12px', fontSize: '12px', color: t.textMuted }}>
-                                            <span>👨‍🎓 {instStudents.length}</span>
-                                            <span>📅 {instEvents.length}</span>
+                                            <span> {instStudents.length}</span>
+                                            <span> {instEvents.length}</span>
                                         </div>
                                     </div>
                                     {instStudents.length > 0 && (
@@ -814,7 +805,7 @@ export default function SuperAdminDashboard() {
                                                 <thead>
                                                     <tr style={{ borderBottom: `1px solid ${t.rowBorder}` }}>
                                                         {['Name', 'ID', 'WPM', 'Status'].map(h => (
-                                                            <th key={h} style={{ padding: '6px 10px', textAlign: 'left', fontWeight: 700, color: t.textDim, fontSize: '9px', textTransform: 'uppercase' }}>{h}</th>
+                                                            <th key={h} style={{ padding: '6px 10px', textAlign: 'left', fontWeight: 500, color: t.textDim, fontSize: '9px', textTransform: 'uppercase' }}>{h}</th>
                                                         ))}
                                                     </tr>
                                                 </thead>
@@ -826,7 +817,7 @@ export default function SuperAdminDashboard() {
                                                             <td style={{ padding: '6px 10px', color: '#3b82f6' }}>{st.bestWPM || 0}</td>
                                                             <td style={{ padding: '6px 10px' }}>
                                                                 <span style={{
-                                                                    padding: '2px 6px', borderRadius: '4px', fontSize: '9px', fontWeight: 700,
+                                                                    padding: '2px 6px', borderRadius: '4px', fontSize: '9px', fontWeight: 500,
                                                                     background: (st.status || 'active') === 'active' ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)',
                                                                     color: (st.status || 'active') === 'active' ? '#10b981' : '#ef4444',
                                                                 }}>{st.status || 'active'}</span>
@@ -851,16 +842,14 @@ export default function SuperAdminDashboard() {
                             background: t.card, border: `1px solid ${t.cardBorder}`,
                             borderRadius: '16px', padding: '24px',
                         }}>
-                            <h3 style={{ fontWeight: 800, fontSize: '16px', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <h3 style={{ fontWeight: 600, fontSize: '16px', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                                 <FiDollarSign size={18} /> Global Payment Settings
                             </h3>
-                            <p style={{ fontSize: '12px', color: t.textSubtle, marginBottom: '20px' }}>
-                                Configure the global fallback credentials. These are used when an institute doesn't have custom payment configured.
+                            <p style={{ fontSize: '12px', color: t.textSubtle, marginBottom: '20px' }}> Configure the global fallback credentials. These are used when an institute doesn't have custom payment configured.
                             </p>
 
                             <div style={{ marginBottom: '14px' }}>
-                                <label style={{ fontSize: '11px', fontWeight: 700, color: t.textSubtle, display: 'block', marginBottom: '6px' }}>
-                                    Active Gateway
+                                <label style={{ fontSize: '11px', fontWeight: 500, color: t.textSubtle, display: 'block', marginBottom: '6px' }}> Active Gateway
                                 </label>
                                 <select value={paymentConfig.activeGateway || 'razorpay'} 
                                     onChange={e => setPaymentConfig(prev => ({ ...prev, activeGateway: e.target.value }))}
@@ -877,8 +866,7 @@ export default function SuperAdminDashboard() {
                             </div>
 
                             <div style={{ marginBottom: '14px' }}>
-                                <label style={{ fontSize: '11px', fontWeight: 700, color: t.textSubtle, display: 'block', marginBottom: '6px' }}>
-                                    Environment Mode
+                                <label style={{ fontSize: '11px', fontWeight: 500, color: t.textSubtle, display: 'block', marginBottom: '6px' }}> Environment Mode
                                 </label>
                                 <select value={paymentConfig.paymentMode || 'test'} 
                                     onChange={e => setPaymentConfig(prev => ({ ...prev, paymentMode: e.target.value }))}
@@ -887,19 +875,17 @@ export default function SuperAdminDashboard() {
                                         border: `1px solid ${t.cardBorder}`, background: t.inputBg,
                                         color: t.text, fontSize: '13px', outline: 'none',
                                     }}>
-                                    <option value="test">🧪 Test Mode</option>
-                                    <option value="live">🟢 Live Mode</option>
+                                    <option value="test"> Test Mode</option>
+                                    <option value="live">Live Mode</option>
                                 </select>
                             </div>
 
                             <div style={{ marginBottom: '14px' }}>
-                                <label style={{ fontSize: '11px', fontWeight: 700, color: t.textSubtle, display: 'block', marginBottom: '6px' }}>
-                                    Commission Percent (%)
+                                <label style={{ fontSize: '11px', fontWeight: 500, color: t.textSubtle, display: 'block', marginBottom: '6px' }}> Commission Percent (%)
                                 </label>
                                 <input value={paymentConfig.commissionPercent || '5'} 
                                     onChange={e => setPaymentConfig(prev => ({ ...prev, commissionPercent: e.target.value }))}
-                                    type="number" placeholder="5"
-                                    style={{
+                                    type="number" placeholder="5" style={{
                                         width: '100%', padding: '10px 14px', borderRadius: '10px',
                                         border: `1px solid ${t.cardBorder}`, background: t.inputBg,
                                         color: t.text, fontSize: '13px', outline: 'none', boxSizing: 'border-box',
@@ -909,16 +895,14 @@ export default function SuperAdminDashboard() {
                             {/* Razorpay Inputs */}
                             {(paymentConfig.activeGateway === 'razorpay' || !paymentConfig.activeGateway) && (
                                 <div style={{ marginTop: '20px', padding: '16px', background: t.inputBg, borderRadius: '12px', border: `1px solid ${t.rowBorder}` }}>
-                                    <h4 style={{ fontSize: '12px', fontWeight: 800, color: t.textMuted, marginBottom: '12px', textTransform: 'uppercase' }}>Razorpay Config</h4>
+                                    <h4 style={{ fontSize: '12px', fontWeight: 600, color: t.textMuted, marginBottom: '12px', textTransform: 'uppercase' }}>Razorpay Config</h4>
                                     
                                     <div style={{ marginBottom: '12px' }}>
-                                        <label style={{ fontSize: '11px', fontWeight: 600, color: t.textSubtle, display: 'block', marginBottom: '6px' }}>
-                                            Key ID (Public)
+                                        <label style={{ fontSize: '11px', fontWeight: 600, color: t.textSubtle, display: 'block', marginBottom: '6px' }}> Key ID (Public)
                                         </label>
                                         <input value={paymentConfig.razorpayKey || ''} 
                                             onChange={e => setPaymentConfig(prev => ({ ...prev, razorpayKey: e.target.value }))}
-                                            placeholder="rzp_test_..."
-                                            style={{
+                                            placeholder="rzp_test_..." style={{
                                                 width: '100%', padding: '10px 14px', borderRadius: '10px',
                                                 border: `1px solid ${t.cardBorder}`, background: t.card,
                                                 color: t.text, fontSize: '13px', outline: 'none', boxSizing: 'border-box',
@@ -927,13 +911,11 @@ export default function SuperAdminDashboard() {
                                     </div>
 
                                     <div style={{ marginBottom: '12px' }}>
-                                        <label style={{ fontSize: '11px', fontWeight: 600, color: t.textSubtle, display: 'block', marginBottom: '6px' }}>
-                                            Key Secret (Private)
+                                        <label style={{ fontSize: '11px', fontWeight: 600, color: t.textSubtle, display: 'block', marginBottom: '6px' }}> Key Secret (Private)
                                         </label>
                                         <input value={paymentConfig.razorpaySecret || ''} 
                                             onChange={e => setPaymentConfig(prev => ({ ...prev, razorpaySecret: e.target.value }))}
-                                            type="password" placeholder="Key Secret"
-                                            style={{
+                                            type="password" placeholder="Key Secret" style={{
                                                 width: '100%', padding: '10px 14px', borderRadius: '10px',
                                                 border: `1px solid ${t.cardBorder}`, background: t.card,
                                                 color: t.text, fontSize: '13px', outline: 'none', boxSizing: 'border-box',
@@ -942,13 +924,11 @@ export default function SuperAdminDashboard() {
                                     </div>
 
                                     <div style={{ marginBottom: '12px' }}>
-                                        <label style={{ fontSize: '11px', fontWeight: 600, color: t.textSubtle, display: 'block', marginBottom: '6px' }}>
-                                            Webhook Secret
+                                        <label style={{ fontSize: '11px', fontWeight: 600, color: t.textSubtle, display: 'block', marginBottom: '6px' }}> Webhook Secret
                                         </label>
                                         <input value={paymentConfig.razorpayWebhookSecret || ''} 
                                             onChange={e => setPaymentConfig(prev => ({ ...prev, razorpayWebhookSecret: e.target.value }))}
-                                            type="text" placeholder="Webhook Secret"
-                                            style={{
+                                            type="text" placeholder="Webhook Secret" style={{
                                                 width: '100%', padding: '10px 14px', borderRadius: '10px',
                                                 border: `1px solid ${t.cardBorder}`, background: t.card,
                                                 color: t.text, fontSize: '13px', outline: 'none', boxSizing: 'border-box',
@@ -957,9 +937,8 @@ export default function SuperAdminDashboard() {
                                     </div>
 
                                     <div style={{ fontSize: '11px', color: t.textSubtle, lineHeight: 1.5, background: t.card, padding: '10px', borderRadius: '8px', border: `1px dashed ${t.cardBorder}` }}>
-                                        <span style={{ fontWeight: 700 }}>Global Webhook URL:</span><br />
-                                        <code style={{ color: '#7c3aed', wordBreak: 'break-all', fontFamily: 'monospace' }}>
-                                            https://asia-south1-z-typers.cloudfunctions.net/razorpayWebhook
+                                        <span style={{ fontWeight: 500 }}>Global Webhook URL:</span><br />
+                                        <code style={{ color: '#7c3aed', wordBreak: 'break-all', fontFamily: 'monospace' }}> https://asia-south1-z-typers.cloudfunctions.net/razorpayWebhook
                                         </code>
                                     </div>
                                 </div>
@@ -968,10 +947,10 @@ export default function SuperAdminDashboard() {
                             <button onClick={handleSavePayment} disabled={savingPayment} style={{
                                 width: '100%', padding: '12px', borderRadius: '10px', border: 'none',
                                 background: 'linear-gradient(135deg, #7c3aed, #3b82f6)',
-                                color: '#fff', fontWeight: 700, fontSize: '13px',
+                                color: '#fff', fontWeight: 500, fontSize: '13px',
                                 cursor: 'pointer', marginTop: '20px',
                             }}>
-                                {savingPayment ? '⏳ Saving...' : '💾 Save Settings'}
+                                {savingPayment ? ' Saving...' : ' Save Settings'}
                             </button>
                         </div>
                     </div>
@@ -986,7 +965,7 @@ export default function SuperAdminDashboard() {
                             borderRadius: '16px', padding: '20px',
                         }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                                <h3 style={{ fontWeight: 800, fontSize: '15px', margin: 0 }}>📋 Admin Activity Logs</h3>
+                                <h3 style={{ fontWeight: 600, fontSize: '15px', margin: 0 }}> Admin Activity Logs</h3>
                                 <button onClick={fetchAdminLogs} style={{
                                     padding: '6px 12px', borderRadius: '8px', border: `1px solid ${t.cardBorder}`,
                                     background: t.card, color: t.text, cursor: 'pointer', fontSize: '11px', fontWeight: 600,
@@ -995,8 +974,7 @@ export default function SuperAdminDashboard() {
                                 </button>
                             </div>
                             {adminLogs.length === 0 ? (
-                                <div style={{ color: t.textDim, fontSize: '13px', padding: '20px 0', textAlign: 'center' }}>
-                                    No activity logs yet. Deploy Cloud Functions to enable logging.
+                                <div style={{ color: t.textDim, fontSize: '13px', padding: '20px 0', textAlign: 'center' }}> No activity logs yet. Deploy Cloud Functions to enable logging.
                                 </div>
                             ) : (
                                 <div style={{ display: 'grid', gap: '6px' }}>
@@ -1008,7 +986,7 @@ export default function SuperAdminDashboard() {
                                         }}>
                                             <div>
                                                 <span style={{
-                                                    padding: '2px 8px', borderRadius: '4px', fontSize: '10px', fontWeight: 700, marginRight: '8px',
+                                                    padding: '2px 8px', borderRadius: '4px', fontSize: '10px', fontWeight: 500, marginRight: '8px',
                                                     background: log.action?.includes('PROMOTE') ? 'rgba(124,58,237,0.1)' : log.action?.includes('DISABLE') ? 'rgba(239,68,68,0.1)' : 'rgba(59,130,246,0.1)',
                                                     color: log.action?.includes('PROMOTE') ? '#7c3aed' : log.action?.includes('DISABLE') ? '#ef4444' : '#3b82f6',
                                                 }}>{log.action}</span>
@@ -1029,7 +1007,7 @@ export default function SuperAdminDashboard() {
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '16px' }}>
                             {/* Locations */}
                             <div style={{ background: t.card, border: `1px solid ${t.cardBorder}`, borderRadius: '16px', padding: '20px' }}>
-                                <h4 style={{ fontWeight: 800, fontSize: '14px', marginBottom: '12px' }}><FiGlobe size={14} /> Top Locations</h4>
+                                <h4 style={{ fontWeight: 600, fontSize: '14px', marginBottom: '12px' }}><FiGlobe size={14} /> Top Locations</h4>
                                 {topLocations.length === 0 ? (
                                     <div style={{ fontSize: '12px', color: t.textDim }}>No data yet</div>
                                 ) : (
@@ -1044,7 +1022,7 @@ export default function SuperAdminDashboard() {
                                                         width: `${(count / topLocations[0][1]) * 100}%`,
                                                     }} />
                                                 </div>
-                                                <span style={{ fontSize: '11px', fontWeight: 700, color: '#7c3aed', minWidth: '24px', textAlign: 'right' }}>{count}</span>
+                                                <span style={{ fontSize: '11px', fontWeight: 500, color: '#7c3aed', minWidth: '24px', textAlign: 'right' }}>{count}</span>
                                             </div>
                                         ))}
                                     </div>
@@ -1053,7 +1031,7 @@ export default function SuperAdminDashboard() {
 
                             {/* Devices */}
                             <div style={{ background: t.card, border: `1px solid ${t.cardBorder}`, borderRadius: '16px', padding: '20px' }}>
-                                <h4 style={{ fontWeight: 800, fontSize: '14px', marginBottom: '12px' }}><FiMonitor size={14} /> Devices & Browsers</h4>
+                                <h4 style={{ fontWeight: 600, fontSize: '14px', marginBottom: '12px' }}><FiMonitor size={14} /> Devices & Browsers</h4>
                                 <div style={{ display: 'flex', gap: '10px', marginBottom: '14px' }}>
                                     {Object.entries(deviceCounts).map(([d, v]) => (
                                         <div key={d} style={{
@@ -1062,12 +1040,12 @@ export default function SuperAdminDashboard() {
                                             border: `1px solid ${d === 'Desktop' ? 'rgba(59,130,246,0.12)' : 'rgba(236,72,153,0.12)'}`,
                                         }}>
                                             {d === 'Desktop' ? <FiMonitor size={16} style={{ color: '#3b82f6' }} /> : <FiSmartphone size={16} style={{ color: '#ec4899' }} />}
-                                            <div style={{ fontSize: '18px', fontWeight: 900, color: d === 'Desktop' ? '#3b82f6' : '#ec4899', marginTop: '4px' }}>{v}</div>
+                                            <div style={{ fontSize: '18px', fontWeight: 600, color: d === 'Desktop' ? '#3b82f6' : '#ec4899', marginTop: '4px' }}>{v}</div>
                                             <div style={{ fontSize: '10px', color: t.textSubtle, fontWeight: 600 }}>{d}</div>
                                         </div>
                                     ))}
                                 </div>
-                                <div style={{ fontSize: '11px', fontWeight: 700, color: t.textMuted, marginBottom: '6px' }}>Browsers</div>
+                                <div style={{ fontSize: '11px', fontWeight: 500, color: t.textMuted, marginBottom: '6px' }}>Browsers</div>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                                     {Object.entries(browserCounts).sort((a, b) => b[1] - a[1]).map(([br, v], i) => (
                                         <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -1079,7 +1057,7 @@ export default function SuperAdminDashboard() {
                                                     width: `${(v / Math.max(...Object.values(browserCounts))) * 100}%`,
                                                 }} />
                                             </div>
-                                            <span style={{ fontSize: '10px', fontWeight: 700, color: t.textMuted, minWidth: '20px', textAlign: 'right' }}>{v}</span>
+                                            <span style={{ fontSize: '10px', fontWeight: 500, color: t.textMuted, minWidth: '20px', textAlign: 'right' }}>{v}</span>
                                         </div>
                                     ))}
                                 </div>
@@ -1096,23 +1074,22 @@ export default function SuperAdminDashboard() {
                             background: t.card, border: `1px solid ${t.cardBorder}`,
                             borderRadius: '16px', padding: '24px',
                         }}>
-                            <h3 style={{ fontWeight: 800, fontSize: '15px', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <h3 style={{ fontWeight: 600, fontSize: '15px', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                                 <FiSettings size={16} /> Maintenance Mode
                             </h3>
-                            <p style={{ fontSize: '12px', color: t.textSubtle, marginBottom: '16px' }}>
-                                Enable maintenance mode to block all user access.
+                            <p style={{ fontSize: '12px', color: t.textSubtle, marginBottom: '16px' }}> Enable maintenance mode to block all user access.
                             </p>
                             <div style={{ display: 'flex', gap: '10px' }}>
                                 <button onClick={() => handleMaintenanceToggle(true)} style={{
                                     padding: '10px 20px', borderRadius: '10px', border: 'none',
                                     background: 'rgba(239,68,68,0.1)', color: '#ef4444',
-                                    cursor: 'pointer', fontWeight: 700, fontSize: '12px',
-                                }}>🚧 Enable</button>
+                                    cursor: 'pointer', fontWeight: 500, fontSize: '12px',
+                                }}> Enable</button>
                                 <button onClick={() => handleMaintenanceToggle(false)} style={{
                                     padding: '10px 20px', borderRadius: '10px', border: 'none',
                                     background: 'rgba(16,185,129,0.1)', color: '#10b981',
-                                    cursor: 'pointer', fontWeight: 700, fontSize: '12px',
-                                }}>✅ Disable</button>
+                                    cursor: 'pointer', fontWeight: 500, fontSize: '12px',
+                                }}>Disable</button>
                             </div>
                         </div>
 
@@ -1121,17 +1098,16 @@ export default function SuperAdminDashboard() {
                             background: t.card, border: `1px solid ${t.cardBorder}`,
                             borderRadius: '16px', padding: '24px',
                         }}>
-                            <h3 style={{ fontWeight: 800, fontSize: '15px', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <h3 style={{ fontWeight: 600, fontSize: '15px', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                                 <FiZap size={16} /> Force Logout All Users
                             </h3>
-                            <p style={{ fontSize: '12px', color: t.textSubtle, marginBottom: '16px' }}>
-                                Revoke all user refresh tokens. Everyone will be forced to re-login.
+                            <p style={{ fontSize: '12px', color: t.textSubtle, marginBottom: '16px' }}> Revoke all user refresh tokens. Everyone will be forced to re-login.
                             </p>
                             <button onClick={handleForceLogout} style={{
                                 padding: '10px 20px', borderRadius: '10px', border: 'none',
                                 background: 'rgba(239,68,68,0.1)', color: '#ef4444',
-                                cursor: 'pointer', fontWeight: 700, fontSize: '12px',
-                            }}>⚡ Force Logout All</button>
+                                cursor: 'pointer', fontWeight: 500, fontSize: '12px',
+                            }}> Force Logout All</button>
                         </div>
 
                         {/* Init Super Admin Info */}
@@ -1139,18 +1115,15 @@ export default function SuperAdminDashboard() {
                             background: 'rgba(124,58,237,0.04)', border: '1px solid rgba(124,58,237,0.12)',
                             borderRadius: '16px', padding: '24px',
                         }}>
-                            <h3 style={{ fontWeight: 800, fontSize: '15px', marginBottom: '12px', color: '#7c3aed' }}>
-                                🔑 First-time Setup
+                            <h3 style={{ fontWeight: 600, fontSize: '15px', marginBottom: '12px', color: '#7c3aed' }}> First-time Setup
                             </h3>
-                            <p style={{ fontSize: '12px', color: t.textMuted, marginBottom: '10px' }}>
-                                After deploying Cloud Functions, run the init command:
+                            <p style={{ fontSize: '12px', color: t.textMuted, marginBottom: '10px' }}> After deploying Cloud Functions, run the init command:
                             </p>
                             <code style={{
                                 display: 'block', padding: '12px', borderRadius: '8px',
                                 background: t.inputBg, fontSize: '11px', fontFamily: 'monospace',
                                 color: '#7c3aed', wordBreak: 'break-all',
-                            }}>
-                                firebase functions:shell → initSuperAdmin(&#123;data: &#123;targetEmail: "vinkal93041@gmail.com"&#125;&#125;)
+                            }}> firebase functions:shell → initSuperAdmin(&#123;data: &#123;targetEmail: "vinkal93041@gmail.com"&#125;&#125;)
                             </code>
                         </div>
                     </div>
@@ -1164,12 +1137,12 @@ export default function SuperAdminDashboard() {
                             background: t.card, border: `1px solid ${t.cardBorder}`,
                             borderRadius: '16px', padding: '24px',
                         }}>
-                            <h3 style={{ fontWeight: 800, fontSize: '16px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <h3 style={{ fontWeight: 600, fontSize: '16px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                                 <FiPlusCircle size={18} /> Create New Admin
                             </h3>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '12px' }}>
                                 <div>
-                                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: t.textMuted, marginBottom: '4px' }}>Email *</label>
+                                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 500, color: t.textMuted, marginBottom: '4px' }}>Email *</label>
                                     <input type="email" value={newAdminEmail} onChange={e => setNewAdminEmail(e.target.value)}
                                         placeholder="admin@example.com" style={{
                                             width: '100%', padding: '10px 14px', borderRadius: '10px', border: `1px solid ${t.cardBorder}`,
@@ -1177,7 +1150,7 @@ export default function SuperAdminDashboard() {
                                         }} />
                                 </div>
                                 <div>
-                                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: t.textMuted, marginBottom: '4px' }}>Password *</label>
+                                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 500, color: t.textMuted, marginBottom: '4px' }}>Password *</label>
                                     <input type="password" value={newAdminPassword} onChange={e => setNewAdminPassword(e.target.value)}
                                         placeholder="Min 6 characters" style={{
                                             width: '100%', padding: '10px 14px', borderRadius: '10px', border: `1px solid ${t.cardBorder}`,
@@ -1185,7 +1158,7 @@ export default function SuperAdminDashboard() {
                                         }} />
                                 </div>
                                 <div>
-                                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: t.textMuted, marginBottom: '4px' }}>Display Name</label>
+                                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 500, color: t.textMuted, marginBottom: '4px' }}>Display Name</label>
                                     <input type="text" value={newAdminName} onChange={e => setNewAdminName(e.target.value)}
                                         placeholder="Admin Name" style={{
                                             width: '100%', padding: '10px 14px', borderRadius: '10px', border: `1px solid ${t.cardBorder}`,
@@ -1193,7 +1166,7 @@ export default function SuperAdminDashboard() {
                                         }} />
                                 </div>
                                 <div>
-                                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: t.textMuted, marginBottom: '4px' }}>Institute Name</label>
+                                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 500, color: t.textMuted, marginBottom: '4px' }}>Institute Name</label>
                                     <input type="text" value={newAdminInstitute} onChange={e => setNewAdminInstitute(e.target.value)}
                                         placeholder="Institute Name" style={{
                                             width: '100%', padding: '10px 14px', borderRadius: '10px', border: `1px solid ${t.cardBorder}`,
@@ -1205,10 +1178,10 @@ export default function SuperAdminDashboard() {
                                 style={{
                                     padding: '10px 24px', borderRadius: '10px', border: 'none',
                                     background: 'linear-gradient(135deg, #7c3aed, #3b82f6)',
-                                    color: '#fff', cursor: 'pointer', fontWeight: 700, fontSize: '13px',
+                                    color: '#fff', cursor: 'pointer', fontWeight: 500, fontSize: '13px',
                                     opacity: creatingAdmin || !newAdminEmail || !newAdminPassword ? 0.5 : 1,
                                 }}>
-                                {creatingAdmin ? '⏳ Creating...' : '➕ Create Admin'}
+                                {creatingAdmin ? ' Creating...' : ' Create Admin'}
                             </button>
                         </div>
 
@@ -1217,7 +1190,7 @@ export default function SuperAdminDashboard() {
                             background: t.card, border: `1px solid ${t.cardBorder}`,
                             borderRadius: '16px', padding: '24px',
                         }}>
-                            <h3 style={{ fontWeight: 800, fontSize: '16px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <h3 style={{ fontWeight: 600, fontSize: '16px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                                 <FiUsers size={18} /> All Admins ({allUsers.filter(u => u.role === 'admin').length})
                             </h3>
                             <div style={{ display: 'grid', gap: '8px' }}>
@@ -1228,7 +1201,7 @@ export default function SuperAdminDashboard() {
                                         background: t.inputBg, border: `1px solid ${t.rowBorder}`,
                                     }}>
                                         <div style={{ flex: 1, minWidth: 0 }}>
-                                            <div style={{ fontWeight: 700, fontSize: '14px' }}>{u.name || u.email}</div>
+                                            <div style={{ fontWeight: 500, fontSize: '14px' }}>{u.name || u.email}</div>
                                             <div style={{ fontSize: '11px', color: t.textMuted }}>
                                                 {u.email} • {u.instituteName || 'No Institute'}
                                                 {u.status && u.status !== 'active' && (
@@ -1236,7 +1209,7 @@ export default function SuperAdminDashboard() {
                                                         marginLeft: '8px', padding: '2px 8px', borderRadius: '100px',
                                                         background: u.status === 'suspended' ? 'rgba(245,158,11,0.1)' : 'rgba(239,68,68,0.1)',
                                                         color: u.status === 'suspended' ? '#f59e0b' : '#ef4444',
-                                                        fontSize: '10px', fontWeight: 700,
+                                                        fontSize: '10px', fontWeight: 500,
                                                     }}>
                                                         {u.status.toUpperCase()}
                                                     </span>
@@ -1248,7 +1221,7 @@ export default function SuperAdminDashboard() {
                                                 title="Suspend" style={{
                                                     padding: '6px 10px', borderRadius: '8px', border: 'none',
                                                     background: 'rgba(245,158,11,0.1)', color: '#f59e0b',
-                                                    cursor: 'pointer', fontSize: '11px', fontWeight: 700,
+                                                    cursor: 'pointer', fontSize: '11px', fontWeight: 500,
                                                     display: 'flex', alignItems: 'center', gap: '4px',
                                                 }}>
                                                 <FiSlash size={12} /> Suspend
@@ -1257,7 +1230,7 @@ export default function SuperAdminDashboard() {
                                                 title="Terminate" style={{
                                                     padding: '6px 10px', borderRadius: '8px', border: 'none',
                                                     background: 'rgba(239,68,68,0.1)', color: '#ef4444',
-                                                    cursor: 'pointer', fontSize: '11px', fontWeight: 700,
+                                                    cursor: 'pointer', fontSize: '11px', fontWeight: 500,
                                                     display: 'flex', alignItems: 'center', gap: '4px',
                                                 }}>
                                                 <FiUserX size={12} /> Terminate
@@ -1266,7 +1239,7 @@ export default function SuperAdminDashboard() {
                                                 title="Delete" style={{
                                                     padding: '6px 10px', borderRadius: '8px', border: 'none',
                                                     background: 'rgba(239,68,68,0.15)', color: '#dc2626',
-                                                    cursor: 'pointer', fontSize: '11px', fontWeight: 700,
+                                                    cursor: 'pointer', fontSize: '11px', fontWeight: 500,
                                                     display: 'flex', alignItems: 'center', gap: '4px',
                                                 }}>
                                                 <FiTrash2 size={12} />
@@ -1275,8 +1248,7 @@ export default function SuperAdminDashboard() {
                                     </div>
                                 ))}
                                 {allUsers.filter(u => u.role === 'admin').length === 0 && (
-                                    <div style={{ textAlign: 'center', padding: '24px', color: t.textMuted, fontSize: '13px' }}>
-                                        No admins found. Create one above.
+                                    <div style={{ textAlign: 'center', padding: '24px', color: t.textMuted, fontSize: '13px' }}> No admins found. Create one above.
                                     </div>
                                 )}
                             </div>
@@ -1287,16 +1259,15 @@ export default function SuperAdminDashboard() {
                             background: 'rgba(239,68,68,0.03)', border: '1px solid rgba(239,68,68,0.12)',
                             borderRadius: '16px', padding: '24px',
                         }}>
-                            <h3 style={{ fontWeight: 800, fontSize: '16px', marginBottom: '8px', color: '#ef4444', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <h3 style={{ fontWeight: 600, fontSize: '16px', marginBottom: '8px', color: '#ef4444', display: 'flex', alignItems: 'center', gap: '8px' }}>
                                 <FiAlertTriangle size={18} /> Erase Institute Data
                             </h3>
-                            <p style={{ fontSize: '12px', color: t.textMuted, marginBottom: '16px' }}>
-                                ⚠️ This will permanently delete all students, batches, and settings for an institute. This cannot be undone.
+                            <p style={{ fontSize: '12px', color: t.textMuted, marginBottom: '16px' }}> This will permanently delete all students, batches, and settings for an institute. This cannot be undone.
                             </p>
 
                             {eraseStep === 0 && (
                                 <div>
-                                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: t.textMuted, marginBottom: '4px' }}>Select Institute</label>
+                                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 500, color: t.textMuted, marginBottom: '4px' }}>Select Institute</label>
                                     <select value={eraseInstId} onChange={e => setEraseInstId(e.target.value)} style={{
                                         width: '100%', padding: '10px 14px', borderRadius: '10px', border: `1px solid ${t.cardBorder}`,
                                         background: t.inputBg, color: t.text, fontSize: '13px', marginBottom: '12px',
@@ -1310,21 +1281,18 @@ export default function SuperAdminDashboard() {
                                         style={{
                                             padding: '10px 20px', borderRadius: '10px', border: 'none',
                                             background: 'rgba(239,68,68,0.1)', color: '#ef4444',
-                                            cursor: 'pointer', fontWeight: 700, fontSize: '12px',
+                                            cursor: 'pointer', fontWeight: 500, fontSize: '12px',
                                             opacity: !eraseInstId ? 0.5 : 1,
-                                        }}>
-                                        Next → Confirm
+                                        }}> Next → Confirm
                                     </button>
                                 </div>
                             )}
 
                             {eraseStep === 1 && (
                                 <div>
-                                    <p style={{ fontSize: '12px', color: '#ef4444', fontWeight: 700, marginBottom: '8px' }}>
-                                        Type the institute name exactly to confirm:
+                                    <p style={{ fontSize: '12px', color: '#ef4444', fontWeight: 500, marginBottom: '8px' }}> Type the institute name exactly to confirm:
                                         <strong style={{ display: 'block', marginTop: '4px', fontSize: '14px' }}>
-                                            "{institutes.find(i => i.id === eraseInstId)?.name}"
-                                        </strong>
+                                            "{institutes.find(i => i.id === eraseInstId)?.name}" </strong>
                                     </p>
                                     <input type="text" value={eraseConfirmName} onChange={e => setEraseConfirmName(e.target.value)}
                                         placeholder="Type institute name here..." style={{
@@ -1342,16 +1310,14 @@ export default function SuperAdminDashboard() {
                                         }} style={{
                                             padding: '10px 20px', borderRadius: '10px', border: 'none',
                                             background: 'rgba(239,68,68,0.15)', color: '#ef4444',
-                                            cursor: 'pointer', fontWeight: 700, fontSize: '12px',
-                                        }}>
-                                            Confirm Name
+                                            cursor: 'pointer', fontWeight: 500, fontSize: '12px',
+                                        }}> Confirm Name
                                         </button>
                                         <button onClick={() => { setEraseStep(0); setEraseConfirmName(''); }} style={{
                                             padding: '10px 20px', borderRadius: '10px', border: `1px solid ${t.cardBorder}`,
                                             background: 'transparent', color: t.textMuted,
-                                            cursor: 'pointer', fontWeight: 700, fontSize: '12px',
-                                        }}>
-                                            Cancel
+                                            cursor: 'pointer', fontWeight: 500, fontSize: '12px',
+                                        }}> Cancel
                                         </button>
                                     </div>
                                 </div>
@@ -1359,27 +1325,24 @@ export default function SuperAdminDashboard() {
 
                             {eraseStep === 2 && (
                                 <div style={{ textAlign: 'center' }}>
-                                    <div style={{ fontSize: '48px', marginBottom: '12px' }}>⚠️</div>
-                                    <p style={{ fontSize: '14px', fontWeight: 800, color: '#ef4444', marginBottom: '4px' }}>
-                                        FINAL CONFIRMATION
+                                    <div style={{ fontSize: '48px', marginBottom: '12px' }}></div>
+                                    <p style={{ fontSize: '14px', fontWeight: 600, color: '#ef4444', marginBottom: '4px' }}> FINAL CONFIRMATION
                                     </p>
-                                    <p style={{ fontSize: '12px', color: t.textMuted, marginBottom: '16px' }}>
-                                        All students, batches, and settings for <strong>"{eraseConfirmName}"</strong> will be permanently deleted.
+                                    <p style={{ fontSize: '12px', color: t.textMuted, marginBottom: '16px' }}> All students, batches, and settings for <strong>"{eraseConfirmName}"</strong> will be permanently deleted.
                                     </p>
                                     <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
                                         <button onClick={handleEraseInstitute} disabled={erasing} style={{
                                             padding: '12px 28px', borderRadius: '10px', border: 'none',
                                             background: '#ef4444', color: '#fff',
-                                            cursor: 'pointer', fontWeight: 700, fontSize: '13px',
+                                            cursor: 'pointer', fontWeight: 500, fontSize: '13px',
                                         }}>
-                                            {erasing ? '⏳ Erasing...' : '🗑 YES, ERASE ALL DATA'}
+                                            {erasing ? ' Erasing...' : ' YES, ERASE ALL DATA'}
                                         </button>
                                         <button onClick={() => { setEraseStep(0); setEraseConfirmName(''); }} style={{
                                             padding: '12px 28px', borderRadius: '10px', border: `1px solid ${t.cardBorder}`,
                                             background: 'transparent', color: t.textMuted,
-                                            cursor: 'pointer', fontWeight: 700, fontSize: '13px',
-                                        }}>
-                                            Cancel
+                                            cursor: 'pointer', fontWeight: 500, fontSize: '13px',
+                                        }}> Cancel
                                         </button>
                                     </div>
                                 </div>

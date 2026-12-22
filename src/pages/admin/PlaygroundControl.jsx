@@ -4,7 +4,7 @@ import { doc, setDoc, onSnapshot, collection, getDocs, deleteDoc, addDoc, update
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../../lib/firebase';
 import { useAuth } from '../../context/AuthContext';
-import { getRandomParagraph, getShuffledParagraph, PARAGRAPH_CATEGORIES, PARAGRAPH_LENGTHS, countWords } from '../../constants/theme';
+import { getRandomParagraph, getShuffledParagraph, getParagraphForDuration, getTargetWordsForDuration, PARAGRAPH_CATEGORIES, PARAGRAPH_LENGTHS, countWords } from '../../constants/theme';
 import { calculateAuthoritativeTimer, isParticipantStale } from '../../lib/serverTimer';
 import { FiArrowLeft, FiPlay, FiSquare, FiClock, FiDelete, FiFileText, FiUsers, FiRefreshCw, FiAward, FiRadio, FiDollarSign, FiCheck, FiX, FiLock, FiUnlock, FiPlus, FiMinus, FiZap, FiShuffle } from 'react-icons/fi';
 
@@ -215,7 +215,7 @@ export default function PlaygroundControl() {
     // Declare Winners with certificates, payout date, and publish to Hall of Fame
     const declareWinners = async () => {
         if (participants.length === 0) {
-            setDeclareMsg('❌ No participants to declare winners from.');
+            setDeclareMsg('No participants to declare winners from.');
             return;
         }
         setDeclareProcessing(true);
@@ -276,10 +276,10 @@ export default function PlaygroundControl() {
                 });
             }
 
-            setDeclareMsg(`✅ Winners declared! Top ${podiumCount} champions published to Hall of Fame.`);
+            setDeclareMsg(`Winners declared! Top ${podiumCount} champions published to Hall of Fame.`);
         } catch (err) {
             console.error('Error declaring winners:', err);
-            setDeclareMsg('❌ Error declaring winners: ' + err.message);
+            setDeclareMsg('Error declaring winners: ' + err.message);
         }
         setDeclareProcessing(false);
     };
@@ -303,20 +303,28 @@ export default function PlaygroundControl() {
         const diff = customDiff || form.difficulty;
         const len = customLen !== undefined ? customLen : selectedLength;
         const cat = customCat !== undefined ? customCat : selectedCategory;
-        const newPara = getShuffledParagraph({
-            difficulty: diff,
-            length: len,
-            category: cat,
-            excludeText: form.paragraph,
-        });
+
+        // Default ('any') always generates a fresh shuffled paragraph sized to the selected duration
+        const newPara = len === 'any'
+            ? getParagraphForDuration({
+                durationSeconds: form.duration,
+                difficulty: diff,
+                category: cat,
+                excludeText: form.paragraph,
+            })
+            : getShuffledParagraph({
+                difficulty: diff,
+                length: len,
+                category: cat,
+                excludeText: form.paragraph,
+            });
         setForm(prev => ({ ...prev, paragraph: newPara, difficulty: diff }));
     };
 
     const randomParagraph = () => shuffleParagraph();
 
     const toggleStudentSelection = (sid) => {
-        setSelectedStudentIds(prev =>
-            prev.includes(sid) ? prev.filter(s => s !== sid) : [...prev, sid]
+        setSelectedStudentIds(prev => prev.includes(sid) ? prev.filter(s => s !== sid) : [...prev, sid]
         );
     };
 
@@ -388,7 +396,7 @@ export default function PlaygroundControl() {
             </div>
 
             <div className="page-header">
-                <h1 className="page-title">🎮 Playground Control</h1>
+                <h1 className="page-title"> Playground Control</h1>
                 <p className="page-subtitle">Set up and control live typing for all students</p>
             </div>
 
@@ -396,16 +404,15 @@ export default function PlaygroundControl() {
             <div className="glass-card" style={{ marginBottom: '24px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px', flexWrap: 'wrap' }}>
                     <span style={{
-                        padding: '6px 16px', borderRadius: 'var(--radius-full)', fontWeight: 700, fontSize: '13px',
+                        padding: '6px 16px', borderRadius: 'var(--radius-full)', fontWeight: 500, fontSize: '13px',
                         background: isActive ? 'rgba(5,150,105,0.15)' : isCountdown ? 'rgba(245,158,11,0.15)' : 'rgba(107,114,128,0.15)',
                         color: isActive ? 'var(--accent-success)' : isCountdown ? 'var(--accent-warning)' : 'var(--text-muted)',
                         border: `1px solid ${isActive ? 'rgba(5,150,105,0.3)' : isCountdown ? 'rgba(245,158,11,0.3)' : 'rgba(107,114,128,0.3)'}`,
                     }}>
-                        {isActive ? '🔴 LIVE' : isCountdown ? '⏳ COUNTDOWN' : '⏸ WAITING'}
+                        {isActive ? 'LIVE' : isCountdown ? ' COUNTDOWN' : ' WAITING'}
                     </span>
                     {isActive && (
-                        <span style={{ fontSize: '14px', fontWeight: 700, color: adminTimeLeft <= 10 ? '#ef4444' : 'var(--accent-primary)', fontFamily: 'var(--font-mono)' }}>
-                            ⏱ Remaining: {adminTimeLeft}s
+                        <span style={{ fontSize: '14px', fontWeight: 500, color: adminTimeLeft <= 10 ? '#ef4444' : 'var(--accent-primary)', fontFamily: 'var(--font-mono)' }}> Remaining: {adminTimeLeft}s
                         </span>
                     )}
                 </div>
@@ -435,11 +442,11 @@ export default function PlaygroundControl() {
             {/* Settings Form */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '24px', marginBottom: '24px' }}>
                 <div className="glass-card">
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '16px' }}>⚙️ Competition Settings</h3>
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 500, marginBottom: '16px' }}> Competition Settings</h3>
 
                     {/* Batch filter */}
                     <div className="form-group">
-                        <label className="input-label">👥 Select Batch</label>
+                        <label className="input-label"> Select Batch</label>
                         <select className="input" value={form.batchId} onChange={e => {
                             setForm({ ...form, batchId: e.target.value });
                             setSelectedStudentIds([]);
@@ -459,12 +466,9 @@ export default function PlaygroundControl() {
                         {showStudentPicker && (
                             <div style={{ maxHeight: '220px', overflow: 'auto', borderRadius: 'var(--radius-md)', border: '1px solid var(--bg-glass-border)', padding: '8px' }}>
                                 <input
-                                    type="text"
-                                    placeholder="Search by name or ID..."
-                                    value={studentPickerSearch}
+                                    type="text" placeholder="Search by name or ID..." value={studentPickerSearch}
                                     onChange={e => setStudentPickerSearch(e.target.value)}
-                                    className="input"
-                                    style={{ padding: '5px 10px', fontSize: '12px', marginBottom: '8px' }}
+                                    className="input" style={{ padding: '5px 10px', fontSize: '12px', marginBottom: '8px' }}
                                 />
                                 <div style={{ display: 'flex', gap: '4px', marginBottom: '8px' }}>
                                     <button onClick={() => setSelectedStudentIds(filteredBatchStudents.map(s => s.id))} className="btn btn-sm btn-primary" style={{ fontSize: '11px' }}>Select All</button>
@@ -488,13 +492,13 @@ export default function PlaygroundControl() {
 
                     {/* Difficulty */}
                     <div className="form-group">
-                        <label className="input-label">📚 Difficulty Level</label>
+                        <label className="input-label"> Difficulty Level</label>
                         <div style={{ display: 'flex', gap: '8px' }}>
                             {['easy', 'medium', 'hard'].map(d => (
                                 <button key={d} onClick={() => setForm({ ...form, difficulty: d })}
                                     className={`btn ${form.difficulty === d ? 'btn-primary' : 'btn-secondary'}`}
                                     style={{ flex: 1, textTransform: 'capitalize', fontSize: '13px' }}>
-                                    {d === 'easy' ? '🟢' : d === 'medium' ? '🟡' : '🔴'} {d}
+                                    {d === 'easy' ? '' : d === 'medium' ? '' : ''} {d}
                                 </button>
                             ))}
                         </div>
@@ -502,19 +506,32 @@ export default function PlaygroundControl() {
 
                     <div className="form-group">
                         <label className="input-label"><FiClock style={{ marginRight: '4px' }} /> Duration</label>
-                        <select className="input" value={form.duration} onChange={e => setForm({ ...form, duration: parseInt(e.target.value) })}>
-                            <option value={15}>15 seconds</option>
-                            <option value={30}>30 seconds</option>
-                            <option value={60}>1 minute</option>
-                            <option value={120}>2 minutes</option>
-                            <option value={300}>5 minutes</option>
-                            <option value={600}>10 minutes</option>
-                            <option value={900}>15 minutes</option>
-                            <option value={1800}>30 minutes</option>
+                        <select
+                            className="input"
+                            value={form.duration}
+                            onChange={e => {
+                                const newDur = parseInt(e.target.value);
+                                const autoPara = getParagraphForDuration({
+                                    durationSeconds: newDur,
+                                    difficulty: form.difficulty,
+                                    category: selectedCategory,
+                                    excludeText: form.paragraph,
+                                });
+                                setForm(prev => ({ ...prev, duration: newDur, paragraph: autoPara }));
+                            }}
+                        >
+                            <option value={15}>15 seconds (~35w)</option>
+                            <option value={30}>30 seconds (~55w)</option>
+                            <option value={60}>1 minute (~100w)</option>
+                            <option value={120}>2 minutes (~170w)</option>
+                            <option value={300}>5 minutes (~425w)</option>
+                            <option value={600}>10 minutes (~850w)</option>
+                            <option value={900}>15 minutes (~1275w)</option>
+                            <option value={1800}>30 minutes (~2550w)</option>
                         </select>
                     </div>
                     <div className="form-group">
-                        <label className="input-label">⏱ Countdown</label>
+                        <label className="input-label"> Countdown</label>
                         <select className="input" value={form.countdownSeconds} onChange={e => setForm({ ...form, countdownSeconds: parseInt(e.target.value) })}>
                             <option value={3}>3 seconds</option>
                             <option value={5}>5 seconds</option>
@@ -525,8 +542,7 @@ export default function PlaygroundControl() {
                     </div>
                     <div className="form-group">
                         <label className="input-label"><FiDollarSign style={{ marginRight: '4px' }} /> Prize Amount (₹)</label>
-                        <input type="number" className="input" placeholder="e.g., 500 (0 = no prize)"
-                            value={form.prize} onChange={e => setForm({ ...form, prize: parseInt(e.target.value) || 0 })} />
+                        <input type="number" className="input" placeholder="e.g., 500 (0 = no prize)" value={form.prize} onChange={e => setForm({ ...form, prize: parseInt(e.target.value) || 0 })} />
                     </div>
                     <div className="form-group">
                         <label className="input-label"><FiDelete style={{ marginRight: '4px' }} /> Backspace</label>
@@ -536,7 +552,7 @@ export default function PlaygroundControl() {
                                 <div className="toggle-knob" />
                             </button>
                             <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-                                {form.backspaceEnabled ? '✅ Allowed' : '❌ Disabled'}
+                                {form.backspaceEnabled ? 'Allowed' : 'Disabled'}
                             </span>
                         </div>
                     </div>
@@ -544,25 +560,38 @@ export default function PlaygroundControl() {
 
                 <div className="glass-card" style={{ display: 'flex', flexDirection: 'column' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
-                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '17px', margin: 0 }}>
-                            📝 Match Paragraph
-                        </h3>
-                        <button
-                            type="button"
-                            onClick={() => shuffleParagraph()}
-                            className="btn btn-sm btn-primary"
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 14px', fontWeight: 800 }}
-                        >
-                            <FiShuffle /> 🎲 Shuffle New
-                        </button>
+                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '17px', margin: 0 }}>Match Paragraph</h3>
+                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    const autoPara = getParagraphForDuration({
+                                        durationSeconds: form.duration,
+                                        difficulty: form.difficulty,
+                                        category: selectedCategory,
+                                        excludeText: form.paragraph,
+                                    });
+                                    setForm(prev => ({ ...prev, paragraph: autoPara }));
+                                }}
+                                className="btn btn-sm btn-secondary"
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 12px' }}
+                            >
+                                <FiClock size={13} /> Match Duration (~{getTargetWordsForDuration(form.duration)}w)
+                            </button>
+                            <button
+                                type="button" onClick={() => shuffleParagraph()}
+                                className="btn btn-sm btn-primary" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 14px', fontWeight: 600 }}
+                            >
+                                <FiShuffle size={13} /> Shuffle New
+                            </button>
+                        </div>
                     </div>
 
                     {/* Topic / Category Filter */}
                     <div style={{ display: 'flex', gap: '10px', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap' }}>
-                        <label style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>Topic:</label>
+                        <label style={{ fontSize: '12px', fontWeight: 500, color: 'var(--text-muted)' }}>Topic:</label>
                         <select
-                            className="input"
-                            style={{ flex: 1, minWidth: '160px', padding: '6px 10px', fontSize: '12px' }}
+                            className="input" style={{ flex: 1, minWidth: '160px', padding: '6px 10px', fontSize: '12px' }}
                             value={selectedCategory}
                             onChange={e => {
                                 const newCat = e.target.value;
@@ -578,13 +607,12 @@ export default function PlaygroundControl() {
 
                     {/* Length Range Selector */}
                     <div style={{ marginBottom: '12px' }}>
-                        <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '6px' }}>LENGTH TARGET</div>
+                        <div style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', marginBottom: '6px' }}>LENGTH TARGET</div>
                         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                             {PARAGRAPH_LENGTHS.map(l => (
                                 <button
                                     key={l.id}
-                                    type="button"
-                                    onClick={() => {
+                                    type="button" onClick={() => {
                                         setSelectedLength(l.id);
                                         shuffleParagraph(undefined, l.id, undefined);
                                     }}
@@ -599,20 +627,19 @@ export default function PlaygroundControl() {
 
                     {/* Paragraph Textarea */}
                     <textarea
-                        className="input"
-                        value={form.paragraph}
+                        className="input" value={form.paragraph}
                         onChange={e => setForm({ ...form, paragraph: e.target.value })}
-                        placeholder={`Click 🎲 Shuffle New or type a custom paragraph...`}
+                        placeholder={`Click  Shuffle New or type a custom paragraph...`}
                         style={{ minHeight: '160px', flex: 1, lineHeight: 1.6, fontSize: '14px', fontFamily: 'var(--font-mono)' }}
                     />
 
                     {/* Live Word & Character Counter Footer */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px', fontSize: '12px', color: 'var(--text-muted)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px', fontSize: '12px', color: 'var(--text-muted)', flexWrap: 'wrap', gap: '8px' }}>
                         <span>
-                            📝 <strong>{countWords(form.paragraph)}</strong> words • <strong>{form.paragraph ? form.paragraph.length : 0}</strong> characters
+                            <strong>{countWords(form.paragraph)}</strong> words • <strong>{form.paragraph ? form.paragraph.length : 0}</strong> characters
                         </span>
-                        <span style={{ fontSize: '11px' }}>
-                            {form.paragraph ? `Est. ~${Math.ceil(countWords(form.paragraph) / 45)} min at 45 WPM` : 'Ready to start'}
+                        <span style={{ fontSize: '11.5px', color: countWords(form.paragraph) >= getTargetWordsForDuration(form.duration) * 0.85 ? 'var(--accent-success)' : 'var(--text-muted)' }}>
+                            Target for {form.duration >= 60 ? `${Math.round(form.duration / 60)} min` : `${form.duration}s`}: ~{getTargetWordsForDuration(form.duration)} words
                         </span>
                     </div>
                 </div>
@@ -622,12 +649,10 @@ export default function PlaygroundControl() {
             {selectedAuditParticipant && (
                 <div style={{
                     position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '20px'
-                }}>
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '20px' }}>
                     <div className="glass-card" style={{ maxWidth: '560px', width: '100%', padding: '28px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                            <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '20px' }}>
-                                🛡️ Anti-Cheat Security Audit
+                            <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '20px' }}> Anti-Cheat Security Audit
                             </h3>
                             <button onClick={() => setSelectedAuditParticipant(null)} className="btn btn-sm btn-secondary"><FiX /></button>
                         </div>
@@ -635,27 +660,26 @@ export default function PlaygroundControl() {
                         <div style={{ marginBottom: '16px', display: 'flex', gap: '16px' }}>
                             <div>
                                 <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Student</div>
-                                <div style={{ fontWeight: 700 }}>{selectedAuditParticipant.name}</div>
+                                <div style={{ fontWeight: 500 }}>{selectedAuditParticipant.name}</div>
                             </div>
                             <div>
                                 <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Risk Score</div>
                                 <div style={{
-                                    fontWeight: 800, fontFamily: 'var(--font-mono)', fontSize: '18px',
-                                    color: (selectedAuditParticipant.antiCheatRiskScore || 0) >= 50 ? '#ef4444' : '#10b981'
-                                }}>
+                                    fontWeight: 600, fontFamily: 'var(--font-mono)', fontSize: '18px',
+                                    color: (selectedAuditParticipant.antiCheatRiskScore || 0) >= 50 ? '#ef4444' : '#10b981' }}>
                                     {selectedAuditParticipant.antiCheatRiskScore || 0}/100 ({selectedAuditParticipant.antiCheatSeverity || 'LOW'})
                                 </div>
                             </div>
                             <div>
                                 <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Review Status</div>
-                                <div style={{ fontWeight: 700, textTransform: 'capitalize' }}>
+                                <div style={{ fontWeight: 500, textTransform: 'capitalize' }}>
                                     {selectedAuditParticipant.reviewStatus || 'auto_cleared'}
                                 </div>
                             </div>
                         </div>
 
                         <div style={{ marginBottom: '20px' }}>
-                            <h4 style={{ fontSize: '13px', fontWeight: 700, marginBottom: '8px' }}>Flagged Events:</h4>
+                            <h4 style={{ fontSize: '13px', fontWeight: 500, marginBottom: '8px' }}>Flagged Events:</h4>
                             {(!selectedAuditParticipant.antiCheatFlags || selectedAuditParticipant.antiCheatFlags.length === 0) ? (
                                 <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>No behavioral anomalies or flags recorded.</p>
                             ) : (
@@ -664,10 +688,9 @@ export default function PlaygroundControl() {
                                         <div key={i} style={{
                                             padding: '8px 12px', borderRadius: '6px', fontSize: '12px',
                                             background: flag.severity === 'CRITICAL' || flag.severity === 'HIGH' ? 'rgba(239,68,68,0.1)' : 'rgba(245,158,11,0.1)',
-                                            border: `1px solid ${flag.severity === 'CRITICAL' || flag.severity === 'HIGH' ? 'rgba(239,68,68,0.3)' : 'rgba(245,158,11,0.3)'}`
-                                        }}>
-                                            <div style={{ fontWeight: 700, display: 'flex', justifyContent: 'space-between' }}>
-                                                <span>🚩 {flag.type}</span>
+                                            border: `1px solid ${flag.severity === 'CRITICAL' || flag.severity === 'HIGH' ? 'rgba(239,68,68,0.3)' : 'rgba(245,158,11,0.3)'}` }}>
+                                            <div style={{ fontWeight: 500, display: 'flex', justifyContent: 'space-between' }}>
+                                                <span> {flag.type}</span>
                                                 <span style={{ fontSize: '10px' }}>{flag.severity}</span>
                                             </div>
                                             <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>{flag.details}</div>
@@ -698,13 +721,11 @@ export default function PlaygroundControl() {
             {/* Active Students (connected to playground) */}
             <div className="glass-card" style={{ marginBottom: '24px' }}>
                 <div style={{
-                    display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px'
-                }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>
-                        👥 Active Students in Playground
+                    display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 500 }}> Active Students in Playground
                     </h3>
                     <span style={{
-                        padding: '4px 12px', borderRadius: 'var(--radius-full)', fontSize: '12px', fontWeight: 700,
+                        padding: '4px 12px', borderRadius: 'var(--radius-full)', fontSize: '12px', fontWeight: 500,
                         background: participants.length > 0 ? 'rgba(5,150,105,0.1)' : 'rgba(107,114,128,0.1)',
                         color: participants.length > 0 ? 'var(--accent-success)' : 'var(--text-muted)',
                         border: `1px solid ${participants.length > 0 ? 'rgba(5,150,105,0.3)' : 'rgba(107,114,128,0.3)'}`,
@@ -726,16 +747,16 @@ export default function PlaygroundControl() {
                                     width: '28px', height: '28px', borderRadius: '50%',
                                     background: 'var(--accent-gradient)', display: 'flex',
                                     alignItems: 'center', justifyContent: 'center',
-                                    fontSize: '12px', fontWeight: 800, color: '#fff', flexShrink: 0,
+                                    fontSize: '12px', fontWeight: 600, color: '#fff', flexShrink: 0,
                                 }}>
                                     {(p.name || '?')[0].toUpperCase()}
                                 </div>
                                 <div>
-                                    <div style={{ fontWeight: 700, fontSize: '13px' }}>{p.name}</div>
+                                    <div style={{ fontWeight: 500, fontSize: '13px' }}>{p.name}</div>
                                     <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>{p.studentId || p.id}</div>
                                 </div>
                                 {p.finished && (
-                                    <span style={{ fontSize: '10px', color: 'var(--accent-success)', fontWeight: 700 }}>✅</span>
+                                    <span style={{ fontSize: '10px', color: 'var(--accent-success)', fontWeight: 500 }}></span>
                                 )}
                             </div>
                         ))}
@@ -747,11 +768,10 @@ export default function PlaygroundControl() {
             <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
                 <div style={{
                     padding: '16px 24px', borderBottom: '1px solid var(--bg-glass-border)',
-                    display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px'
-                }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>
+                    display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 500 }}>
                         <FiRadio style={{ marginRight: '8px' }} /> Live Rankings & Security Audit
-                        {isActive && <span style={{ fontSize: '12px', color: 'var(--accent-success)', fontWeight: 600, marginLeft: '10px' }}>🔴 Live</span>}
+                        {isActive && <span style={{ fontSize: '12px', color: 'var(--accent-success)', fontWeight: 600, marginLeft: '10px' }}>Live</span>}
                     </h3>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                         <button
@@ -767,7 +787,7 @@ export default function PlaygroundControl() {
                 </div>
                 {participants.length === 0 ? (
                     <div className="empty-state" style={{ padding: '40px' }}>
-                        <div className="empty-state-icon">👥</div>
+                        <div className="empty-state-icon"></div>
                         <div className="empty-state-title">No participants yet</div>
                     </div>
                 ) : (
@@ -779,13 +799,12 @@ export default function PlaygroundControl() {
                             <tbody>
                                 {participants.map(p => (
                                     <tr key={p.id} style={{ opacity: p.disqualified ? 0.5 : 1 }}>
-                                        <td style={{ fontWeight: 800 }}>{p.rank}</td>
+                                        <td style={{ fontWeight: 600 }}>{p.rank}</td>
                                         <td>{p.name} {p.disqualified && <span style={{ color: '#ef4444' }}>(DQ)</span>}</td>
                                         <td style={{ fontFamily: 'var(--font-mono)' }}>{p.wpm}</td>
-                                        <td style={{ fontWeight: 700, color: 'var(--rank-gold)' }}>{p.score}</td>
+                                        <td style={{ fontWeight: 500, color: 'var(--rank-gold)' }}>{p.score}</td>
                                         <td>
-                                            <button onClick={() => setSelectedAuditParticipant(p)} className="btn btn-sm"
-                                                style={{ background: (p.antiCheatRiskScore || 0) > 40 ? 'rgba(239,68,68,0.1)' : 'rgba(16,185,129,0.1)', color: (p.antiCheatRiskScore || 0) > 40 ? '#ef4444' : '#10b981' }}>
+                                            <button onClick={() => setSelectedAuditParticipant(p)} className="btn btn-sm" style={{ background: (p.antiCheatRiskScore || 0) > 40 ? 'rgba(239,68,68,0.1)' : 'rgba(16,185,129,0.1)', color: (p.antiCheatRiskScore || 0) > 40 ? '#ef4444' : '#10b981' }}>
                                                 {p.antiCheatSeverity || 'Low'} ({p.antiCheatRiskScore || 0})
                                             </button>
                                         </td>
@@ -808,30 +827,26 @@ export default function PlaygroundControl() {
             {(settings?.status === 'ended' || winnerDeclareMode) && participants.length > 0 && (
                 <div className="glass-card" style={{ marginTop: '24px', border: '2px solid rgba(251,191,36,0.3)', background: 'linear-gradient(180deg, rgba(251,191,36,0.04) 0%, transparent 100%)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
-                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '18px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            🏆 Winner Declaration Panel
-                            <span style={{ padding: '4px 12px', borderRadius: 'var(--radius-full)', fontSize: '11px', fontWeight: 700, background: 'rgba(245,158,11,0.15)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.3)' }}>
-                                Competition Ended
+                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '18px', display: 'flex', alignItems: 'center', gap: '10px' }}> Winner Declaration Panel
+                            <span style={{ padding: '4px 12px', borderRadius: 'var(--radius-full)', fontSize: '11px', fontWeight: 500, background: 'rgba(245,158,11,0.15)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.3)' }}> Competition Ended
                             </span>
                         </h3>
                         <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-                            <label style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-secondary)' }}>📅 Payout Date:</label>
+                            <label style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-secondary)' }}> Payout Date:</label>
                             <input
-                                type="date"
-                                value={payoutDate}
+                                type="date" value={payoutDate}
                                 onChange={e => setPayoutDate(e.target.value)}
-                                className="glass-input"
-                                style={{ padding: '8px 14px', fontSize: '13px', width: '170px' }}
+                                className="glass-input" style={{ padding: '8px 14px', fontSize: '13px', width: '170px' }}
                             />
                         </div>
                     </div>
 
                     {declareMsg && (
                         <div style={{
-                            padding: '12px 18px', borderRadius: 'var(--radius-md)', marginBottom: '16px', fontSize: '14px', fontWeight: 700,
-                            background: declareMsg.startsWith('✅') ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)',
-                            color: declareMsg.startsWith('✅') ? '#10b981' : '#ef4444',
-                            border: `1px solid ${declareMsg.startsWith('✅') ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'}`,
+                            padding: '12px 18px', borderRadius: 'var(--radius-md)', marginBottom: '16px', fontSize: '14px', fontWeight: 500,
+                            background: declareMsg.startsWith('') ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)',
+                            color: declareMsg.startsWith('') ? '#10b981' : '#ef4444',
+                            border: `1px solid ${declareMsg.startsWith('') ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'}`,
                         }}>
                             {declareMsg}
                         </div>
@@ -857,27 +872,27 @@ export default function PlaygroundControl() {
                                     const prizeAmount = i < 3 ? Math.round((form.prize || 0) * [0.5, 0.3, 0.2][i]) : 0;
                                     return (
                                         <tr key={p.id} style={{ background: i < 3 ? `rgba(251,191,36,${0.08 - i * 0.02})` : 'transparent' }}>
-                                            <td style={{ fontWeight: 800, fontSize: '16px' }}>
-                                                {i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`}
+                                            <td style={{ fontWeight: 600, fontSize: '16px' }}>
+                                                {i === 0 ? '#1' : i === 1 ? '#2' : i === 2 ? '#3' : `#${i + 1}`}
                                             </td>
                                             <td>
-                                                <div style={{ fontWeight: 700 }}>{p.name}</div>
+                                                <div style={{ fontWeight: 500 }}>{p.name}</div>
                                                 <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>{p.studentId || p.id}</div>
                                             </td>
-                                            <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--accent-primary)' }}>{p.wpm || 0}</td>
+                                            <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 500, color: 'var(--accent-primary)' }}>{p.wpm || 0}</td>
                                             <td style={{ fontFamily: 'var(--font-mono)' }}>{p.accuracy || 0}%</td>
-                                            <td style={{ fontWeight: 800, color: 'var(--rank-gold)' }}>{p.score || 0}</td>
+                                            <td style={{ fontWeight: 600, color: 'var(--rank-gold)' }}>{p.score || 0}</td>
                                             <td style={{ fontFamily: 'var(--font-mono)', color: '#ef4444' }}>{p.mistakes || 0}</td>
-                                            <td style={{ fontWeight: 800, color: prizeAmount > 0 ? 'var(--accent-success)' : 'var(--text-muted)' }}>
+                                            <td style={{ fontWeight: 600, color: prizeAmount > 0 ? 'var(--accent-success)' : 'var(--text-muted)' }}>
                                                 {prizeAmount > 0 ? `₹${prizeAmount}` : '—'}
                                             </td>
                                             <td>
                                                 <span style={{
-                                                    padding: '3px 10px', borderRadius: 'var(--radius-full)', fontSize: '11px', fontWeight: 700,
+                                                    padding: '3px 10px', borderRadius: 'var(--radius-full)', fontSize: '11px', fontWeight: 500,
                                                     background: p.finished ? 'rgba(16,185,129,0.1)' : 'rgba(245,158,11,0.1)',
                                                     color: p.finished ? '#10b981' : '#f59e0b',
                                                 }}>
-                                                    {p.finished ? '✅ Done' : '⏳ Pending'}
+                                                    {p.finished ? 'Done' : ' Pending'}
                                                 </span>
                                             </td>
                                         </tr>
@@ -891,20 +906,18 @@ export default function PlaygroundControl() {
                     <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', justifyContent: 'center' }}>
                         <button
                             onClick={declareWinners}
-                            disabled={declareProcessing || declareMsg.startsWith('✅')}
-                            className="btn btn-primary"
-                            style={{
-                                padding: '12px 32px', fontSize: '15px', fontWeight: 800,
-                                background: declareMsg.startsWith('✅') ? 'var(--accent-success)' : 'var(--accent-gradient)',
+                            disabled={declareProcessing || declareMsg.startsWith('')}
+                            className="btn btn-primary" style={{
+                                padding: '12px 32px', fontSize: '15px', fontWeight: 600,
+                                background: declareMsg.startsWith('') ? 'var(--accent-success)' : 'var(--accent-gradient)',
                                 opacity: declareProcessing ? 0.6 : 1,
                             }}
                         >
-                            {declareProcessing ? '⏳ Publishing...' : declareMsg.startsWith('✅') ? '✅ Published!' : '🏆 Declare Winners & Publish to Hall of Fame'}
+                            {declareProcessing ? ' Publishing...' : declareMsg.startsWith('') ? 'Published!' : ' Declare Winners & Publish to Hall of Fame'}
                         </button>
                         <button
                             onClick={() => { setWinnerDeclareMode(false); setDeclareMsg(''); resetPlayground(); }}
-                            className="btn btn-secondary"
-                            style={{ padding: '12px 24px' }}
+                            className="btn btn-secondary" style={{ padding: '12px 24px' }}
                         >
                             <FiRefreshCw /> Reset & New Match
                         </button>

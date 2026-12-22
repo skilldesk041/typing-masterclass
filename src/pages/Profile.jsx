@@ -53,7 +53,7 @@ export default function Profile() {
                     {user?.displayName?.[0] || '?'}
                 </div>
                 <div>
-                    <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '28px', fontWeight: 800 }}>
+                    <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '28px', fontWeight: 600 }}>
                         {user?.displayName || 'Typist'}
                     </h1>
                     <p style={{ color: 'var(--text-secondary)', fontSize: '14px' }}>{user?.email}</p>
@@ -88,15 +88,14 @@ export default function Profile() {
             {/* Competition History */}
             <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
                 <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--bg-glass-border)' }}>
-                    <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '20px', fontWeight: 700 }}>
-                        📋 Competition History ({history.length})
+                    <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '20px', fontWeight: 500 }}> Competition History ({history.length})
                     </h2>
                 </div>
                 {loading ? (
                     <div className="empty-state"><div className="empty-state-title">Loading...</div></div>
                 ) : history.length === 0 ? (
                     <div className="empty-state">
-                        <div className="empty-state-icon">📝</div>
+                        <div className="empty-state-icon"></div>
                         <div className="empty-state-title">No competitions yet</div>
                         <div className="empty-state-text">Join a competition to see your history here</div>
                     </div>
@@ -123,9 +122,8 @@ export default function Profile() {
                                     <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--accent-primary)' }}>{h.wpm}</td>
                                     <td style={{
                                         fontFamily: 'var(--font-mono)', fontWeight: 600,
-                                        color: h.accuracy >= 90 ? 'var(--accent-success)' : 'var(--accent-warning)'
-                                    }}>{h.accuracy}%</td>
-                                    <td style={{ fontFamily: 'var(--font-display)', fontWeight: 800, color: 'var(--rank-gold)' }}>{h.score}</td>
+                                        color: h.accuracy >= 90 ? 'var(--accent-success)' : 'var(--accent-warning)' }}>{h.accuracy}%</td>
+                                    <td style={{ fontFamily: 'var(--font-display)', fontWeight: 600, color: 'var(--rank-gold)' }}>{h.score}</td>
                                     <td style={{ color: 'var(--accent-danger)' }}>{h.mistakes || 0}</td>
                                 </tr>
                             ))}

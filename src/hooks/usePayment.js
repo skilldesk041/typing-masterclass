@@ -21,6 +21,8 @@ export default function usePayment(instituteId) {
                             activeGateway: data.activeGateway || null,
                             paymentMode: data.paymentMode || 'test',
                             paymentConfigured: !!data.paymentConfigured,
+                            keyId: data.razorpayKeyId || '',
+                            businessName: data.name || 'Z Typers',
                         });
                     } else {
                         setPaymentConfig(null);
@@ -34,6 +36,8 @@ export default function usePayment(instituteId) {
                             activeGateway: data.activeGateway || 'razorpay',
                             paymentMode: data.paymentMode || 'test',
                             paymentConfigured: !!data.razorpayKey,
+                            keyId: data.razorpayKey || '',
+                            businessName: data.businessName || 'Z Typers',
                         });
                     } else {
                         setPaymentConfig(null);
@@ -84,8 +88,8 @@ export default function usePayment(instituteId) {
             if (!loaded) throw new Error('Failed to load Razorpay SDK');
 
             // 2. Call backend to create Razorpay Order securely
-            let keyId = paymentConfig?.keyId || 'rzp_test_mock';
-            let orderId = `order_${Date.now()}`;
+            let keyId = paymentConfig?.keyId || '';
+            let orderId = '';
             let amountInPaise = Math.round(Number(amount) * 100);
             let currency = 'INR';
 
@@ -107,15 +111,19 @@ export default function usePayment(instituteId) {
 
                 if (orderResult.data) {
                     keyId = orderResult.data.keyId || keyId;
-                    orderId = orderResult.data.orderId || orderId;
+                    orderId = orderResult.data.orderId || '';
                     amountInPaise = orderResult.data.amount || amountInPaise;
                     currency = orderResult.data.currency || currency;
                 }
             } catch (fnErr) {
-                console.warn('Backend order creation offline/dev fallback:', fnErr.message);
-                if (!paymentConfig?.keyId && !import.meta.env.DEV) {
-                    throw new Error(fnErr.message || 'Payment service unavailable');
+                console.warn('Backend order creation unavailable, using admin public key:', fnErr.message);
+                if (!keyId) {
+                    throw new Error('Razorpay Key ID is not configured by the admin. Please contact the administrator.');
                 }
+            }
+
+            if (!keyId) {
+                throw new Error('Razorpay Key ID is missing. Please configure it in Admin Profile → Payment.');
             }
 
             // 3. Open Razorpay Checkout overlay
@@ -126,7 +134,7 @@ export default function usePayment(instituteId) {
                     currency: currency,
                     name: paymentConfig?.businessName || 'Z Typers',
                     description: description || '',
-                    order_id: orderId.startsWith('order_') && !orderId.startsWith('order_fake') ? undefined : orderId,
+                    ...(orderId ? { order_id: orderId } : {}),
                     handler: async (response) => {
                         setProcessing(true);
                         try {

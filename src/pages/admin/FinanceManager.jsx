@@ -102,7 +102,7 @@ export default function FinanceManager() {
                     <div className="modal printable-card" onClick={e => e.stopPropagation()} style={{ maxWidth: '520px', background: '#fff', color: '#0f172a', padding: '30px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #0f172a', paddingBottom: '14px', marginBottom: '16px' }}>
                             <div>
-                                <h2 style={{ fontSize: '20px', fontWeight: 800, margin: 0, color: '#0f172a' }}>{institute?.name || 'Z Typers Academy'}</h2>
+                                <h2 style={{ fontSize: '20px', fontWeight: 600, margin: 0, color: '#0f172a' }}>{institute?.name || 'Z Typers Academy'}</h2>
                                 <p style={{ fontSize: '11px', color: '#64748b', margin: '2px 0 0 0' }}>Official Payment Receipt</p>
                             </div>
                             <button onClick={() => setReceiptTarget(null)} className="no-print btn-icon"><FiX /></button>
@@ -111,11 +111,11 @@ export default function FinanceManager() {
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px', marginBottom: '20px' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                                 <span style={{ color: '#64748b' }}>Receipt Ref:</span>
-                                <span style={{ fontWeight: 700, fontFamily: 'var(--font-mono)' }}>{receiptTarget.receipt || receiptTarget.orderId}</span>
+                                <span style={{ fontWeight: 500, fontFamily: 'var(--font-mono)' }}>{receiptTarget.receipt || receiptTarget.orderId}</span>
                             </div>
                             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                                 <span style={{ color: '#64748b' }}>Payment ID:</span>
-                                <span style={{ fontWeight: 700, fontFamily: 'var(--font-mono)' }}>{receiptTarget.paymentId || '—'}</span>
+                                <span style={{ fontWeight: 500, fontFamily: 'var(--font-mono)' }}>{receiptTarget.paymentId || '—'}</span>
                             </div>
                             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                                 <span style={{ color: '#64748b' }}>Date:</span>
@@ -123,11 +123,11 @@ export default function FinanceManager() {
                             </div>
                             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                                 <span style={{ color: '#64748b' }}>Status:</span>
-                                <span style={{ fontWeight: 800, color: '#16a34a' }}>✓ PAID / VERIFIED</span>
+                                <span style={{ fontWeight: 600, color: '#16a34a' }}>✓ PAID / VERIFIED</span>
                             </div>
                             <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #e2e8f0', paddingTop: '10px' }}>
-                                <span style={{ fontWeight: 800 }}>Total Amount:</span>
-                                <span style={{ fontWeight: 800, fontSize: '18px', color: '#16a34a' }}>₹{receiptTarget.amount}</span>
+                                <span style={{ fontWeight: 600 }}>Total Amount:</span>
+                                <span style={{ fontWeight: 600, fontSize: '18px', color: '#16a34a' }}>₹{receiptTarget.amount}</span>
                             </div>
                         </div>
 
@@ -148,7 +148,7 @@ export default function FinanceManager() {
             </div>
 
             <div className="page-header no-print" style={{ marginBottom: '24px' }}>
-                <h1 className="page-title">💰 Professional Finance, Payments & Reconciliation</h1>
+                <h1 className="page-title"> Professional Finance, Payments & Reconciliation</h1>
                 <p className="page-subtitle">Authoritative payment logs, prize payout lifecycle, and automated reconciliation audit</p>
             </div>
 
@@ -156,18 +156,15 @@ export default function FinanceManager() {
             <div className="no-print" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginBottom: '24px' }}>
                 <div className="glass-card" style={{ padding: '20px', borderTop: '3px solid var(--accent-success)' }}>
                     <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600 }}>Total Distributed Prizes</div>
-                    <div style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--accent-success)', marginTop: '4px' }}>
-                        ₹{totalPrizeDistributed.toLocaleString()}
+                    <div style={{ fontSize: '28px', fontWeight: 600, fontFamily: 'var(--font-mono)', color: 'var(--accent-success)', marginTop: '4px' }}> ₹{totalPrizeDistributed.toLocaleString()}
                     </div>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                        Across {winners.length} awarded winners
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}> Across {winners.length} awarded winners
                     </div>
                 </div>
 
                 <div className="glass-card" style={{ padding: '20px', borderTop: '3px solid var(--accent-primary)' }}>
                     <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600 }}>Enrollment Fee Revenue</div>
-                    <div style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)', marginTop: '4px' }}>
-                        ₹{totalEnrollmentRevenue.toLocaleString()}
+                    <div style={{ fontSize: '28px', fontWeight: 600, fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)', marginTop: '4px' }}> ₹{totalEnrollmentRevenue.toLocaleString()}
                     </div>
                     <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
                         {enrollments.length} total event registrations
@@ -176,7 +173,7 @@ export default function FinanceManager() {
 
                 <div className="glass-card" style={{ padding: '20px', borderTop: reconciliationReport.isClean ? '3px solid var(--accent-success)' : '3px solid var(--accent-danger)' }}>
                     <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600 }}>Reconciliation Status</div>
-                    <div style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: reconciliationReport.isClean ? 'var(--accent-success)' : 'var(--accent-danger)', marginTop: '4px' }}>
+                    <div style={{ fontSize: '28px', fontWeight: 600, fontFamily: 'var(--font-mono)', color: reconciliationReport.isClean ? 'var(--accent-success)' : 'var(--accent-danger)', marginTop: '4px' }}>
                         {reconciliationReport.isClean ? '0 Anomalies' : `${reconciliationReport.anomalyCount} Flagged`}
                     </div>
                     <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
@@ -186,16 +183,16 @@ export default function FinanceManager() {
             </div>
 
             {/* Navigation Tabs */}
-            <div className="no-print" style={{ display: 'flex', gap: '4px', marginBottom: '20px', background: 'var(--bg-glass)', padding: '4px', borderRadius: 'var(--radius-lg)', border: '1px solid var(--bg-glass-border)', flexWrap: 'wrap' }}>
+            <div className="no-print" style={{ display: 'flex', gap: '4px', marginBottom: '20px', background: 'var(--bg-secondary)', padding: '4px', borderRadius: 'var(--radius-lg)', border: '1px solid var(--bg-glass-border)', flexWrap: 'wrap' }}>
                 {[
-                    ['payments', '💳 Payment Records'],
-                    ['prizes', '🏆 Prize Payouts'],
-                    ['reconciliation', `🔍 Reconciliation Audit (${reconciliationReport.anomalyCount})`],
+                    ['payments', ' Payment Records'],
+                    ['prizes', ' Prize Payouts'],
+                    ['reconciliation', ` Reconciliation Audit (${reconciliationReport.anomalyCount})`],
                 ].map(([key, label]) => (
                     <button key={key} onClick={() => setTab(key)}
                         style={{
                             flex: 1, padding: '10px 14px', borderRadius: 'var(--radius-md)', border: 'none', cursor: 'pointer',
-                            fontWeight: 700, fontSize: '12px', transition: 'all 0.2s ease', minWidth: '130px',
+                            fontWeight: 500, fontSize: '12px', transition: 'all 0.2s ease', minWidth: '130px',
                             background: tab === key ? 'var(--accent-gradient)' : 'transparent',
                             color: tab === key ? '#fff' : 'var(--text-secondary)',
                         }}>
@@ -211,10 +208,7 @@ export default function FinanceManager() {
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: '220px' }}>
                             <FiSearch style={{ color: 'var(--text-muted)' }} />
                             <input
-                                type="text"
-                                className="input"
-                                placeholder="Search payment ID or order ID..."
-                                value={search}
+                                type="text" className="input" placeholder="Search payment ID or order ID..." value={search}
                                 onChange={e => setSearch(e.target.value)}
                                 style={{ border: 'none', background: 'transparent' }}
                             />
@@ -236,8 +230,7 @@ export default function FinanceManager() {
                     {loading ? (
                         <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>Loading payments...</div>
                     ) : filteredPayments.length === 0 ? (
-                        <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
-                            No payment records found.
+                        <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}> No payment records found.
                         </div>
                     ) : (
                         <div style={{ overflowX: 'auto' }}>
@@ -258,15 +251,14 @@ export default function FinanceManager() {
                                         return (
                                             <tr key={p.id}>
                                                 <td style={{ fontFamily: 'var(--font-mono)', fontSize: '12px' }}>{p.orderId || p.id}</td>
-                                                <td style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--accent-primary)', fontWeight: 700 }}>
+                                                <td style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--accent-primary)', fontWeight: 500 }}>
                                                     {p.paymentId || '—'}
                                                 </td>
-                                                <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, color: 'var(--accent-success)' }}>
-                                                    ₹{p.amount}
+                                                <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--accent-success)' }}> ₹{p.amount}
                                                 </td>
                                                 <td>
                                                     <span style={{
-                                                        padding: '3px 8px', borderRadius: 'var(--radius-full)', fontSize: '11px', fontWeight: 700,
+                                                        padding: '3px 8px', borderRadius: 'var(--radius-full)', fontSize: '11px', fontWeight: 500,
                                                         background: isPaid ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)',
                                                         color: isPaid ? 'var(--accent-success)' : 'var(--accent-danger)',
                                                     }}>
@@ -297,14 +289,12 @@ export default function FinanceManager() {
             {tab === 'prizes' && (
                 <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
                     <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--bg-glass-border)' }}>
-                        <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '15px', fontWeight: 700 }}>
-                            🏆 Tournament Winner Prize Payout Management
+                        <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '15px', fontWeight: 500 }}> Tournament Winner Prize Payout Management
                         </h3>
                     </div>
 
                     {winners.length === 0 ? (
-                        <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
-                            No awarded winners found yet.
+                        <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}> No awarded winners found yet.
                         </div>
                     ) : (
                         <div style={{ overflowX: 'auto' }}>
@@ -324,15 +314,14 @@ export default function FinanceManager() {
                                         const pStatus = w.paymentStatus || PRIZE_PAYOUT_STATES.PENDING;
                                         return (
                                             <tr key={w.id}>
-                                                <td style={{ fontWeight: 700 }}>{w.studentName || w.name}</td>
+                                                <td style={{ fontWeight: 500 }}>{w.studentName || w.name}</td>
                                                 <td style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--accent-primary)' }}>{w.studentId || '—'}</td>
-                                                <td style={{ fontWeight: 800, color: 'var(--rank-gold)' }}>#{w.rank || 1}</td>
-                                                <td style={{ fontWeight: 800, color: 'var(--accent-success)', fontFamily: 'var(--font-mono)' }}>
-                                                    ₹{w.prize || 0}
+                                                <td style={{ fontWeight: 600, color: 'var(--rank-gold)' }}>#{w.rank || 1}</td>
+                                                <td style={{ fontWeight: 600, color: 'var(--accent-success)', fontFamily: 'var(--font-mono)' }}> ₹{w.prize || 0}
                                                 </td>
                                                 <td>
                                                     <span style={{
-                                                        padding: '3px 8px', borderRadius: 'var(--radius-full)', fontSize: '11px', fontWeight: 700,
+                                                        padding: '3px 8px', borderRadius: 'var(--radius-full)', fontSize: '11px', fontWeight: 500,
                                                         background: pStatus === PRIZE_PAYOUT_STATES.PAID ? 'rgba(16,185,129,0.15)' : 'rgba(245,158,11,0.15)',
                                                         color: pStatus === PRIZE_PAYOUT_STATES.PAID ? 'var(--accent-success)' : 'var(--accent-warning)',
                                                     }}>
@@ -342,13 +331,11 @@ export default function FinanceManager() {
                                                 <td style={{ textAlign: 'right' }}>
                                                     <div style={{ display: 'inline-flex', gap: '6px' }}>
                                                         {pStatus === PRIZE_PAYOUT_STATES.PENDING && (
-                                                            <button onClick={() => handlePrizeStatusChange(w, PRIZE_PAYOUT_STATES.APPROVED)} className="btn btn-sm btn-primary">
-                                                                Approve
+                                                            <button onClick={() => handlePrizeStatusChange(w, PRIZE_PAYOUT_STATES.APPROVED)} className="btn btn-sm btn-primary"> Approve
                                                             </button>
                                                         )}
                                                         {pStatus === PRIZE_PAYOUT_STATES.APPROVED && (
-                                                            <button onClick={() => handlePrizeStatusChange(w, PRIZE_PAYOUT_STATES.PAID)} className="btn btn-sm btn-primary" style={{ background: 'var(--accent-success)' }}>
-                                                                Mark Paid
+                                                            <button onClick={() => handlePrizeStatusChange(w, PRIZE_PAYOUT_STATES.PAID)} className="btn btn-sm btn-primary" style={{ background: 'var(--accent-success)' }}> Mark Paid
                                                             </button>
                                                         )}
                                                     </div>
@@ -366,19 +353,17 @@ export default function FinanceManager() {
             {/* ── 3. RECONCILIATION AUDIT TAB ── */}
             {tab === 'reconciliation' && (
                 <div className="glass-card" style={{ padding: '24px' }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '16px', fontWeight: 800, marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '16px', fontWeight: 600, marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <FiShield style={{ color: 'var(--accent-primary)' }} /> Financial Integrity & Reconciliation Audit
                     </h3>
-                    <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '20px' }}>
-                        Cross-references raw payment gateway records against verified student event enrollments to flag anomalies:
+                    <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '20px' }}> Cross-references raw payment gateway records against verified student event enrollments to flag anomalies:
                     </p>
 
                     {reconciliationReport.isClean ? (
                         <div style={{ padding: '30px', textAlign: 'center', background: 'rgba(16,185,129,0.1)', borderRadius: 'var(--radius-md)', border: '1px solid rgba(16,185,129,0.3)' }}>
-                            <div style={{ fontSize: '32px', marginBottom: '8px' }}>🎉</div>
-                            <div style={{ fontWeight: 800, color: 'var(--accent-success)', fontSize: '16px' }}>100% Financial Reconciliation Matched</div>
-                            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                                All verified payments have matching confirmed enrollments and zero duplicate records.
+                            <div style={{ fontSize: '32px', marginBottom: '8px' }}></div>
+                            <div style={{ fontWeight: 600, color: 'var(--accent-success)', fontSize: '16px' }}>100% Financial Reconciliation Matched</div>
+                            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}> All verified payments have matching confirmed enrollments and zero duplicate records.
                             </div>
                         </div>
                     ) : (
@@ -387,21 +372,18 @@ export default function FinanceManager() {
                                 <div key={idx} style={{
                                     padding: '14px 18px', borderRadius: 'var(--radius-md)', background: 'var(--bg-input)',
                                     border: anom.severity === 'CRITICAL' ? '1px solid var(--accent-danger)' : '1px solid var(--accent-warning)',
-                                    display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px'
-                                }}>
+                                    display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                                     <div>
                                         <span style={{
-                                            padding: '2px 8px', borderRadius: 'var(--radius-full)', fontSize: '10px', fontWeight: 800,
+                                            padding: '2px 8px', borderRadius: 'var(--radius-full)', fontSize: '10px', fontWeight: 600,
                                             background: anom.severity === 'CRITICAL' ? 'rgba(239,68,68,0.2)' : 'rgba(245,158,11,0.2)',
                                             color: anom.severity === 'CRITICAL' ? 'var(--accent-danger)' : 'var(--accent-warning)',
-                                            marginRight: '8px'
-                                        }}>
+                                            marginRight: '8px' }}>
                                             {anom.type}
                                         </span>
                                         <span style={{ fontSize: '13px', fontWeight: 600 }}>{anom.description}</span>
                                     </div>
-                                    <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                                        Ref: {anom.identifier}
+                                    <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}> Ref: {anom.identifier}
                                     </div>
                                 </div>
                             ))}

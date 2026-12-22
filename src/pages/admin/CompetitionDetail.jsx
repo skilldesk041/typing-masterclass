@@ -78,22 +78,20 @@ export default function CompetitionDetail() {
                                 padding: '4px 10px', borderRadius: 'var(--radius-full)',
                                 background: competition.status === 'active' ? 'rgba(239,68,68,0.15)' : competition.status === 'completed' ? 'rgba(16,185,129,0.15)' : 'rgba(59,130,246,0.15)',
                                 color: competition.status === 'active' ? 'var(--accent-danger)' : competition.status === 'completed' ? 'var(--accent-success)' : 'var(--accent-primary)',
-                                fontWeight: 800, fontSize: '11px', textTransform: 'uppercase'
-                            }}>
+                                fontWeight: 600, fontSize: '11px', textTransform: 'uppercase' }}>
                                 {competition.status || 'Upcoming'}
                             </span>
                             {snap?.status === 'locked' && (
-                                <span style={{ padding: '4px 10px', borderRadius: 'var(--radius-full)', background: 'rgba(16,185,129,0.15)', color: 'var(--accent-success)', fontWeight: 800, fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                <span style={{ padding: '4px 10px', borderRadius: 'var(--radius-full)', background: 'rgba(16,185,129,0.15)', color: 'var(--accent-success)', fontWeight: 600, fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px' }}>
                                     <FiLock /> Locked Financials
                                 </span>
                             )}
                         </div>
 
-                        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '26px', fontWeight: 900, margin: 0 }}>
-                            🏆 {competition.title}
+                        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '26px', fontWeight: 600, margin: 0 }}>
+                             {competition.title}
                         </h1>
-                        <p style={{ color: 'var(--text-secondary)', fontSize: '13px', margin: '4px 0 0 0' }}>
-                            Date: {competition.date} • Duration: {competition.duration}s • Difficulty: {competition.difficulty || 'Medium'}
+                        <p style={{ color: 'var(--text-secondary)', fontSize: '13px', margin: '4px 0 0 0' }}> Date: {competition.date} • Duration: {competition.duration}s • Difficulty: {competition.difficulty || 'Medium'}
                         </p>
                     </div>
 
@@ -132,30 +130,27 @@ export default function CompetitionDetail() {
                 <div>
                     <div className="grid-4" style={{ marginBottom: '24px' }}>
                         <div className="glass-card" style={{ padding: '18px' }}>
-                            <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>PARTICIPANTS</div>
-                            <div style={{ fontSize: '24px', fontWeight: 800, fontFamily: 'var(--font-mono)', marginTop: '4px' }}>
+                            <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>PARTICIPANTS</div>
+                            <div style={{ fontSize: '24px', fontWeight: 600, fontFamily: 'var(--font-mono)', marginTop: '4px' }}>
                                 {snap?.participantCount || participants.length || competition.selectedStudentIds?.length || 0}
                             </div>
                         </div>
 
                         <div className="glass-card" style={{ padding: '18px' }}>
-                            <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>ENTRY FEE</div>
-                            <div style={{ fontSize: '24px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)', marginTop: '4px' }}>
-                                ₹{entryFee}
+                            <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>ENTRY FEE</div>
+                            <div style={{ fontSize: '24px', fontWeight: 600, fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)', marginTop: '4px' }}> ₹{entryFee}
                             </div>
                         </div>
 
                         <div className="glass-card" style={{ padding: '18px' }}>
-                            <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>GROSS COLLECTION</div>
-                            <div style={{ fontSize: '24px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: '#38bdf8', marginTop: '4px' }}>
-                                ₹{grossCollection}
+                            <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>GROSS COLLECTION</div>
+                            <div style={{ fontSize: '24px', fontWeight: 600, fontFamily: 'var(--font-mono)', color: '#38bdf8', marginTop: '4px' }}> ₹{grossCollection}
                             </div>
                         </div>
 
                         <div className="glass-card" style={{ padding: '18px' }}>
-                            <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>PRIZE POOL</div>
-                            <div style={{ fontSize: '24px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--accent-success)', marginTop: '4px' }}>
-                                ₹{prizePool}
+                            <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>PRIZE POOL</div>
+                            <div style={{ fontSize: '24px', fontWeight: 600, fontFamily: 'var(--font-mono)', color: 'var(--accent-success)', marginTop: '4px' }}> ₹{prizePool}
                             </div>
                         </div>
                     </div>
@@ -165,28 +160,27 @@ export default function CompetitionDetail() {
             {/* TAB: FINANCE */}
             {activeTab === 'finance' && (
                 <div className="glass-card" style={{ padding: '24px' }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '18px', marginBottom: '18px' }}>
-                        Authorized Financial Snapshot
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '18px', marginBottom: '18px' }}> Authorized Financial Snapshot
                     </h3>
 
                     {snap ? (
                         <div>
                             <div className="grid-3" style={{ gap: '14px', marginBottom: '20px' }}>
                                 <div style={{ padding: '14px', background: 'var(--bg-input)', borderRadius: 'var(--radius-md)' }}>
-                                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>GROSS COLLECTION</div>
-                                    <div style={{ fontSize: '20px', fontWeight: 800, marginTop: '2px' }}>{formatINR(snap.grossCollectionPaise)}</div>
+                                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>GROSS COLLECTION</div>
+                                    <div style={{ fontSize: '20px', fontWeight: 600, marginTop: '2px' }}>{formatINR(snap.grossCollectionPaise)}</div>
                                 </div>
                                 <div style={{ padding: '14px', background: 'var(--bg-input)', borderRadius: 'var(--radius-md)' }}>
-                                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>PLATFORM FEE</div>
-                                    <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--accent-warning)', marginTop: '2px' }}>− {formatINR(snap.platformFeePaise)}</div>
+                                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>PLATFORM FEE</div>
+                                    <div style={{ fontSize: '20px', fontWeight: 600, color: 'var(--accent-warning)', marginTop: '2px' }}>− {formatINR(snap.platformFeePaise)}</div>
                                 </div>
                                 <div style={{ padding: '14px', background: 'var(--bg-input)', borderRadius: 'var(--radius-md)' }}>
-                                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>NET PRIZE POOL</div>
-                                    <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--accent-success)', marginTop: '2px' }}>{formatINR(snap.prizePoolPaise)}</div>
+                                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>NET PRIZE POOL</div>
+                                    <div style={{ fontSize: '20px', fontWeight: 600, color: 'var(--accent-success)', marginTop: '2px' }}>{formatINR(snap.prizePoolPaise)}</div>
                                 </div>
                             </div>
 
-                            <h4 style={{ fontWeight: 800, fontSize: '15px', marginBottom: '10px' }}>Rank Prize Distribution Matrix</h4>
+                            <h4 style={{ fontWeight: 600, fontSize: '15px', marginBottom: '10px' }}>Rank Prize Distribution Matrix</h4>
                             <table className="data-table">
                                 <thead>
                                     <tr>
@@ -198,9 +192,9 @@ export default function CompetitionDetail() {
                                 <tbody>
                                     {snap.distributionRules?.map((d, i) => (
                                         <tr key={i}>
-                                            <td style={{ fontWeight: 700 }}>{d.position}</td>
+                                            <td style={{ fontWeight: 500 }}>{d.position}</td>
                                             <td>{d.percentage}%</td>
-                                            <td style={{ fontWeight: 800, color: 'var(--accent-success)', fontFamily: 'var(--font-mono)' }}>
+                                            <td style={{ fontWeight: 600, color: 'var(--accent-success)', fontFamily: 'var(--font-mono)' }}>
                                                 {formatINR(d.amountPaise)}
                                             </td>
                                         </tr>
@@ -209,8 +203,7 @@ export default function CompetitionDetail() {
                             </table>
                         </div>
                     ) : (
-                        <div style={{ padding: '20px', textAlign: 'center', color: 'var(--text-muted)' }}>
-                            No financial snapshot locked for this tournament yet.
+                        <div style={{ padding: '20px', textAlign: 'center', color: 'var(--text-muted)' }}> No financial snapshot locked for this tournament yet.
                         </div>
                     )}
                 </div>
@@ -220,7 +213,7 @@ export default function CompetitionDetail() {
             {activeTab === 'results' && (
                 <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
                     <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--bg-glass-border)' }}>
-                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '16px' }}>Final Rankings & Prize Allocation</h3>
+                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '16px' }}>Final Rankings & Prize Allocation</h3>
                     </div>
                     <table className="data-table">
                         <thead>
@@ -236,12 +229,12 @@ export default function CompetitionDetail() {
                         <tbody>
                             {participants.map(p => (
                                 <tr key={p.id}>
-                                    <td style={{ fontWeight: 800 }}>{p.rank <= 3 ? ['🥇', '🥈', '🥉'][p.rank - 1] : `#${p.rank}`}</td>
-                                    <td style={{ fontWeight: 700 }}>{p.name}</td>
-                                    <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--accent-primary)' }}>{p.wpm} WPM</td>
+                                    <td style={{ fontWeight: 600 }}>{p.rank <= 3 ? ['#1', '#2', '#3'][p.rank - 1] : `#${p.rank}`}</td>
+                                    <td style={{ fontWeight: 500 }}>{p.name}</td>
+                                    <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 500, color: 'var(--accent-primary)' }}>{p.wpm} WPM</td>
                                     <td style={{ fontFamily: 'var(--font-mono)' }}>{p.accuracy}%</td>
-                                    <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, color: 'var(--rank-gold)' }}>{p.score}</td>
-                                    <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, color: p.prize > 0 ? 'var(--accent-success)' : 'var(--text-muted)' }}>
+                                    <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--rank-gold)' }}>{p.score}</td>
+                                    <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: p.prize > 0 ? 'var(--accent-success)' : 'var(--text-muted)' }}>
                                         {p.prize > 0 ? `₹${p.prize}` : '₹0'}
                                     </td>
                                 </tr>
@@ -254,30 +247,25 @@ export default function CompetitionDetail() {
             {/* TAB: WINNERS */}
             {activeTab === 'winners' && (
                 <div className="glass-card" style={{ padding: '24px' }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '18px', marginBottom: '16px' }}>
-                        Official Hall of Fame Champions ({winners.length})
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '18px', marginBottom: '16px' }}> Official Hall of Fame Champions ({winners.length})
                     </h3>
                     {winners.length === 0 ? (
-                        <div style={{ padding: '30px', textAlign: 'center', color: 'var(--text-muted)' }}>
-                            No winners officially selected or published yet.
+                        <div style={{ padding: '30px', textAlign: 'center', color: 'var(--text-muted)' }}> No winners officially selected or published yet.
                         </div>
                     ) : (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                             {winners.map(w => (
                                 <div key={w.id} style={{
                                     padding: '14px 18px', borderRadius: 'var(--radius-md)', background: 'var(--bg-input)',
-                                    display: 'flex', justifyContent: 'space-between', alignItems: 'center'
-                                }}>
+                                    display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                     <div>
-                                        <div style={{ fontWeight: 800, fontSize: '15px' }}>
-                                            {w.rank === 1 ? '🥇' : w.rank === 2 ? '🥈' : '🥉'} {w.name || w.studentNameSnapshot}
+                                        <div style={{ fontWeight: 600, fontSize: '15px' }}>
+                                            {w.rank === 1 ? '#1' : w.rank === 2 ? '#2' : '#3'} {w.name || w.studentNameSnapshot}
                                         </div>
-                                        <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                                            Cert: <strong>{w.certificateId}</strong> • Status: <strong>{w.winnerStatus}</strong>
+                                        <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}> Cert: <strong>{w.certificateId}</strong> • Status: <strong>{w.winnerStatus}</strong>
                                         </div>
                                     </div>
-                                    <div style={{ fontWeight: 900, color: 'var(--accent-success)', fontSize: '16px', fontFamily: 'var(--font-mono)' }}>
-                                        ₹{w.prize}
+                                    <div style={{ fontWeight: 600, color: 'var(--accent-success)', fontSize: '16px', fontFamily: 'var(--font-mono)' }}> ₹{w.prize}
                                     </div>
                                 </div>
                             ))}
@@ -289,11 +277,9 @@ export default function CompetitionDetail() {
             {/* TAB: PARTICIPANTS */}
             {activeTab === 'participants' && (
                 <div className="glass-card" style={{ padding: '24px' }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '18px', marginBottom: '16px' }}>
-                        Targeted Participants
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '18px', marginBottom: '16px' }}> Targeted Participants
                     </h3>
-                    <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-                        Total selected students for this tournament: <strong>{participants.length || competition.selectedStudentIds?.length || 0}</strong>
+                    <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}> Total selected students for this tournament: <strong>{participants.length || competition.selectedStudentIds?.length || 0}</strong>
                     </p>
                 </div>
             )}

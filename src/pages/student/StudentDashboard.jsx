@@ -6,7 +6,7 @@ import { useStudentAuth } from '../../context/StudentAuthContext';
 import StudentPortalLayout from '../../components/StudentPortalLayout';
 import {
     FiZap, FiTarget, FiAward, FiTrendingUp, FiActivity, FiClock, FiPlay,
-    FiChevronRight, FiCheckCircle, FiDollarSign, FiUsers
+    FiChevronRight, FiCheckCircle, FiDollarSign, FiUsers, FiCalendar
 } from 'react-icons/fi';
 
 export default function StudentDashboard() {
@@ -34,7 +34,7 @@ export default function StudentDashboard() {
                 // 1. Fetch practice sessions
                 const practiceQ = query(
                     collection(db, 'session_logs'),
-                    where('studentId', '==', student.id),
+                    where('studentId', '==', student.studentId || student.id),
                     limit(100)
                 );
                 const practiceSnap = await getDocs(practiceQ);
@@ -119,11 +119,9 @@ export default function StudentDashboard() {
             {/* Top Welcome Header */}
             <div style={{ marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
                 <div>
-                    <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '26px', fontWeight: 800, margin: 0 }}>
-                        Welcome back, {student?.name || 'Speedster'} 👋
+                    <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '24px', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}> Welcome back, {student?.name || 'Student'}
                     </h1>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: '13px', margin: '4px 0 0 0' }}>
-                        Track your typing velocity, enter championship tournaments, and claim prize rewards.
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '13px', margin: '4px 0 0 0' }}> Track your typing velocity, enter championship tournaments, and claim prize rewards.
                     </p>
                 </div>
 
@@ -141,11 +139,10 @@ export default function StudentDashboard() {
                         <span>Current Speed</span>
                         <FiZap style={{ color: 'var(--accent-primary)' }} />
                     </div>
-                    <div style={{ fontSize: '26px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)', marginTop: '6px' }}>
+                    <div style={{ fontSize: '26px', fontWeight: 600, fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)', marginTop: '6px' }}>
                         {stats.currentWpm} <span style={{ fontSize: '13px', fontWeight: 600 }}>WPM</span>
                     </div>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                        Last session rate
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}> Last session rate
                     </div>
                 </div>
 
@@ -154,11 +151,10 @@ export default function StudentDashboard() {
                         <span>Best Velocity</span>
                         <FiAward style={{ color: 'var(--rank-gold)' }} />
                     </div>
-                    <div style={{ fontSize: '26px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--rank-gold)', marginTop: '6px' }}>
+                    <div style={{ fontSize: '26px', fontWeight: 600, fontFamily: 'var(--font-mono)', color: 'var(--rank-gold)', marginTop: '6px' }}>
                         {stats.bestWpm} <span style={{ fontSize: '13px', fontWeight: 600 }}>WPM</span>
                     </div>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                        Personal record
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}> Personal record
                     </div>
                 </div>
 
@@ -167,11 +163,10 @@ export default function StudentDashboard() {
                         <span>Accuracy Rate</span>
                         <FiTarget style={{ color: 'var(--accent-success)' }} />
                     </div>
-                    <div style={{ fontSize: '26px', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--accent-success)', marginTop: '6px' }}>
+                    <div style={{ fontSize: '26px', fontWeight: 600, fontFamily: 'var(--font-mono)', color: 'var(--accent-success)', marginTop: '6px' }}>
                         {stats.avgAccuracy}%
                     </div>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                        Lifetime precision
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}> Lifetime precision
                     </div>
                 </div>
 
@@ -181,14 +176,12 @@ export default function StudentDashboard() {
                         <FiTrendingUp style={{ color: stats.improvementPercent >= 0 ? 'var(--accent-success)' : 'var(--accent-danger)' }} />
                     </div>
                     <div style={{
-                        fontSize: '26px', fontWeight: 800, fontFamily: 'var(--font-mono)',
+                        fontSize: '26px', fontWeight: 600, fontFamily: 'var(--font-mono)',
                         color: stats.improvementPercent >= 0 ? 'var(--accent-success)' : 'var(--accent-danger)',
-                        marginTop: '6px'
-                    }}>
+                        marginTop: '6px' }}>
                         {stats.improvementPercent >= 0 ? `+${stats.improvementPercent}%` : `${stats.improvementPercent}%`}
                     </div>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                        Speed progression rate
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}> Speed progression rate
                     </div>
                 </div>
             </div>
@@ -197,11 +190,10 @@ export default function StudentDashboard() {
             {upcomingEvents.length > 0 && (
                 <div className="glass-card" style={{ padding: '20px', marginBottom: '20px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                        <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '16px', fontWeight: 800, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '16px', fontWeight: 600, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
                             <FiAward style={{ color: 'var(--rank-gold)' }} /> Featured Tournaments & Prize Pools
                         </h3>
-                        <Link to="/events" style={{ fontSize: '12px', color: 'var(--accent-primary)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                            All Events <FiChevronRight />
+                        <Link to="/events" style={{ fontSize: '12px', color: 'var(--accent-primary)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}> All Events <FiChevronRight />
                         </Link>
                     </div>
 
@@ -209,28 +201,24 @@ export default function StudentDashboard() {
                         {upcomingEvents.map(ev => (
                             <div key={ev.id} style={{
                                 padding: '16px', borderRadius: 'var(--radius-md)', background: 'var(--bg-input)',
-                                border: '1px solid var(--bg-glass-border)', display: 'flex', flexDirection: 'column', gap: '8px'
-                            }}>
+                                border: '1px solid var(--bg-glass-border)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                                    <h4 style={{ fontWeight: 800, fontSize: '15px', margin: 0 }}>{ev.title}</h4>
+                                    <h4 style={{ fontWeight: 600, fontSize: '15px', margin: 0 }}>{ev.title}</h4>
                                     {ev.prize > 0 && (
                                         <span style={{
                                             padding: '2px 8px', borderRadius: 'var(--radius-full)', background: 'rgba(251,191,36,0.15)',
-                                            color: 'var(--rank-gold)', fontWeight: 800, fontSize: '11px'
-                                        }}>
-                                            ₹{ev.prize} Pool
+                                            color: 'var(--rank-gold)', fontWeight: 600, fontSize: '11px' }}> ₹{ev.prize} Pool
                                         </span>
                                     )}
                                 </div>
 
-                                <div style={{ fontSize: '12px', color: 'var(--text-secondary)', display: 'flex', gap: '12px' }}>
-                                    <span>📅 {ev.eventDate}</span>
-                                    <span>🎟️ {ev.entryFee > 0 ? `₹${ev.entryFee}` : 'Free'}</span>
-                                    <span>👥 {ev.currentParticipants || 0} Joined</span>
+                                <div style={{ fontSize: '12px', color: 'var(--text-secondary)', display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
+                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}><FiCalendar size={12} /> {ev.eventDate}</span>
+                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}><FiDollarSign size={12} /> {ev.entryFee > 0 ? `₹${ev.entryFee}` : 'Free'}</span>
+                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}><FiUsers size={12} /> {ev.currentParticipants || 0} Joined</span>
                                 </div>
 
-                                <Link to="/events" className="btn btn-sm btn-primary" style={{ marginTop: '8px', justifyContent: 'center' }}>
-                                    View Tournament & Prizes
+                                <Link to="/events" className="btn btn-sm btn-primary" style={{ marginTop: '8px', justifyContent: 'center' }}> View Tournament & Prizes
                                 </Link>
                             </div>
                         ))}
@@ -241,44 +229,41 @@ export default function StudentDashboard() {
             {/* Middle Section: Quick Actions & Overview Cards */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px', marginBottom: '20px' }}>
                 <div className="glass-card" style={{ padding: '20px' }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '16px', fontWeight: 700, marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '16px', fontWeight: 500, marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <FiActivity style={{ color: 'var(--accent-primary)' }} /> Performance Summary
                     </h3>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--bg-glass-border)' }}>
                             <span style={{ color: 'var(--text-secondary)' }}>Average Typing Speed</span>
-                            <span style={{ fontWeight: 700, fontFamily: 'var(--font-mono)' }}>{stats.avgWpm} WPM</span>
+                            <span style={{ fontWeight: 500, fontFamily: 'var(--font-mono)' }}>{stats.avgWpm} WPM</span>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--bg-glass-border)' }}>
                             <span style={{ color: 'var(--text-secondary)' }}>Best Final Score</span>
-                            <span style={{ fontWeight: 700, fontFamily: 'var(--font-mono)', color: 'var(--rank-gold)' }}>{stats.bestScore}</span>
+                            <span style={{ fontWeight: 500, fontFamily: 'var(--font-mono)', color: 'var(--rank-gold)' }}>{stats.bestScore}</span>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--bg-glass-border)' }}>
                             <span style={{ color: 'var(--text-secondary)' }}>Total Practice Tests</span>
-                            <span style={{ fontWeight: 700 }}>{stats.totalPractice}</span>
+                            <span style={{ fontWeight: 500 }}>{stats.totalPractice}</span>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0' }}>
                             <span style={{ color: 'var(--text-secondary)' }}>Tournaments Entered</span>
-                            <span style={{ fontWeight: 700 }}>{stats.totalCompetitions}</span>
+                            <span style={{ fontWeight: 500 }}>{stats.totalCompetitions}</span>
                         </div>
                     </div>
                 </div>
 
                 <div className="glass-card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                     <div>
-                        <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '16px', fontWeight: 700, marginBottom: '8px' }}>
-                            🚀 Ready to Practice?
+                        <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '16px', fontWeight: 500, marginBottom: '8px' }}> Ready to Practice?
                         </h3>
-                        <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: '16px' }}>
-                            Sharpen your typing speed, test different difficulty paragraphs, and track your daily consistency.
+                        <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: '16px' }}> Sharpen your typing speed, test different difficulty paragraphs, and track your daily consistency.
                         </p>
                     </div>
                     <div style={{ display: 'flex', gap: '10px' }}>
                         <Link to="/practice" className="btn btn-primary" style={{ flex: 1, justifyContent: 'center' }}>
                             <FiPlay /> Solo Practice
                         </Link>
-                        <Link to="/playground" className="btn btn-secondary" style={{ flex: 1, justifyContent: 'center' }}>
-                            🎮 Live Match
+                        <Link to="/playground" className="btn btn-secondary" style={{ flex: 1, justifyContent: 'center' }}> Live Match
                         </Link>
                     </div>
                 </div>
@@ -288,21 +273,17 @@ export default function StudentDashboard() {
             <div className="glass-card" style={{ padding: 0, overflow: 'hidden' }}>
                 <div style={{
                     padding: '16px 20px', borderBottom: '1px solid var(--bg-glass-border)',
-                    display: 'flex', justifyContent: 'space-between', alignItems: 'center'
-                }}>
-                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '15px', fontWeight: 700 }}>
-                        🕒 Recent Typing Sessions
+                    display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '15px', fontWeight: 500 }}> Recent Typing Sessions
                     </h3>
-                    <Link to="/student/practice-history" style={{ fontSize: '12px', color: 'var(--accent-primary)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                        View All <FiChevronRight />
+                    <Link to="/student/practice-history" style={{ fontSize: '12px', color: 'var(--accent-primary)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}> View All <FiChevronRight />
                     </Link>
                 </div>
 
                 {dataLoading ? (
                     <div style={{ padding: '30px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>Loading session data...</div>
                 ) : recentResults.length === 0 ? (
-                    <div style={{ padding: '30px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
-                        No practice sessions recorded yet. Complete a practice session to see your progress here!
+                    <div style={{ padding: '30px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}> No practice sessions recorded yet. Complete a practice session to see your progress here!
                     </div>
                 ) : (
                     <div style={{ overflowX: 'auto' }}>
@@ -322,16 +303,15 @@ export default function StudentDashboard() {
                                         <td style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
                                             {r.completedAt ? new Date(r.completedAt).toLocaleDateString() : 'Recent'}
                                         </td>
-                                        <td style={{ fontWeight: 700, fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)' }}>
+                                        <td style={{ fontWeight: 500, fontFamily: 'var(--font-mono)', color: 'var(--accent-primary)' }}>
                                             {r.wpm} WPM
                                         </td>
                                         <td style={{
                                             fontFamily: 'var(--font-mono)',
-                                            color: (r.accuracy || 0) >= 90 ? 'var(--accent-success)' : 'var(--accent-warning)'
-                                        }}>
+                                            color: (r.accuracy || 0) >= 90 ? 'var(--accent-success)' : 'var(--accent-warning)' }}>
                                             {r.accuracy}%
                                         </td>
-                                        <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--rank-gold)' }}>
+                                        <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 500, color: 'var(--rank-gold)' }}>
                                             {r.score || Math.round(((r.wpm || 0) * (r.accuracy || 100)) / 100)}
                                         </td>
                                         <td style={{ color: 'var(--accent-danger)' }}>
