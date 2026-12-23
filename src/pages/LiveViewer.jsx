@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import { collection, onSnapshot, doc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import {
@@ -8,11 +8,14 @@ import {
   FiCheck, FiBarChart2, FiMessageCircle, FiPlay, FiType,
   FiCalendar, FiGlobe, FiRadio, FiInfo, FiTrendingUp
 } from 'react-icons/fi';
-import { isParticipantStale, calculateAuthoritativeTimer } from '../lib/serverTimer';
+import { useCompetitionClock } from '../hooks/useCompetitionClock';
+import { isParticipantStale, calculateAuthoritativeTimer, classifyParticipantPresence, CONNECTION_STALE_MS } from '../lib/serverTimer';
+import { compareParticipantsOverall } from '../lib/ranking';
 import Seo from '../components/Seo';
 import Avatar from '../components/Avatar';
 
 export default function LiveViewer() {
+  const { compId } = useParams();
   const [settings, setSettings] = useState(null);
   const [liveParticipants, setLiveParticipants] = useState([]);
   const [timeRemaining, setTimeRemaining] = useState(0);
@@ -28,11 +31,18 @@ export default function LiveViewer() {
   const [rankTab, setRankTab] = useState('overall'); // 'overall' | 'speed' | 'accuracy' | 'typed'
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'active' | 'completed' | 'offline'
 
-  const frozenParticipantsRef = useRef([]);
+  const { now: serverNow, ready: clockReady } = useCompetitionClock(compId || 'playground', settings?.status);
+  const [presenceTime, setPresenceTime] = useState(null);
 
   useEffect(() => {
-    const unsub = onSnapshot(doc(db, 'settings', 'playground'), (snap) => {
-      setSettings(snap.exists() ? snap.data() : null);
+    const ref = compId ? doc(db, 'competitions', compId) : doc(db, 'settings', 'playground');
+    const unsub = onSnapshot(ref, (snap) => {
+      const data = snap.data();
+      setSettings(data && compId ? {
+        ...data,
+        startedAt: data.startTime,
+        status: data.status === 'completed' ? 'ended' : data.status,
+      } : data || null);
       setLoading(false);
     }, (err) => {
       console.error('Settings listener err:', err);
@@ -40,26 +50,35 @@ export default function LiveViewer() {
       setLoading(false);
     });
     return () => unsub();
-  }, []);
+  }, [compId]);
 
   useEffect(() => {
-    const unsub = onSnapshot(collection(db, 'playground_participants'), (snap) => {
-      const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const ref = compId ? collection(db, 'competitions', compId, 'participants') : collection(db, 'playground_participants');
+    const unsub = onSnapshot(ref, (snap) => {
+      const docs = snap.docs.map(d => {
+        const data = d.data();
+        return { ...data, id: d.id, updatedAt: data.updatedAt || data.lastUpdate || data.completedAt };
+      });
       setLiveParticipants(docs);
       setLastSyncTime(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
       setConnectionStatus('connected');
-      if (docs.length > 0) frozenParticipantsRef.current = docs;
     }, (err) => {
       console.error('Participants listener error:', err);
       setConnectionStatus('disconnected');
     });
     return () => unsub();
-  }, []);
+  }, [compId]);
 
   useEffect(() => {
     const updateTimer = () => {
+      if (!clockReady) return;
+      const timestamp = serverNow();
+      setPresenceTime(timestamp);
       if (settings?.startedAt && settings?.duration && settings?.status === 'active') {
-        setTimeRemaining(calculateAuthoritativeTimer(settings.startedAt, settings.duration).timeLeft);
+        const fixedDeadline = settings.endsAt?.toMillis?.();
+        setTimeRemaining(Number.isFinite(fixedDeadline)
+          ? Math.max(0, Math.ceil((fixedDeadline - timestamp) / 1000))
+          : calculateAuthoritativeTimer(settings.startedAt, settings.duration, timestamp).timeLeft);
       } else if (settings?.status === 'ended') {
         setTimeRemaining(0);
       } else {
@@ -69,7 +88,7 @@ export default function LiveViewer() {
     updateTimer();
     const timer = setInterval(updateTimer, 1000);
     return () => clearInterval(timer);
-  }, [settings?.startedAt, settings?.duration, settings?.status]);
+  }, [settings?.startedAt, settings?.duration, settings?.status, settings?.endsAt, clockReady, serverNow]);
 
   const toggleFullscreen = useCallback(() => {
     if (!document.fullscreenElement) {
@@ -82,8 +101,11 @@ export default function LiveViewer() {
   const totalChars = settings?.paragraph ? settings.paragraph.length : 0;
   const totalWords = settings?.paragraph ? settings.paragraph.trim().split(/\s+/).filter(Boolean).length : 0;
 
+  const roundStartedAt = settings?.roundStartedAt;
   const rankedParticipants = useMemo(() => {
-    const source = liveParticipants.length > 0 ? liveParticipants : frozenParticipantsRef.current;
+    const source = liveParticipants.filter(participant =>
+      !roundStartedAt || participant.roundStartedAt === roundStartedAt
+    );
     return [...source]
       .sort((a, b) => {
         if (rankTab === 'speed') {
@@ -96,31 +118,25 @@ export default function LiveViewer() {
           const d = (Number(b.totalTyped) || Number(b.correctChars) || 0) - (Number(a.totalTyped) || Number(a.correctChars) || 0);
           if (d !== 0) return d;
         }
-        // Overall / tiebreaker: score -> wpm -> accuracy -> correctChars
-        const s = (Number(b.score) || 0) - (Number(a.score) || 0);
-        if (s !== 0) return s;
-        const w = (Number(b.wpm) || 0) - (Number(a.wpm) || 0);
-        if (w !== 0) return w;
-        const acc = (Number(b.accuracy) || 0) - (Number(a.accuracy) || 0);
-        if (acc !== 0) return acc;
-        return (Number(b.correctChars) || 0) - (Number(a.correctChars) || 0);
+        // Overall / tiebreaker: unified ranking engine
+        return compareParticipantsOverall(a, b);
       })
       .map((p, idx) => ({ ...p, authoritativeRank: idx + 1 }));
-  }, [liveParticipants, rankTab]);
+  }, [liveParticipants, rankTab, roundStartedAt]);
 
   const displayTable = useMemo(() => {
     return rankedParticipants.filter(p => {
       if (statusFilter === 'all') return true;
-      const stale = isParticipantStale(p.updatedAt);
+      const stale = isParticipantStale(p.updatedAt, CONNECTION_STALE_MS, presenceTime ?? 0);
       if (statusFilter === 'active') return !p.finished && !stale;
       if (statusFilter === 'completed') return !!p.finished;
       if (statusFilter === 'offline') return !p.finished && stale;
       return true;
     });
-  }, [rankedParticipants, statusFilter]);
+  }, [rankedParticipants, statusFilter, presenceTime]);
 
   const totalJoined = rankedParticipants.length;
-  const activeOnlineCount = rankedParticipants.filter(p => !p.finished && !isParticipantStale(p.updatedAt)).length;
+  const activeOnlineCount = rankedParticipants.filter(p => !p.finished && !isParticipantStale(p.updatedAt, CONNECTION_STALE_MS, presenceTime ?? 0)).length;
   const topSpeed = totalJoined > 0 ? Math.max(...rankedParticipants.map(p => Number(p.wpm) || 0)) : 0;
   const bestAccuracy = totalJoined > 0 ? Math.max(...rankedParticipants.map(p => Number(p.accuracy) || 0)) : 0;
   const avgTyped = totalJoined > 0
@@ -468,19 +484,23 @@ export default function LiveViewer() {
                     <th>Typed</th>
                     <th>Speed</th>
                     <th>Accuracy</th>
-                    <th>Status</th>
+                    <th>Remaining Time</th>
+                    <th>Connection</th>
+                    <th>Activity</th>
                   </tr>
                 </thead>
                 <tbody>
                   {displayTable.map(p => {
-                    const stale = isParticipantStale(p.updatedAt);
+                    const presence = classifyParticipantPresence(p, presenceTime ?? NaN);
                     const pct = Math.min(100, Math.round(p.progress || 0));
                     const typed = Number(p.totalTyped) || Number(p.correctChars) || 0;
-                    const badge = p.finished
-                      ? { label: 'Completed', color: 'var(--accent-primary)', bg: 'rgba(37,99,235,0.1)' }
-                      : stale
-                        ? { label: 'Offline', color: 'var(--text-muted)', bg: 'var(--bg-input)' }
-                        : { label: 'Typing...', color: 'var(--accent-success)', bg: 'rgba(5,150,105,0.12)' };
+                    const badge = presence.activity === 'Finished'
+                      ? { label: 'Finished', color: 'var(--accent-primary)', bg: 'rgba(37,99,235,0.1)' }
+                      : presence.activity === 'Typing'
+                        ? { label: 'Typing', color: 'var(--accent-success)', bg: 'rgba(5,150,105,0.12)' }
+                        : presence.activity === 'Disconnected'
+                          ? { label: 'Disconnected', color: 'var(--accent-danger)', bg: 'rgba(239,68,68,0.1)' }
+                          : { label: presence.activity, color: 'var(--text-muted)', bg: 'var(--bg-input)' };
 
                     return (
                       <tr key={p.id} onClick={() => setSelectedStudent(p)} style={{ cursor: 'pointer' }}>
@@ -522,6 +542,8 @@ export default function LiveViewer() {
                             {p.accuracy || 0}%
                           </span>
                         </td>
+                        <td>{p.finished || isEnded ? '0:00' : clockReady && isLive ? `${mins}:${secs}` : '—'}</td>
+                        <td>{clockReady ? presence.connection : 'Unknown'}</td>
                         <td>
                           <span style={{
                             display: 'inline-flex', alignItems: 'center', gap: '5px',

@@ -1,4 +1,5 @@
 const { onCall, HttpsError, onRequest } = require("firebase-functions/v2/https");
+const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { initializeApp } = require("firebase-admin/app");
 const { getAuth } = require("firebase-admin/auth");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
@@ -1108,6 +1109,7 @@ exports.submitPlaygroundResult = onCall({ region: "asia-south1", cors: true }, a
     const {
         studentId,
         deviceToken,
+        roundStartedAt,
         keystrokes,
         correctCharsClaim,
         totalTypedClaim,
@@ -1115,8 +1117,12 @@ exports.submitPlaygroundResult = onCall({ region: "asia-south1", cors: true }, a
         backspaceCountClaim,
     } = request.data || {};
 
-    if (!studentId) {
+    if (typeof studentId !== "string" || !studentId || studentId.includes("/")) {
         throw new HttpsError("invalid-argument", "studentId is required");
+    }
+
+    if (request.auth?.uid !== "student_" + studentId || !deviceToken) {
+        throw new HttpsError("permission-denied", "Sign in with your active student session.");
     }
 
     // 1. Verify student identity and active session
@@ -1140,6 +1146,11 @@ exports.submitPlaygroundResult = onCall({ region: "asia-south1", cors: true }, a
     const startedAtMs = settings.startedAt ? new Date(settings.startedAt).getTime() : Date.now() - (totalDuration * 1000);
 
     const now = Date.now();
+    if (settings.roundStartedAt && (roundStartedAt !== settings.roundStartedAt || now < startedAtMs ||
+        now > Date.parse(settings.endsAt) + 15000 || !Array.isArray(keystrokes) ||
+        !keystrokes.length || keystrokes.length > 20000)) {
+        throw new HttpsError("failed-precondition", "This round is not accepting this result.");
+    }
     const elapsedSeconds = Math.min(totalDuration, Math.max(0.1, (now - startedAtMs) / 1000));
 
     // 3. Server Authoritative Validation & Anti-Cheat 2.0 Assessment
@@ -1240,6 +1251,7 @@ exports.submitPlaygroundResult = onCall({ region: "asia-south1", cors: true }, a
     else if (finalRiskScore >= 25) severity = "MEDIUM";
 
     const authoritativeResult = {
+        roundStartedAt: settings.roundStartedAt || null,
         name: sessionData.studentName || "Student",
         studentId: sessionData.studentId || studentId,
         instituteId: sessionData.instituteId || "",
@@ -1263,11 +1275,24 @@ exports.submitPlaygroundResult = onCall({ region: "asia-south1", cors: true }, a
     };
 
     // 4. Save to playground_participants
-    await db.collection("playground_participants").doc(studentId).set(authoritativeResult, { merge: true });
+    const participantRef = db.collection("playground_participants").doc(studentId);
+    const savedResult = await db.runTransaction(async transaction => {
+        const [currentRound, previous] = await Promise.all([
+            transaction.get(settingsSnap.ref),
+            transaction.get(participantRef),
+        ]);
+        if (currentRound.data()?.startedAt !== settings.startedAt) {
+            throw new HttpsError("failed-precondition", "The round changed before the result was saved.");
+        }
+        if (settings.roundStartedAt && previous.data()?.roundStartedAt === settings.roundStartedAt &&
+            previous.data()?.serverVerified === true) return previous.data();
+        transaction.set(participantRef, authoritativeResult, { merge: true });
+        return authoritativeResult;
+    });
 
     return {
         success: true,
-        verifiedResult: authoritativeResult,
+        verifiedResult: savedResult,
     };
 });
 
@@ -1293,6 +1318,11 @@ exports.submitCompetitionResult = onCall({ region: "asia-south1", cors: true }, 
     const duration = Number(competition.duration);
     if (!Number.isFinite(startedAtMs) || !Number.isFinite(duration) || duration <= 0) {
         throw new HttpsError("failed-precondition", "Competition timing is unavailable.");
+    }
+    const endsAt = competition.endsAt?.toMillis?.() ?? (startedAtMs + duration * 1000);
+    const receivedAt = Date.now();
+    if (receivedAt < startedAtMs || receivedAt > endsAt + 15000) {
+        throw new HttpsError("failed-precondition", "This competition is outside its submission window.");
     }
     const paragraph = typeof competition.paragraph === "string" ? competition.paragraph : "";
     if (!paragraph) throw new HttpsError("failed-precondition", "Competition passage is unavailable.");
@@ -1320,15 +1350,26 @@ exports.submitCompetitionResult = onCall({ region: "asia-south1", cors: true }, 
         serverVerified: true,
     };
 
-    await db.runTransaction(async transaction => {
+    const savedResult = await db.runTransaction(async transaction => {
         const currentCompetition = await transaction.get(competitionRef);
         if (!currentCompetition.exists || !["active", "ended"].includes(currentCompetition.data().status) ||
             currentCompetition.data().eventId !== competition.eventId) {
             throw new HttpsError("failed-precondition", "Competition state changed before results were saved.");
         }
+        const previous = await transaction.get(participantRef);
+        if (previous.data()?.serverVerified === true) return previous.data();
         transaction.set(participantRef, result, { merge: true });
+        return result;
     });
-    return { success: true, wpm, accuracy, score, progress: result.progress, finished: true, serverVerified: true };
+    return {
+        success: true,
+        wpm: savedResult.wpm,
+        accuracy: savedResult.accuracy,
+        score: savedResult.score,
+        progress: savedResult.progress,
+        finished: true,
+        serverVerified: true,
+    };
 });
 
 exports.reviewParticipantAntiCheat = onCall({ region: "asia-south1", cors: true }, async (request) => {
@@ -1588,4 +1629,144 @@ exports.registerForEvent = onCall({ region: "asia-south1", cors: true }, async (
         return { registrationId, status, eventTitle: current.title || event.title || "Event" };
     });
     return result;
+});
+
+exports.getCompetitionClock = onCall({ region: "asia-south1" }, () => ({ serverTimeMs: Date.now() }));
+
+exports.startPlaygroundRound = onCall({ region: "asia-south1" }, async request => {
+    if (!["admin", "superadmin"].includes(request.auth?.token.role)) {
+        throw new HttpsError("permission-denied", "Only administrators can start a round.");
+    }
+    const { paragraph, duration, delaySeconds, selectedStudentIds, backspaceEnabled, difficulty, prize, batchId } = request.data || {};
+    if (typeof paragraph !== "string" || !paragraph.trim() || paragraph.length > 25000 ||
+        !Number.isInteger(duration) || duration < 1 || duration > 7200 ||
+        !Number.isInteger(delaySeconds) || delaySeconds < 0 || delaySeconds > 120 ||
+        !Array.isArray(selectedStudentIds) || selectedStudentIds.length > 1000 ||
+        selectedStudentIds.some(id => typeof id !== "string" || id.length > 1500)) {
+        throw new HttpsError("invalid-argument", "Invalid round settings.");
+    }
+    const ref = db.collection("settings").doc("playground");
+    return db.runTransaction(async transaction => {
+        const snapshot = await transaction.get(ref);
+        const current = snapshot.data() || {};
+        if (current.roundStartedAt && !current.finalizedAt && ["active", "ended"].includes(current.status)) {
+            throw new HttpsError("failed-precondition", "Wait for the previous round to finalize.");
+        }
+        const now = Date.now();
+        const previousEndRaw = current.endsAt?.toMillis?.() ?? Date.parse(current.endsAt);
+        const previousStartRaw = current.startedAt?.toMillis?.() ?? Date.parse(current.startedAt);
+        const previousEnd = Number.isFinite(previousEndRaw)
+            ? previousEndRaw
+            : (Number.isFinite(previousStartRaw) ? previousStartRaw + Number(current.duration || 0) * 1000 : NaN);
+        if (current.status === "active" && Number.isFinite(previousEnd) && previousEnd > now) {
+            throw new HttpsError("failed-precondition", "A round is already running.");
+        }
+        const start = now + delaySeconds * 1000;
+        const startedAt = new Date(start).toISOString();
+        const endsAt = new Date(start + duration * 1000).toISOString();
+        transaction.set(ref, {
+            paragraph, duration, selectedStudentIds, startedAt, endsAt,
+            instituteId: request.auth.token.instituteId || null,
+            finalizedAt: null,
+            roundStartedAt: startedAt,
+            startDeadlineAt: new Date(start),
+            endDeadlineAt: new Date(start + duration * 1000),
+            status: "active",
+            countdownSeconds: delaySeconds,
+            countdownStartedAt: new Date(now).toISOString(),
+            backspaceEnabled: backspaceEnabled !== false,
+            difficulty: typeof difficulty === "string" ? difficulty : "medium",
+            prize: Number.isFinite(prize) ? prize : 0,
+            batchId: typeof batchId === "string" ? batchId : "",
+        });
+        return { startedAt, endsAt };
+    });
+});
+
+function rankVerifiedResults(docs) {
+    return docs
+        .filter(doc => doc.data().serverVerified === true)
+        .map(doc => {
+            const result = doc.data();
+            return {
+                id: doc.id, name: result.name, wpm: result.wpm, accuracy: result.accuracy,
+                score: result.score, totalTyped: result.totalTyped ?? result.totalKeystrokes ?? 0, mistakes: result.mistakes ?? 0,
+                progress: result.progress, finished: true, finishedAt: result.finishedAt,
+            };
+        })
+        .sort((a, b) =>
+            (Number(b.score) || 0) - (Number(a.score) || 0) ||
+            (Number(b.accuracy) || 0) - (Number(a.accuracy) || 0) ||
+            (Number(a.mistakes) || 0) - (Number(b.mistakes) || 0) ||
+            (Number(b.wpm) || 0) - (Number(a.wpm) || 0) ||
+            String(a.id || "").localeCompare(String(b.id || "")))
+        .map((result, index) => ({ ...result, rank: index + 1 }));
+}
+
+exports.finalizeExpiredPlayground = onSchedule({ schedule: "every 1 minutes", region: "asia-south1" }, async () => {
+    const settingsRef = db.collection("settings").doc("playground");
+    await db.runTransaction(async transaction => {
+        const settings = (await transaction.get(settingsRef)).data();
+        if (!settings?.roundStartedAt || settings.finalizedAt || !["active", "ended"].includes(settings.status) ||
+            !Number.isFinite(Date.parse(settings.endsAt)) || Date.now() < Date.parse(settings.endsAt) + 15000) return;
+
+        const historyRef = db.collection("competition_history").doc("playground_" + settings.roundStartedAt);
+        const history = await transaction.get(historyRef);
+        const results = await transaction.get(db.collection("playground_participants").where("roundStartedAt", "==", settings.roundStartedAt));
+        if (!history.exists) {
+            const standings = rankVerifiedResults(results.docs);
+            transaction.create(historyRef, {
+                source: "playground",
+                instituteId: settings.instituteId || null,
+                batchId: settings.batchId || "",
+                startedAt: settings.startedAt,
+                endedAt: settings.endsAt,
+                finalizedAt: FieldValue.serverTimestamp(),
+                duration: settings.duration,
+                participants: standings,
+                winnerDeclared: false,
+            });
+        }
+        transaction.update(settingsRef, { status: "ended", finalizedAt: FieldValue.serverTimestamp() });
+    });
+});
+
+exports.finalizeExpiredEvents = onSchedule({ schedule: "every 1 minutes", region: "asia-south1" }, async () => {
+    const candidates = await db.collection("competitions")
+        .where("status", "in", ["active", "ended"]).get();
+    for (const candidate of candidates.docs) {
+        const candidateData = candidate.data();
+        if (!candidateData.eventId || candidateData.finalizedAt) continue;
+        await db.runTransaction(async transaction => {
+            const snapshot = await transaction.get(candidate.ref);
+            const competition = snapshot.data();
+            if (!competition?.eventId || competition.finalizedAt || !["active", "ended"].includes(competition.status)) return;
+            const start = competition.startTime?.toMillis?.() ?? Date.parse(competition.startTime);
+            const duration = Number(competition.duration);
+            if (!Number.isFinite(start) || !Number.isFinite(duration) || duration <= 0) return;
+            const deadline = competition.endsAt?.toMillis?.() ?? (start + duration * 1000);
+            if (Date.now() < deadline + 15000) return;
+            const eventRef = db.collection("events").doc(competition.eventId);
+            const historyRef = db.collection("competition_history").doc("event_" + candidate.id);
+            const [event, history, participants] = await Promise.all([
+                transaction.get(eventRef),
+                transaction.get(historyRef),
+                transaction.get(candidate.ref.collection("participants")),
+            ]);
+            if (!history.exists) {
+                transaction.create(historyRef, {
+                    source: "event", competitionId: candidate.id, instituteId: competition.instituteId || null,
+                    startedAt: new Date(start).toISOString(), endedAt: new Date(deadline).toISOString(), duration,
+                    participants: rankVerifiedResults(participants.docs),
+                    finalizedAt: FieldValue.serverTimestamp(),
+                });
+            }
+            transaction.update(candidate.ref, {
+                status: "completed", endsAt: new Date(deadline), finalizedAt: FieldValue.serverTimestamp(),
+            });
+            if (event.data()?.competitionId === candidate.id && event.data().status === "live") {
+                transaction.update(eventRef, { status: "completed", endedAt: new Date(deadline) });
+            }
+        });
+    }
 });

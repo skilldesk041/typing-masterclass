@@ -4,7 +4,7 @@
  * Manages network disconnection / reconnection buffering
  */
 
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from './firebase';
 
 export class RealtimeTelemetryBroadcaster {
@@ -42,7 +42,7 @@ export class RealtimeTelemetryBroadcaster {
     queue(payload, forceImmediate = false) {
         this.pendingPayload = {
             ...payload,
-            updatedAt: new Date().toISOString(),
+            updatedAt: serverTimestamp(),
         };
 
         const now = Date.now();
@@ -62,7 +62,7 @@ export class RealtimeTelemetryBroadcaster {
      * Flushes pending payload to Firestore
      */
     async flush() {
-        if (!this.pendingPayload || !this.studentId) return;
+        if (!this.pendingPayload || !this.studentId || !this.isOnline) return;
 
         const payloadToSend = this.pendingPayload;
         this.pendingPayload = null;
@@ -78,7 +78,7 @@ export class RealtimeTelemetryBroadcaster {
         } catch (err) {
             console.warn('Telemetry write buffered due to network:', err);
             // Re-queue payload for retry on reconnect
-            this.pendingPayload = payloadToSend;
+            this.pendingPayload ??= payloadToSend;
         }
     }
 

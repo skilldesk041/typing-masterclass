@@ -28,9 +28,25 @@ service cloud.firestore {
       // Client updates are provisional. Final verified results come from a callable function.
       match /participants/{partId} {
         allow read: if true;
-        allow create, update: if isAuthenticated() && partId == request.auth.uid &&
-          get(/databases/$(database)/documents/competitions/$(compId)).data.status == "active" &&
-          (!('serverVerified' in request.resource.data) || request.resource.data.serverVerified == false);
+        function duringLiveWindow() {
+          let competition = get(/databases/$(database)/documents/competitions/$(compId)).data;
+          return competition.status == "active" &&
+            (competition.startTime is string ||
+              (competition.startTime is timestamp &&
+                competition.duration is int && competition.duration > 0 &&
+                request.time >= competition.startTime &&
+                request.time < (competition.get('endsAt', null) is timestamp
+                  ? competition.endsAt : competition.startTime + duration.value(competition.duration, 's'))));
+        }
+
+        function validLiveUpdate() {
+          return isOwner(partId) && duringLiveWindow() &&
+            !('serverVerified' in request.resource.data) &&
+            request.resource.data.lastUpdate == request.time;
+        }
+
+        allow create: if validLiveUpdate();
+        allow update: if validLiveUpdate() && resource.data.get('serverVerified', false) == false;
         allow delete: if isAdmin();
       }
     }
@@ -51,14 +67,25 @@ service cloud.firestore {
     // Playground settings — anyone can read, only authenticated admins can write
     match /settings/{settingId} {
       allow read: if true;
-      allow write: if isAuthenticated();
+      allow write: if isAdmin();
     }
 
     // Playground participants — anyone can read and submit/update live stats, only authenticated admins can delete (reset)
     match /playground_participants/{partId} {
       allow read: if true;
-      allow create, update: if true;
-      allow delete: if isAuthenticated();
+      function eligibleLiveWrite() {
+        let round = get(/databases/$(database)/documents/settings/playground).data;
+        return isAuthenticated() && request.auth.uid == 'student_' + partId &&
+          round.status == 'active' &&
+          (!('roundStartedAt' in round) ||
+            (request.resource.data.roundStartedAt == round.roundStartedAt &&
+              !request.resource.data.get("serverVerified", false) &&
+              (resource == null || resource.data.get("roundStartedAt", "") != round.roundStartedAt ||
+                !resource.data.get("serverVerified", false)) &&
+              request.time >= round.startDeadlineAt && request.time < round.endDeadlineAt));
+      }
+      allow create, update: if isAdmin() || eligibleLiveWrite();
+      allow delete: if isAdmin();
     }
 
     // Playground rankings (for Live Viewer) — anyone can read, only authenticated admins can write
@@ -70,7 +97,7 @@ service cloud.firestore {
     // Winners — anyone can read (Hall of Fame), only authenticated admins can write/update/delete
     match /winners/{winnerId} {
       allow read: if true;
-      allow write: if isAuthenticated();
+      allow write: if isAdmin();
     }
 
     // Batches — anyone can read, only authenticated admins can write

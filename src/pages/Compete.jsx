@@ -1,12 +1,12 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useEffectEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { doc, setDoc, onSnapshot } from 'firebase/firestore';
+import { doc, setDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
 import { calculateWPM, calculateAccuracy, calculateFinalScore, formatTime } from '../lib/ranking';
 import { blockCopyPaste, detectTabSwitch } from '../lib/antiCheat';
-import { paragraphs } from '../constants/theme';
+import { useCompetitionClock } from '../hooks/useCompetitionClock';
 import { toEpochMilliseconds } from '../lib/serverTimer';
 import { FiZap, FiTarget, FiClock, FiAward, FiAlertTriangle } from 'react-icons/fi';
 
@@ -19,65 +19,50 @@ export default function Compete() {
 
     // Competition state
     const [competition, setCompetition] = useState(null);
+    const { now, ready } = useCompetitionClock(compId, competition?.status);
     const [paragraph, setParagraph] = useState('');
     const [status, setStatus] = useState('loading'); // loading, waiting, countdown, active, finished
 
     // Typing state
     const [charIndex, setCharIndex] = useState(0);
     const [charStates, setCharStates] = useState([]); // 'correct' | 'incorrect' | 'pending'
-    const [startTime, setStartTime] = useState(null);
+    const parsedStart = toEpochMilliseconds(competition?.startTime);
+    const startTime = Number.isFinite(parsedStart) ? parsedStart : null;
     const [timeLeft, setTimeLeft] = useState(0);
     const [duration, setDuration] = useState(60);
 
     // Stats
-    const [wpm, setWpm] = useState(0);
-    const [accuracy, setAccuracy] = useState(100);
     const [correctChars, setCorrectChars] = useState(0);
     const [totalTyped, setTotalTyped] = useState(0);
     const [mistakes, setMistakes] = useState(0);
     const [backspaceCount, setBackspaceCount] = useState(0);
-    const [score, setScore] = useState(0);
 
     // Logging
     const [keystrokeLog, setKeystrokeLog] = useState([]);
     const [tabSwitches, setTabSwitches] = useState(0);
     const [countdown, setCountdown] = useState(3);
     const submittedRef = useRef(false);
+    const [submission, setSubmission] = useState(null);
 
     // Load competition data
     useEffect(() => {
         if (!compId) return;
+        let loadedPassage;
         const unsub = onSnapshot(doc(db, 'competitions', compId), (snap) => {
             if (snap.exists()) {
                 const data = snap.data();
                 setCompetition(data);
-                setParagraph(data.paragraph || paragraphs[Math.floor(Math.random() * paragraphs.length)]);
-                setDuration(data.duration || 60);
-                setTimeLeft(data.duration || 60);
-                if (data.status === 'active') {
-                    const competitionStart = toEpochMilliseconds(data.startTime);
-                    if (Number.isFinite(competitionStart)) {
-                        setStartTime(competitionStart);
-                        setStatus(Date.now() >= competitionStart ? 'active' : 'countdown');
-                    } else {
-                        setStatus('waiting');
-                    }
-                } else if (data.status === 'ended') {
-                    setStatus('finished');
-                } else {
-                    setStatus('waiting');
+                const passage = typeof data.paragraph === 'string' ? data.paragraph : '';
+                if (loadedPassage !== passage) {
+                    loadedPassage = passage;
+                    setParagraph(passage);
+                    setCharStates(passage.split('').map(() => 'pending'));
                 }
+                setDuration(Number(data.duration) > 0 ? Number(data.duration) : 60);
             }
         });
         return () => unsub();
     }, [compId]);
-
-    // Initialize char states
-    useEffect(() => {
-        if (paragraph) {
-            setCharStates(paragraph.split('').map(() => 'pending'));
-        }
-    }, [paragraph]);
 
     // Anti-cheat
     useEffect(() => {
@@ -92,57 +77,40 @@ export default function Compete() {
         };
     }, []);
 
-    // Timer
+    const storedDeadline = toEpochMilliseconds(competition?.endsAt);
+    const deadline = Number.isFinite(storedDeadline) ? storedDeadline : startTime === null ? null : startTime + duration * 1000;
     useEffect(() => {
-        if (status !== 'countdown' || !startTime) return undefined;
-        const updateCountdown = () => {
-            const remaining = Math.max(0, Math.ceil((startTime - Date.now()) / 1000));
-            setCountdown(remaining);
-            if (remaining === 0) setStatus('active');
-        };
-        updateCountdown();
-        const interval = setInterval(updateCountdown, 100);
-        return () => clearInterval(interval);
-    }, [status, startTime]);
-
-    useEffect(() => {
-        if (status !== 'active' || !startTime) return;
-        const interval = setInterval(() => {
-            const elapsed = Math.floor((Date.now() - startTime) / 1000);
-            const remaining = Math.max(0, duration - elapsed);
-            setTimeLeft(remaining);
-            if (remaining <= 0) {
+        if (!competition) return;
+        const tick = () => {
+            if (competition.status === 'ended' || competition.status === 'completed') {
                 setStatus('finished');
-                clearInterval(interval);
-                setStatus('finished');
+                setTimeLeft(0);
+                return;
             }
-        }, 250);
+            if (!ready || competition.status !== 'active' || deadline === null || !paragraph) {
+                setStatus('waiting');
+                return;
+            }
+            const timestamp = now();
+            setTimeLeft(Math.max(0, Math.ceil((deadline - timestamp) / 1000)));
+            setCountdown(Math.max(0, Math.ceil((startTime - timestamp) / 1000)));
+            setStatus(previous => {
+                if (previous === 'finished' || timestamp >= deadline) return 'finished';
+                return timestamp < startTime ? 'countdown' : 'active';
+            });
+        };
+        tick();
+        const interval = setInterval(tick, 100);
         return () => clearInterval(interval);
-    }, [status, startTime, duration]);
+    }, [competition, ready, deadline, paragraph, startTime, now]);
 
-    // Live stats calculation
-    useEffect(() => {
-        if (status !== 'active' || !startTime) return;
-        const elapsed = Math.max(0.1, (Date.now() - startTime) / 1000);
-        const currentWPM = calculateWPM(correctChars, elapsed);
-        const currentAccuracy = calculateAccuracy(correctChars, totalTyped);
-        const currentScore = calculateFinalScore(currentWPM, currentAccuracy);
-        setWpm(currentWPM);
-        setAccuracy(currentAccuracy);
-        setScore(currentScore);
-    }, [charIndex, correctChars, totalTyped, startTime, status]);
+    const elapsedSeconds = Math.max(0.1, duration - timeLeft);
+    const wpm = calculateWPM(correctChars, elapsedSeconds);
+    const accuracy = calculateAccuracy(correctChars, totalTyped);
+    const score = calculateFinalScore(wpm, accuracy);
 
-    // Push data to Firebase every 3 seconds
-    useEffect(() => {
-        if (status !== 'active') return;
-        const interval = setInterval(() => {
-            pushLiveData();
-        }, 3000);
-        return () => clearInterval(interval);
-    }, [status, wpm, accuracy, score]);
-
-    const pushLiveData = async () => {
-        if (!user || !compId) return;
+    const pushLiveData = useEffectEvent(async () => {
+        if (!user || !compId || deadline === null || now() >= deadline) return;
         try {
             await setDoc(doc(db, 'competitions', compId, 'participants', user.uid), {
                 name: user.displayName || 'Anonymous',
@@ -153,50 +121,45 @@ export default function Compete() {
                 mistakes,
                 backspaceCount,
                 tabSwitches,
-                lastUpdate: Date.now(),
+                lastUpdate: serverTimestamp(),
+                progress: Math.round(charIndex / paragraph.length * 100),
             }, { merge: true });
         } catch (err) {
             console.error('Error pushing live data:', err);
         }
-    };
+    });
 
-    const submitResults = async () => {
+    useEffect(() => {
+        if (status !== 'active' || !user || !compId) return;
+        pushLiveData();
+        const interval = setInterval(() => pushLiveData(), 3000);
+        return () => clearInterval(interval);
+    }, [status, user, compId]);
+
+    const submitResults = useEffectEvent(async () => {
         if (!user || !compId) return;
         try {
             const submitCompetitionResult = httpsCallable(functions, 'submitCompetitionResult');
+            setSubmission('pending');
             await submitCompetitionResult({ competitionId: compId, keystrokes: keystrokeLog });
+            setSubmission('saved');
         } catch (err) {
+            setSubmission('failed');
             console.error('Error submitting verified competition result:', err);
         }
-    };
+    });
 
     useEffect(() => {
-        if (status !== 'finished' || !startTime || !user || !competition || submittedRef.current) return;
+        if (status !== 'finished' || !startTime || !user || !competition || !keystrokeLog.length || submittedRef.current) return;
         submittedRef.current = true;
         submitResults();
     }, [status, startTime, user, competition, keystrokeLog]);
 
-    const startCountdown = () => {
-        setStatus('countdown');
-        setCountdown(3);
-        let count = 3;
-        const interval = setInterval(() => {
-            count--;
-            setCountdown(count);
-            if (count <= 0) {
-                clearInterval(interval);
-                setStatus('active');
-                setStartTime(Date.now());
-                setTimeLeft(duration);
-                setTimeout(() => inputRef.current?.focus(), 100);
-            }
-        }, 1000);
-    };
-
     const handleKeyDown = useCallback((e) => {
         if (status !== 'active') return;
         const key = e.key;
-        const timestamp = Date.now();
+        const timestamp = now();
+        if (deadline === null || timestamp >= deadline) return;
 
         if (key === 'Tab') {
             e.preventDefault();
@@ -254,7 +217,7 @@ export default function Compete() {
         if (charIndex + 1 >= paragraph.length) {
             setStatus('finished');
         }
-    }, [status, charIndex, paragraph, charStates, competition]);
+    }, [status, charIndex, paragraph, charStates, competition, deadline, now]);
 
     const timerClass = timeLeft <= 10 ? 'danger' : timeLeft <= 30 ? 'warning' : '';
 
@@ -403,9 +366,7 @@ export default function Compete() {
             {/* Action Buttons */}
             {status === 'waiting' && (
                 <div style={{ textAlign: 'center' }}>
-                    <button onClick={startCountdown} className="btn btn-primary btn-lg">
-                        <FiZap /> Start Typing
-                    </button>
+                    <p role="status">{!ready ? 'Synchronizing competition clock…' : 'Waiting for the competition to start.'}</p>
                 </div>
             )}
 
@@ -413,7 +374,7 @@ export default function Compete() {
                 <div className="glass-card" style={{ textAlign: 'center', padding: '40px' }}>
                     <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '28px', fontWeight: 600, marginBottom: '8px' }}> Competition Complete!
                     </h2>
-                    <p style={{ color: 'var(--text-secondary)', marginBottom: '24px' }}>Your results have been submitted.</p>
+                    <p style={{ color: 'var(--text-secondary)', marginBottom: '24px' }}>{submission === 'saved' ? 'Your results have been submitted.' : submission === 'pending' ? 'Submitting your results…' : submission === 'failed' ? 'Your result could not be saved.' : 'No result was submitted.'}</p>
                     <div className="live-stats" style={{ justifyContent: 'center', marginBottom: '24px' }}>
                         <div className="live-stat-item">
                             <div className="live-stat-value" style={{ color: 'var(--accent-primary)' }}>{wpm}</div>

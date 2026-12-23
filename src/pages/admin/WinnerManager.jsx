@@ -1,10 +1,11 @@
 import { useState, useEffect, useMemo } from 'react';
 import { confirmDialog } from '../../components/ConfirmDialog';
 import { useNavigate } from 'react-router-dom';
-import { collection, query, where, onSnapshot, doc, getDoc, setDoc, addDoc, getDocs, updateDoc } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc, getDoc, setDoc, addDoc, getDocs, updateDoc, runTransaction } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { useAuth } from '../../context/AuthContext';
 import { allocatePrizesFromSnapshot, formatINR, paiseToRupees } from '../../lib/prizeEngine';
+import { compareParticipantsOverall } from '../../lib/ranking';
 import { createAuditRecord, AUDIT_CATEGORIES, AUDIT_ACTIONS, AUDIT_SEVERITY } from '../../lib/auditLogger';
 import { generateCertificateId, createWinnerRecord } from '../../lib/certificateEngine';
 import {
@@ -35,6 +36,7 @@ export default function WinnerManager() {
 
         const unsub = onSnapshot(q, snap => {
             const list = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                .filter(competition => ["ended", "completed"].includes(competition.status))
                 .sort((a, b) => (b.date || b.createdAt || '').localeCompare(a.date || a.createdAt || ''));
             setCompetitions(list);
             if (list.length > 0 && !selectedCompId) {
@@ -58,7 +60,8 @@ export default function WinnerManager() {
                 // Fetch participants
                 const partSnap = await getDocs(collection(db, 'competitions', selectedCompId, 'participants'));
                 const rawParts = partSnap.docs.map(d => ({ id: d.id, ...d.data() }))
-                    .sort((a, b) => (b.score || 0) - (a.score || 0))
+                    .filter(participant => participant.serverVerified === true || (!comp.eventId && participant.finished === true))
+                    .sort(compareParticipantsOverall)
                     .map((p, i) => ({ ...p, rank: i + 1 }));
 
                 // Allocate prizes from locked snapshot if present
@@ -91,6 +94,11 @@ export default function WinnerManager() {
 
         const calculatedRank = participant.rank;
         const prizeAmount = participant.prize || 0;
+        const studentKey = participant.studentId || participant.id;
+        if (winners.some(w => w.studentId === studentKey || w.rank === calculatedRank)) {
+            setMsg({ type: 'error', text: `Rank #${calculatedRank} or ${participant.name} is already selected.` });
+            return;
+        }
 
         setProcessing(true);
         try {
@@ -157,7 +165,15 @@ export default function WinnerManager() {
             return;
         }
 
-        const topWinners = participants.filter(p => p.rank <= 3 && p.hasPrize !== false);
+        const topWinners = participants.filter(p =>
+            p.rank <= 3 &&
+            p.hasPrize !== false &&
+            !winners.some(w => w.studentId === (p.studentId || p.id) || w.rank === p.rank)
+        );
+        if (topWinners.length === 0) {
+            setMsg({ type: 'error', text: 'Top podium winners are already selected.' });
+            return;
+        }
         setProcessing(true);
         try {
             for (const p of topWinners) {
@@ -220,25 +236,46 @@ export default function WinnerManager() {
 
             const finalPayoutDate = payoutDate || new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
 
-            await updateDoc(doc(db, 'competitions', selectedCompId), {
-                winnerPublished: true,
-                status: 'completed',
-                payoutDate: finalPayoutDate,
-                allContendersSnapshot: contendersList,
-                winnerPublishedAt: new Date().toISOString(),
-                winnerPublishedBy: userData?.name || 'admin',
-            });
-
-            // Update all winner documents to published
-            for (const w of winners) {
-                await updateDoc(doc(db, 'winners', w.id), {
-                    winnerStatus: 'published',
+            await runTransaction(db, async transaction => {
+                const competitionRef = doc(db, 'competitions', selectedCompId);
+                const winnerRefs = winners.map(winner => doc(db, 'winners', winner.id));
+                const [competition, ...selected] = await Promise.all(
+                    [competitionRef, ...winnerRefs].map(ref => transaction.get(ref))
+                );
+                if (!competition.exists() || !['ended', 'completed'].includes(competition.data().status)) {
+                    throw new Error('Complete the competition before publishing.');
+                }
+                if (competition.data().winnerPublished) return;
+                const ranks = new Set();
+                const participantIds = new Set();
+                for (const winner of selected) {
+                    const data = winner.data();
+                    if (!data || data.competitionId !== selectedCompId ||
+                        ranks.has(data.rank) || !data.studentId || participantIds.has(data.studentId)) {
+                        throw new Error('The selected winners contain a duplicate or invalid entry.');
+                    }
+                    ranks.add(data.rank);
+                    participantIds.add(data.studentId);
+                }
+                const publishedAt = new Date().toISOString();
+                transaction.update(competitionRef, {
                     winnerPublished: true,
+                    status: 'completed',
                     payoutDate: finalPayoutDate,
                     allContendersSnapshot: contendersList,
-                    publishedAt: new Date().toISOString(),
+                    winnerPublishedAt: publishedAt,
+                    winnerPublishedBy: userData?.name || 'admin',
                 });
-            }
+                for (const ref of winnerRefs) {
+                    transaction.update(ref, {
+                        winnerStatus: 'published',
+                        winnerPublished: true,
+                        payoutDate: finalPayoutDate,
+                        allContendersSnapshot: contendersList,
+                        publishedAt,
+                    });
+                }
+            });
 
             // Audit log
             const auditLog = createAuditRecord({

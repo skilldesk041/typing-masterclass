@@ -1,3 +1,4 @@
+import { useCompetitionClock } from '../hooks/useCompetitionClock';
 import React, { useState, useEffect, useMemo } from 'react';
 import { db } from '../lib/firebase';
 import { collection, onSnapshot, doc, query, where } from 'firebase/firestore';
@@ -25,6 +26,7 @@ const CHART_COLORS = [
 export default function LiveDashboard() {
   const navigate = useNavigate();
   const [settings, setSettings] = useState(null);
+    const { now: serverNow, ready: clockReady } = useCompetitionClock('playground', settings?.status);
   const [liveParticipants, setLiveParticipants] = useState([]);
   const [upcomingEvents, setUpcomingEvents] = useState([]);
   const [timeRemaining, setTimeRemaining] = useState(0);
@@ -86,25 +88,27 @@ export default function LiveDashboard() {
   }, []);
 
   const isEnded = settings?.status === 'ended';
-  const participants = liveParticipants;
+  const participants = useMemo(() => liveParticipants.filter(participant =>
+    !settings?.roundStartedAt || participant.roundStartedAt === settings.roundStartedAt
+  ), [liveParticipants, settings?.roundStartedAt]);
 
   // Authoritative Timer Interval
   useEffect(() => {
-    if (!settings || (settings.status !== 'active' && settings.status !== 'countdown')) return;
+    if (!clockReady || !settings || (settings.status !== 'active' && settings.status !== 'countdown')) return;
 
     const updateTimer = () => {
       if (settings.status === 'active' && settings.startedAt && settings.duration) {
-        const timerResult = calculateAuthoritativeTimer(settings.startedAt, settings.duration);
+        const timerResult = calculateAuthoritativeTimer(settings.startedAt, settings.duration, serverNow());
         setTimeRemaining(Math.max(0, timerResult.timeLeft));
       } else if (settings.status === 'countdown' && settings.countdownStartedAt) {
-         setTimeRemaining(calculateCountdownRemaining(settings.countdownStartedAt, settings.countdownSeconds || 3));
+         setTimeRemaining(calculateCountdownRemaining(settings.countdownStartedAt, settings.countdownSeconds || 3, serverNow()));
       }
     };
 
     updateTimer();
     const interval = setInterval(updateTimer, 1000);
     return () => clearInterval(interval);
-  }, [settings]);
+  }, [settings, clockReady, serverNow]);
 
   const displayParticipants = useMemo(
     () => [...participants].sort((a, b) => (b.score || b.wpm || 0) - (a.score || a.wpm || 0)),

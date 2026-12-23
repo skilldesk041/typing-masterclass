@@ -5,6 +5,7 @@ import { httpsCallable } from 'firebase/functions';
 import { db, auth, functions } from '../lib/firebase';
 import { hashPasswordWeb, verifyPasswordWeb } from '../lib/crypto';
 import { calculateWPM, calculateAccuracy, calculateFinalScore, formatTime } from '../lib/ranking';
+import { useCompetitionClock } from '../hooks/useCompetitionClock';
 import { calculateAuthoritativeTimer, calculateCountdownRemaining, toEpochMilliseconds } from '../lib/serverTimer';
 import { RealtimeTelemetryBroadcaster } from '../lib/realtimeManager';
 import { AntiCheatTracker } from '../lib/antiCheatEngine';
@@ -65,6 +66,9 @@ export default function Playground() {
 
     // Admin settings (from Firestore)
     const [settings, setSettings] = useState(null);
+    const currentRoundRef = useRef(null);
+    const [roundStarted, setRoundStarted] = useState(null);
+    const { now: serverNow, ready: clockReady } = useCompetitionClock('playground', settings?.status);
 
     // Typing state
     const [charIndex, setCharIndex] = useState(0);
@@ -92,7 +96,7 @@ export default function Playground() {
     // Initialize telemetry broadcaster for student (500ms real-time sync for live spectator arena)
     useEffect(() => {
         if (!student?.id) return;
-        broadcasterRef.current = new RealtimeTelemetryBroadcaster(student.id, 500);
+        broadcasterRef.current = new RealtimeTelemetryBroadcaster(student.id, 3000);
         return () => broadcasterRef.current?.destroy();
     }, [student?.id]);
 
@@ -458,10 +462,31 @@ export default function Playground() {
         }
 
         if (settings.status === 'active') {
+            if (!clockReady) return;
             // Server-synchronized timing calculation
             const parsedStartedAt = toEpochMilliseconds(settings.startedAt);
-            const startedAtMs = Number.isFinite(parsedStartedAt) ? parsedStartedAt : Date.now();
-            const elapsed = Math.max(0, Math.floor((Date.now() - startedAtMs) / 1000));
+            const startedAtMs = parsedStartedAt;
+            if (!Number.isFinite(startedAtMs)) return;
+            const isNewRound = currentRoundRef.current !== startedAtMs;
+            if (isNewRound) {
+                currentRoundRef.current = startedAtMs;
+                resetTypingState(settings);
+            }
+            const wait = startedAtMs - serverNow();
+            if (wait > 0) {
+                setCountdown(Math.ceil(wait / 1000));
+                setTypingActive(false);
+                const interval = setInterval(() => {
+                    const seconds = Math.max(0, Math.ceil((startedAtMs - serverNow()) / 1000));
+                    setCountdown(seconds || null);
+                    if (!seconds) {
+                        clearInterval(interval);
+                        setRoundStarted(startedAtMs);
+                    }
+                }, 100);
+                return () => clearInterval(interval);
+            }
+            const elapsed = Math.max(0, Math.floor((serverNow() - startedAtMs) / 1000));
             const totalDuration = Number(settings.duration) || 60;
             const remaining = Math.max(0, totalDuration - elapsed);
 
@@ -475,13 +500,13 @@ export default function Playground() {
                 if (remaining > 0) {
                     setCountdown(null);
                     // If student refreshed or late-joined during active competition
-                    if (!typingActive && !finished) {
+                    if (isNewRound || (!typingActive && !finished)) {
                         const p = settings.paragraph || '';
                         if (charStates.length === 0 && p) {
                             setCharStates(p.split('').map(() => 'pending'));
                         }
                         setStartTime(startedAtMs);
-                        setStudentStartTime(Date.now());
+                        setStudentStartTime(serverNow());
                         setTimeLeft(remaining);
                         setTypingActive(true);
                         setFinished(false);
@@ -504,14 +529,14 @@ export default function Playground() {
             setFinished(true);
             setTimeLeft(0);
         }
-    }, [settings?.status, settings?.startedAt, settings?.countdownStartedAt, settings?.countdownSeconds, settings?.duration, settings?.paragraph, settings?.selectedStudentIds, student]);
+    }, [settings?.status, settings?.startedAt, settings?.countdownStartedAt, settings?.countdownSeconds, settings?.duration, settings?.paragraph, settings?.selectedStudentIds, student, roundStarted, clockReady, serverNow]);
 
     // Synchronized Authoritative Server Timer
     useEffect(() => {
         if (!typingActive || !settings?.startedAt) return;
 
         const updateTimer = () => {
-            const { timeLeft: rem, isExpired } = calculateAuthoritativeTimer(settings.startedAt, settings.duration);
+            const { timeLeft: rem, isExpired } = calculateAuthoritativeTimer(settings.startedAt, settings.duration, serverNow());
             setTimeLeft(rem);
             if (isExpired) {
                 setTypingActive(false);
@@ -522,7 +547,7 @@ export default function Playground() {
         updateTimer();
         const interval = setInterval(updateTimer, 1000);
         return () => clearInterval(interval);
-    }, [typingActive, settings?.startedAt, settings?.duration]);
+    }, [typingActive, settings?.startedAt, settings?.duration, serverNow]);
 
     const keystrokeLogRef = useRef([]);
     const wpmHistoryRef = useRef([]);
@@ -562,10 +587,11 @@ export default function Playground() {
     useEffect(() => {
         if (!typingActive || !student) return;
         broadcastCycleRef.current = 0;
+        let previousSample = null;
         const interval = setInterval(() => {
             const st = liveStatsRef.current;
             const sStart = st.studentStartTime || st.startTime || Date.now();
-            const elapsed = Math.max(0.5, (Date.now() - sStart) / 1000);
+            const elapsed = Math.max(0.5, (serverNow() - sStart) / 1000);
             const liveWpm = st.totalTyped > 0 ? calculateWPM(st.correctChars, elapsed) : 0;
             const liveAcc = st.totalTyped > 0 ? calculateAccuracy(st.correctChars, st.totalTyped) : 100;
             const liveScore = calculateFinalScore(liveWpm, liveAcc);
@@ -574,16 +600,19 @@ export default function Playground() {
             setScore(liveScore);
 
             // Record WPM velocity sample point
-            const sec = Math.round(elapsed);
-            if (!wpmHistoryRef.current.some(p => p.time === sec)) {
-                wpmHistoryRef.current.push({ time: sec, wpm: liveWpm });
-                if (wpmHistoryRef.current.length > 60) wpmHistoryRef.current.shift();
+            const sec = Math.floor((serverNow() - st.startTime) / 1000);
+            const progress = Math.min(100, Math.round(st.charIndex / settings.paragraph.length * 100));
+            if (!previousSample || sec - previousSample.time >= 3) {
+                const rollingWpm = previousSample ? calculateWPM(Math.max(0, st.correctChars - previousSample.correctChars), sec - previousSample.time) : null;
+                previousSample = { time: sec, correctChars: st.correctChars };
+                wpmHistoryRef.current.push({ time: sec, wpm: liveWpm, rollingWpm, progress, accuracy: liveAcc, totalTyped: st.totalTyped, mistakes: st.mistakes });
+                if (wpmHistoryRef.current.length > 600) wpmHistoryRef.current.shift();
             }
 
             // Record Accuracy progression sample point
             if (!accuracyHistoryRef.current.some(p => p.time === sec)) {
                 accuracyHistoryRef.current.push({ time: sec, accuracy: liveAcc });
-                if (accuracyHistoryRef.current.length > 60) accuracyHistoryRef.current.shift();
+                if (accuracyHistoryRef.current.length > 600) accuracyHistoryRef.current.shift();
             }
 
             if (liveWpm > peakWpmRef.current) peakWpmRef.current = liveWpm;
@@ -591,7 +620,7 @@ export default function Playground() {
             const acReport = antiCheatTrackerRef.current?.getReport(keystrokeLogRef.current, liveWpm);
 
             // Compact payload only (~200 bytes) — never ship huge raw charStates arrays to Firestore
-            const paraLen = settings?.paragraph?.length || 0;
+
             const payload = {
                 name: student.name,
                 studentId: student.id,
@@ -607,7 +636,9 @@ export default function Playground() {
                 wpmHistory: wpmHistoryRef.current,
                 accuracyHistory: accuracyHistoryRef.current,
                 peakWpm: peakWpmRef.current,
-                progress: paraLen > 0 ? Math.min(100, Math.round((st.correctChars / paraLen) * 100)) : 0,
+                progress,
+                roundStartedAt: settings.startedAt,
+                serverVerified: false,
                 finished: false,
                 antiCheatRiskScore: acReport?.antiCheatRiskScore || 0,
                 antiCheatSeverity: acReport?.antiCheatSeverity || 'LOW',
@@ -617,7 +648,7 @@ export default function Playground() {
             broadcasterRef.current?.queue(payload);
         }, 700);
         return () => clearInterval(interval);
-    }, [typingActive, student, settings?.paragraph]);
+    }, [typingActive, student, settings?.paragraph, settings?.startedAt, serverNow]);
 
     const antiCheatTrackerRef = useRef(null);
 
@@ -625,7 +656,7 @@ export default function Playground() {
     useEffect(() => {
         if (!finished || !student) return;
         const sStart = studentStartTime || startTime || (Date.now() - 60000);
-        const elapsed = Math.max(1, (Date.now() - sStart) / 1000);
+        const elapsed = Math.min(Number(settings?.duration) || 60, Math.max(1, (serverNow() - sStart) / 1000));
         const localWpm = calculateWPM(correctChars, elapsed);
         const localAcc = calculateAccuracy(correctChars, totalTyped);
         const localScore = calculateFinalScore(localWpm, localAcc);
@@ -653,7 +684,9 @@ export default function Playground() {
                     wpmHistory: wpmHistoryRef.current,
                     accuracyHistory: accuracyHistoryRef.current,
                     peakWpm: peakWpmRef.current,
-                    progress: 100,
+                    progress: Math.min(100, Math.round(charIndex / (settings?.paragraph?.length || 1) * 100)),
+                    roundStartedAt: settings?.startedAt || null,
+                    serverVerified: false,
                     finished: true,
                     finishedAt: new Date().toISOString(),
                     antiCheatRiskScore: acReport?.antiCheatRiskScore || 0,
@@ -686,12 +719,13 @@ export default function Playground() {
             }
 
             // 3. Server verification via Cloud Function if enabled
-            if (import.meta.env.VITE_ENABLE_SERVER_SCORING === 'true') {
+            if (settings?.roundStartedAt || import.meta.env.VITE_ENABLE_SERVER_SCORING === 'true') {
                 try {
                     const submitFn = httpsCallable(functions, 'submitPlaygroundResult');
                     const res = await submitFn({
                         studentId: student.id,
                         deviceToken,
+                        roundStartedAt: settings?.roundStartedAt || null,
                         keystrokes: keystrokeLogRef.current,
                         clientFlags: acReport?.antiCheatFlags || [],
                         correctCharsClaim: correctChars,
@@ -707,7 +741,7 @@ export default function Playground() {
                         setScore(v.score);
                     }
                 } catch (err) {
-                    // Graceful fallback: local score is already saved directly to Firestore
+                    console.error("Could not verify Playground result:", err);
                 }
             }
         };
@@ -741,6 +775,9 @@ export default function Playground() {
     const resetTypingState = (s) => {
         const p = s?.paragraph || '';
         keystrokeLogRef.current = [];
+        wpmHistoryRef.current = [];
+        accuracyHistoryRef.current = [];
+        peakWpmRef.current = 0;
         setCharIndex(0);
         setCharStates(p.split('').map(() => 'pending'));
         setStartTime(null);
@@ -779,7 +816,8 @@ export default function Playground() {
 
         if (e.key === 'Tab') { e.preventDefault(); return; }
 
-        const ts = Date.now();
+        const ts = serverNow();
+        if (calculateAuthoritativeTimer(settings.startedAt, settings.duration, ts).isExpired) return;
         const st = liveStatsRef.current;
         if (!st.studentStartTime) {
             st.studentStartTime = ts;
@@ -835,7 +873,7 @@ export default function Playground() {
             setTypingActive(false);
             setFinished(true);
         }
-    }, [typingActive, finished, settings]);
+    }, [typingActive, finished, settings, serverNow]);
 
     // ---------- DISABLED STUDENT SCREEN ----------
     if (disabledStudent) {

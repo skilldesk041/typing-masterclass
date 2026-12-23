@@ -8,8 +8,15 @@ import {
     FiTrendingUp, FiAward, FiAlertTriangle, FiUsers, FiTarget, FiZap, FiCalendar, FiFilter, FiCheckCircle
 } from 'react-icons/fi';
 
-// Detect device type from userAgent
-function parseDevice(ua = '') {
+// Detect device type from persisted login log fields or userAgent fallback
+function parseDevice(logOrUa = '') {
+    if (logOrUa && typeof logOrUa === 'object') {
+        const type = logOrUa.device || (logOrUa.userAgent ? parseDevice(logOrUa.userAgent).type : 'Unknown');
+        const browser = logOrUa.browser || (logOrUa.userAgent ? parseDevice(logOrUa.userAgent).browser : 'Unknown');
+        const os = logOrUa.os || (logOrUa.userAgent ? parseDevice(logOrUa.userAgent).os : 'Unknown');
+        return { type, icon: '', browser, os };
+    }
+    const ua = typeof logOrUa === 'string' ? logOrUa : '';
     if (!ua) return { type: 'Unknown', icon: '', browser: 'Unknown', os: 'Unknown' };
     const isMobile = /android|iphone|ipad|ipod|blackberry|windows phone/i.test(ua);
     let browser = 'Other';
@@ -23,7 +30,7 @@ function parseDevice(ua = '') {
     else if (/Android/i.test(ua)) os = 'Android';
     else if (/iPhone|iPad/i.test(ua)) os = 'iOS';
     else if (/Linux/i.test(ua)) os = 'Linux';
-    return { type: isMobile ? 'Mobile' : 'Desktop', icon: isMobile ? '' : '', browser, os };
+    return { type: isMobile ? 'Mobile' : 'Desktop', icon: '', browser, os };
 }
 
 const statCard = (icon, label, value, color, subtext) => (
@@ -144,6 +151,7 @@ export default function Analytics() {
     const [batches, setBatches] = useState([]);
     const [competitions, setCompetitions] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState(false);
     const [search, setSearch] = useState('');
     const [dateFilter, setDateFilter] = useState('30d'); // 7d | 30d | all
     const [tab, setTab] = useState('overview'); // overview | students | batches | competitions | sessions | devices
@@ -155,6 +163,12 @@ export default function Analytics() {
 
         let isMounted = true;
         setLoading(true);
+        setLoadError(false);
+        const onReadError = () => {
+            if (!isMounted) return;
+            setLoadError(true);
+            setLoading(false);
+        };
 
         // Bounded queries with institute isolation
         const qLogs = query(collection(db, 'session_logs'), where('instituteId', '==', instituteId), limit(400));
@@ -168,22 +182,22 @@ export default function Analytics() {
             data.sort((a, b) => (b.completedAt || b.loginAt || '').localeCompare(a.completedAt || a.loginAt || ''));
             setLogs(data);
             setLoading(false);
-        }, () => setLoading(false));
+        }, onReadError);
 
         const unsub2 = onSnapshot(qStudents, snap => {
             if (!isMounted) return;
             setStudents(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-        });
+        }, onReadError);
 
         const unsub3 = onSnapshot(qBatches, snap => {
             if (!isMounted) return;
             setBatches(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-        });
+        }, onReadError);
 
         const unsub4 = onSnapshot(qCompetitions, snap => {
             if (!isMounted) return;
             setCompetitions(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-        });
+        }, onReadError);
 
         return () => {
             isMounted = false;
@@ -211,17 +225,16 @@ export default function Analytics() {
     };
 
     // General Summary Metrics
-    const allWPMs = students.map(s => s.bestWPM || s.wpm || 0).filter(w => w > 0);
+    const scoredSessions = filteredLogs.filter(log => log.completedAt && Number.isFinite(log.wpm) && log.wpm >= 0);
+    const allWPMs = scoredSessions.map(log => log.wpm);
     const avgWPM = allWPMs.length ? Math.round(allWPMs.reduce((a, b) => a + b, 0) / allWPMs.length) : 0;
     const maxWPM = allWPMs.length ? Math.max(...allWPMs) : 0;
-    const desktopCount = logs.filter(l => parseDevice(l.userAgent).type === 'Desktop').length;
-    const mobileCount = logs.filter(l => parseDevice(l.userAgent).type === 'Mobile').length;
+    const desktopCount = logs.filter(l => parseDevice(l).type === 'Desktop').length;
+    const mobileCount = logs.filter(l => parseDevice(l).type === 'Mobile').length;
 
-    // Weak Keys Analysis (Aggregated from mistakes across logs)
+    // Weak Keys Analysis (strictly aggregated from real logged mistakes; no seeded defaults)
     const weakKeysAnalysis = useMemo(() => {
-        const keyMistakes = {
-            'b': 14, 'v': 12, 'c': 11, 'p': 9, 'q': 8, 'z': 7, 'x': 6, 'm': 5
-        };
+        const keyMistakes = {};
 
         filteredLogs.forEach(l => {
             if (l.wrongWords && Array.isArray(l.wrongWords)) {
@@ -252,8 +265,8 @@ export default function Analytics() {
             const activeStudents = new Set(batchLogs.map(l => l.studentId)).size;
             const participationRate = totalAssigned > 0 ? Math.round((activeStudents / totalAssigned) * 100) : 0;
 
-            const studentWpms = batchStudents.map(s => s.bestWPM || s.wpm || 0).filter(w => w > 0);
-            const batchAvgWpm = studentWpms.length ? Math.round(studentWpms.reduce((a, b) => a + b, 0) / studentWpms.length) : 0;
+            const studentWpms = batchStudents.map(s => Number(s.bestWPM || s.wpm || 0)).filter(w => w > 0);
+            const batchAvgWpm = studentWpms.length ? Math.round(studentWpms.reduce((a, b) => a + b, 0) / studentWpms.length) : null;
 
             // Top Performer
             const topStudent = [...batchStudents].sort((a, b) => (b.bestWPM || 0) - (a.bestWPM || 0))[0];
@@ -292,9 +305,9 @@ export default function Analytics() {
             if (c.status === 'completed' || c.rank) completed++;
             else dropped++;
 
-            const w = Number(c.wpm) || 0;
-            const a = Number(c.accuracy) || 100;
-            const s = Number(c.score) || 0;
+            const w = Number.isFinite(Number(c.wpm)) ? Number(c.wpm) : 0;
+            const a = Number.isFinite(Number(c.accuracy)) ? Number(c.accuracy) : 0;
+            const s = Number.isFinite(Number(c.score)) ? Number(c.score) : 0;
 
             totalWpm += w;
             totalAcc += a;
@@ -310,9 +323,9 @@ export default function Analytics() {
             else scoreBuckets[4].value++;
         });
 
-        const completionRate = totalCompetitions > 0 ? Math.round((completed / totalCompetitions) * 100) : 100;
-        const avgCompWpm = totalCompetitions > 0 ? Math.round(totalWpm / totalCompetitions) : 0;
-        const avgCompAcc = totalCompetitions > 0 ? Math.round((totalAcc / totalCompetitions) * 10) / 10 : 100;
+        const completionRate = totalCompetitions > 0 ? Math.round((completed / totalCompetitions) * 100) : null;
+        const avgCompWpm = totalCompetitions > 0 ? Math.round(totalWpm / totalCompetitions) : null;
+        const avgCompAcc = totalCompetitions > 0 ? Math.round((totalAcc / totalCompetitions) * 10) / 10 : null;
 
         return {
             totalCompetitions,
@@ -365,6 +378,10 @@ export default function Analytics() {
         (s.batch || '').toLowerCase().includes(search.toLowerCase())
     );
 
+    if (loadError) {
+        return <div role="alert" className="glass-card">Analytics data could not be loaded. Refresh to retry.</div>;
+    }
+
     return (
         <div className="page-container fade-in" style={{ maxWidth: '1280px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
@@ -395,10 +412,10 @@ export default function Analytics() {
 
             {/* Overview Stats Bar */}
             <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '24px' }}>
-                {statCard('', 'Total Sessions', filteredLogs.length, 'var(--accent-primary)')}
+                {statCard('', 'Completed Typing Sessions', scoredSessions.length, 'var(--accent-primary)')}
                 {statCard('S', 'Total Students', students.length, '#7c3aed')}
-                {statCard('', 'Average Speed', `${avgWPM} WPM`, 'var(--rank-gold)', `Max: ${maxWPM} WPM`)}
-                {statCard('', 'Comp Completion', `${compAnalytics.completionRate}%`, 'var(--accent-success)', `${compAnalytics.completed} Finished`)}
+                {statCard('', 'Average Speed', allWPMs.length ? `${avgWPM} WPM` : 'N/A', 'var(--rank-gold)', allWPMs.length ? `Max: ${maxWPM} WPM` : undefined)}
+                {statCard('', 'Comp Completion', compAnalytics.completionRate !== null ? `${compAnalytics.completionRate}%` : 'N/A', 'var(--accent-success)', `${compAnalytics.completed} Finished`)}
                 {statCard('', 'Anti-Cheat Flags', compAnalytics.flaggedCount, 'var(--accent-warning)', 'Pending / Flagged')}
             </div>
 
@@ -454,7 +471,9 @@ export default function Analytics() {
                                 <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '14px' }}> Keys that triggered the most backspaces and typing mistakes across student practice tests:
                                 </p>
                                 <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-                                    {weakKeysAnalysis.map((item, idx) => (
+                                    {weakKeysAnalysis.length === 0 ? (
+                                        <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>No keystroke error data recorded for this period.</div>
+                                    ) : weakKeysAnalysis.map((item, idx) => (
                                         <div key={item.key} style={{
                                             padding: '12px 18px', background: 'var(--bg-input)', borderRadius: 'var(--radius-md)',
                                             border: '1px solid var(--bg-glass-border)', textAlign: 'center', minWidth: '90px' }}>
@@ -507,8 +526,8 @@ export default function Analytics() {
                                                     <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 500, color: 'var(--accent-primary)' }}>
                                                         {s.bestWPM || s.wpm || 0} WPM
                                                     </td>
-                                                    <td style={{ fontFamily: 'var(--font-mono)', color: (s.accuracy || 100) >= 90 ? 'var(--accent-success)' : 'var(--accent-warning)' }}>
-                                                        {s.accuracy || 100}%
+                                                    <td style={{ fontFamily: 'var(--font-mono)', color: Number.isFinite(s.accuracy) ? (s.accuracy >= 90 ? 'var(--accent-success)' : 'var(--accent-warning)') : 'var(--text-muted)' }}>
+                                                        {Number.isFinite(s.accuracy) ? `${s.accuracy}%` : 'N/A'}
                                                     </td>
                                                     <td>{s.totalCompetitions || 0}</td>
                                                     <td>
@@ -567,7 +586,7 @@ export default function Analytics() {
                                                         </div>
                                                     </td>
                                                     <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 500, color: 'var(--accent-primary)' }}>
-                                                        {b.avgWpm} WPM
+                                                        {b.avgWpm !== null ? `${b.avgWpm} WPM` : 'N/A'}
                                                     </td>
                                                     <td>
                                                         <span style={{ fontWeight: 600 }}>{b.topPerformer}</span>
@@ -637,7 +656,7 @@ export default function Analytics() {
                                     </thead>
                                     <tbody>
                                         {filteredLogs.slice(0, 100).map(l => {
-                                            const dev = parseDevice(l.userAgent);
+                                            const dev = parseDevice(l);
                                             return (
                                                 <tr key={l.id}>
                                                     <td style={{ fontWeight: 600 }}>{l.studentName || 'Student'}</td>

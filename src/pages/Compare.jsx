@@ -1,3 +1,4 @@
+import { useCompetitionClock } from '../hooks/useCompetitionClock';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { collection, onSnapshot, doc, getDocs } from 'firebase/firestore';
@@ -20,8 +21,8 @@ import {
   Filler
 } from 'chart.js';
 import { Line } from 'react-chartjs-2';
-import { isParticipantStale, calculateAuthoritativeTimer } from '../lib/serverTimer';
-import { formatTime } from '../lib/ranking';
+import { isParticipantStale, calculateAuthoritativeTimer, CONNECTION_STALE_MS, classifyParticipantPresence } from '../lib/serverTimer';
+import { formatTime, compareParticipantsOverall } from '../lib/ranking';
 import Seo from '../components/Seo';
 
 // Register ChartJS modules
@@ -56,6 +57,7 @@ export default function Compare() {
   // Mode: 'live' or 'history'
   const [compareMode, setCompareMode] = useState('live');
   const [settings, setSettings] = useState(null);
+    const { now: serverNow, ready: clockReady } = useCompetitionClock('playground', settings?.status);
   const [liveParticipants, setLiveParticipants] = useState([]);
   const [historyCompetitions, setHistoryCompetitions] = useState([]);
   const [selectedHistoryCompId, setSelectedHistoryCompId] = useState('');
@@ -83,7 +85,7 @@ export default function Compare() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [modalSearch, setModalSearch] = useState('');
   const [modalFilter, setModalFilter] = useState('all');
-  const [activeChartTab, setActiveChartTab] = useState('wpm'); // 'wpm' | 'accuracy' | 'progress'
+  const [activeChartTab, setActiveChartTab] = useState('wpm');
   const [selectedDetailStudent, setSelectedDetailStudent] = useState(null);
   const [showShareModal, setShowShareModal] = useState(false);
   const [copiedToast, setCopiedToast] = useState(false);
@@ -161,17 +163,17 @@ export default function Compare() {
   // 5. Authoritative Match Countdown Ticker
   useEffect(() => {
     const timer = setInterval(() => {
-      if (settings?.startedAt && settings?.duration && settings?.status === 'active') {
-        const res = calculateAuthoritativeTimer(settings.startedAt, settings.duration);
+      if (clockReady && settings?.startedAt && settings?.duration && settings?.status === 'active') {
+        const res = calculateAuthoritativeTimer(settings.startedAt, settings.duration, serverNow());
         setTimeRemaining(res.timeLeft);
       } else if (settings?.status === 'ended') {
         setTimeRemaining(0);
       } else {
-        setTimeRemaining(prev => Math.max(0, prev - 1));
+        setTimeRemaining(0);
       }
     }, 1000);
     return () => clearInterval(timer);
-  }, [settings]);
+  }, [settings, clockReady, serverNow]);
 
   // Sync selected participant IDs to localStorage & URL params
   const updateSelectedIds = useCallback((newIds) => {
@@ -193,20 +195,14 @@ export default function Compare() {
     if (compareMode === 'history') {
       return historyParticipants;
     }
-    return liveParticipants;
-  }, [compareMode, liveParticipants, historyParticipants]);
+    return liveParticipants.filter(participant =>
+      !settings?.roundStartedAt || participant.roundStartedAt === settings.roundStartedAt
+    );
+  }, [compareMode, liveParticipants, historyParticipants, settings?.roundStartedAt]);
 
-  // Deterministic Unified Ranking Engine (Consistent with LiveViewer)
+  // Deterministic Unified Ranking Engine (Consistent with LiveViewer, WinnerManager, and Cloud Functions)
   const rankedContenders = useMemo(() => {
-    return [...allContenders].sort((a, b) => {
-      const wpmDiff = (b.wpm || 0) - (a.wpm || 0);
-      if (wpmDiff !== 0) return wpmDiff;
-      const accDiff = (b.accuracy || 0) - (a.accuracy || 0);
-      if (accDiff !== 0) return accDiff;
-      const scoreDiff = (b.score || 0) - (a.score || 0);
-      if (scoreDiff !== 0) return scoreDiff;
-      return (b.totalTyped || 0) - (a.totalTyped || 0);
-    }).map((p, idx) => ({
+    return [...allContenders].sort(compareParticipantsOverall).map((p, idx) => ({
       ...p,
       authoritativeRank: idx + 1,
       id: p.id || p.studentId || `p-${idx + 1}` }));
@@ -267,7 +263,7 @@ export default function Compare() {
       }
 
       if (modalFilter !== 'all') {
-        const isStale = isParticipantStale(p.updatedAt);
+        const isStale = isParticipantStale(p.updatedAt || p.lastUpdate, CONNECTION_STALE_MS, clockReady ? serverNow() : Date.now());
         if (modalFilter === 'active' && (p.finished || isStale)) return false;
         if (modalFilter === 'completed' && !p.finished) return false;
         if (modalFilter === 'offline' && !isStale) return false;
@@ -283,29 +279,25 @@ export default function Compare() {
       return { labels: [], datasets: [] };
     }
 
-    // Determine common time axis length or timestamps
-    let maxTimePoints = 0;
-    comparedParticipants.forEach(p => {
-      if (p.wpmHistory && p.wpmHistory.length > maxTimePoints) {
-        maxTimePoints = p.wpmHistory.length;
-      }
-    });
-
-    const labels = Array.from({ length: maxTimePoints }, (_, i) => `${i * 5}s`);
-
     const datasets = comparedParticipants.map((p) => {
-      let data = [];
-      if (activeChartTab === 'wpm') {
-        if (p.wpmHistory && p.wpmHistory.length > 0) {
-          data = p.wpmHistory.map(h => h.wpm);
+      // Use full wpmHistory (up to 600 samples) when accuracy is embedded; fall back to accuracyHistory for legacy docs
+      const hasEmbeddedAccuracy = Array.isArray(p.wpmHistory) && p.wpmHistory.some(s => Number.isFinite(s?.accuracy));
+      const history = activeChartTab === 'accuracy'
+        ? (hasEmbeddedAccuracy ? p.wpmHistory : p.accuracyHistory)
+        : p.wpmHistory;
+      const points = new Map();
+      for (const sample of history || []) {
+        if (!sample || !Number.isFinite(sample.time) || sample.time < 0) continue;
+        const value = activeChartTab === 'errors'
+          ? (sample.totalTyped > 0 ? Math.round((100 * (Number(sample.mistakes) || 0) / sample.totalTyped) * 10) / 10 : null)
+          : sample[activeChartTab];
+        if (Number.isFinite(value)) {
+          points.set(sample.time, value);
+        } else if (!points.has(sample.time)) {
+          points.set(sample.time, null);
         }
-      } else if (activeChartTab === 'accuracy') {
-        if (p.accuracyHistory && p.accuracyHistory.length > 0) {
-          data = p.accuracyHistory.map(h => h.accuracy);
-        }
-      } else if (activeChartTab === 'progress') {
-        data = [];
       }
+      const data = [...points].sort(([a], [b]) => a - b).map(([x, y]) => ({ x, y }));
 
       return {
         label: `${p.name} (#${p.authoritativeRank})`,
@@ -313,7 +305,8 @@ export default function Compare() {
         borderColor: p.palette.stroke,
         backgroundColor: p.palette.bg,
         borderWidth: 2.5,
-        tension: 0.35,
+        tension: 0,
+        spanGaps: false,
         fill: false,
         pointRadius: 3,
         pointHoverRadius: 6,
@@ -321,7 +314,7 @@ export default function Compare() {
       };
     });
 
-    return { labels, datasets };
+    return { datasets };
   }, [comparedParticipants, activeChartTab]);
 
   // Chart Configuration Options
@@ -346,6 +339,8 @@ export default function Compare() {
     },
     scales: {
       x: {
+        type: 'linear',
+        title: { display: true, text: 'Elapsed seconds' },
         grid: { color: '#f1f5f9' },
         ticks: { font: { size: 11, family: 'Inter' }, color: '#64748b' }
       },
@@ -353,7 +348,7 @@ export default function Compare() {
         grid: { color: '#f1f5f9' },
         ticks: { font: { size: 11, family: 'Inter' }, color: '#64748b' },
         beginAtZero: activeChartTab !== 'accuracy',
-        max: activeChartTab === 'accuracy' || activeChartTab === 'progress' ? 100 : undefined
+        max: ['accuracy', 'progress', 'errors'].includes(activeChartTab) ? 100 : undefined
       }
     }
   }), [activeChartTab]);
@@ -530,23 +525,29 @@ export default function Compare() {
           gridTemplateColumns: `repeat(auto-fit, minmax(220px, 1fr))`,
           gap: '14px', marginBottom: '22px' }}>
           {comparedParticipants.map((p) => {
-            const isStale = isParticipantStale(p.updatedAt);
+            const presence = classifyParticipantPresence(p, clockReady ? serverNow() : NaN);
             let statusBadge = (
               <span style={{ background: '#ecfdf5', color: '#059669', fontSize: '10.5px', fontWeight: 600, padding: '2px 7px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                <span style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#059669' }} /> Typing
+                <span style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#059669' }} /> {presence.activity}
               </span>
             );
 
-            if (p.finished) {
+            if (presence.activity === 'Finished') {
               statusBadge = (
                 <span style={{ background: '#eff6ff', color: '#2563eb', fontSize: '10.5px', fontWeight: 600, padding: '2px 7px', borderRadius: '6px' }}>
-                  ✓ Completed
+                  ✓ Finished
                 </span>
               );
-            } else if (isStale) {
+            } else if (presence.connection === 'Offline') {
               statusBadge = (
                 <span style={{ background: '#f1f5f9', color: '#64748b', fontSize: '10.5px', fontWeight: 600, padding: '2px 7px', borderRadius: '6px' }}>
                   ○ Offline
+                </span>
+              );
+            } else if (presence.activity === 'Idle') {
+              statusBadge = (
+                <span style={{ background: '#fffbeb', color: '#b45309', fontSize: '10.5px', fontWeight: 600, padding: '2px 7px', borderRadius: '6px' }}>
+                  ● Connected · Idle
                 </span>
               );
             }
@@ -676,6 +677,8 @@ export default function Compare() {
 
             {/* Metric Tab Selector */}
             <div style={{ display: 'flex', background: '#f1f5f9', padding: '3px', borderRadius: '10px' }}>
+              <button type="button" className="btn btn-secondary btn-sm" aria-pressed={activeChartTab === 'rollingWpm'} onClick={() => setActiveChartTab('rollingWpm')}>Rolling WPM</button>
+              <button type="button" className="btn btn-secondary btn-sm" aria-pressed={activeChartTab === 'errors'} onClick={() => setActiveChartTab('errors')}>Error rate</button>
               <button
                 type="button" onClick={() => setActiveChartTab('wpm')}
                 style={{
@@ -760,13 +763,15 @@ export default function Compare() {
                 <tr style={{ borderBottom: '1px solid #f8fafc' }}>
                   <td style={{ padding: '12px 14px', fontWeight: 500, color: '#475569' }}>Status</td>
                   {comparedParticipants.map(p => {
-                    const isStale = isParticipantStale(p.updatedAt);
+                    const presence = classifyParticipantPresence(p, clockReady ? serverNow() : NaN);
                     return (
                       <td key={p.id} style={{ padding: '12px 14px', textAlign: 'center' }}>
-                        {p.finished ? (
-                          <span style={{ background: '#eff6ff', color: '#2563eb', fontSize: '11px', fontWeight: 500, padding: '2px 8px', borderRadius: '6px' }}>Completed</span>
-                        ) : isStale ? (
+                        {presence.activity === 'Finished' ? (
+                          <span style={{ background: '#eff6ff', color: '#2563eb', fontSize: '11px', fontWeight: 500, padding: '2px 8px', borderRadius: '6px' }}>Finished</span>
+                        ) : presence.connection === 'Offline' ? (
                           <span style={{ background: '#f1f5f9', color: '#64748b', fontSize: '11px', fontWeight: 500, padding: '2px 8px', borderRadius: '6px' }}>Offline</span>
+                        ) : presence.activity === 'Idle' ? (
+                          <span style={{ background: '#fffbeb', color: '#b45309', fontSize: '11px', fontWeight: 500, padding: '2px 8px', borderRadius: '6px' }}>Idle</span>
                         ) : (
                           <span style={{ background: '#ecfdf5', color: '#059669', fontSize: '11px', fontWeight: 500, padding: '2px 8px', borderRadius: '6px' }}>Typing</span>
                         )}

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { collection, query, where, onSnapshot, doc, setDoc, addDoc, runTransaction } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc, setDoc, addDoc, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
@@ -475,7 +475,8 @@ export default function EventManager() {
               difficulty: String(current.difficulty || 'easy').toLowerCase(),
             }),
             status: 'active',
-            startTime: new Date().toISOString(),
+            startTime: serverTimestamp(),
+            finalizedAt: null,
           });
           transaction.update(eventRef, { status: targetStatus, competitionId: competitionRef.id });
           return competitionRef.id;

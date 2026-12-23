@@ -40,20 +40,32 @@ export function calculateFinalScore(wpm, accuracy) {
 }
 
 /**
- * Sort participants by ranking rules:
+ * Deterministic comparator for overall participant ranking:
  * 1. Highest Final Score
  * 2. If tie → Higher Accuracy
- * 3. If tie → Lower Mistake Count
+ * 3. If tie → Fewer Mistakes
+ * 4. If tie → Higher WPM
+ * 5. If tie → Stable lexical ID order
+ */
+export function compareParticipantsOverall(a, b) {
+    const scoreDiff = (Number(b?.score) || 0) - (Number(a?.score) || 0);
+    if (scoreDiff !== 0) return scoreDiff;
+    const accDiff = (Number(b?.accuracy) || 0) - (Number(a?.accuracy) || 0);
+    if (accDiff !== 0) return accDiff;
+    const mistakeDiff = (Number(a?.mistakes) || 0) - (Number(b?.mistakes) || 0);
+    if (mistakeDiff !== 0) return mistakeDiff;
+    const wpmDiff = (Number(b?.wpm) || 0) - (Number(a?.wpm) || 0);
+    if (wpmDiff !== 0) return wpmDiff;
+    return String(a?.id || a?.studentId || '').localeCompare(String(b?.id || b?.studentId || ''));
+}
+
+/**
+ * Sort participants by unified ranking rules
  */
 export function rankParticipants(participants) {
-    return [...participants].sort((a, b) => {
-        // 1. Higher final score wins
-        if (b.score !== a.score) return b.score - a.score;
-        // 2. Higher accuracy wins
-        if (b.accuracy !== a.accuracy) return b.accuracy - a.accuracy;
-        // 3. Fewer mistakes wins
-        return (a.mistakes || 0) - (b.mistakes || 0);
-    }).map((p, index) => ({ ...p, rank: index + 1 }));
+    return [...participants]
+        .sort(compareParticipantsOverall)
+        .map((p, index) => ({ ...p, rank: index + 1 }));
 }
 
 /**

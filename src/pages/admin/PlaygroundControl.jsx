@@ -1,12 +1,13 @@
+import { useCompetitionClock } from '../../hooks/useCompetitionClock';
 import { useState, useEffect } from 'react';
 import { confirmDialog } from '../../components/ConfirmDialog';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { doc, setDoc, onSnapshot, collection, getDocs, addDoc, updateDoc, writeBatch, query, where, runTransaction } from 'firebase/firestore';
+import { doc, setDoc, onSnapshot, collection, getDocs, addDoc, updateDoc, writeBatch, query, where } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../../lib/firebase';
 import { useAuth } from '../../context/AuthContext';
 import { getShuffledParagraph, getParagraphForDuration, getTargetWordsForDuration, PARAGRAPH_CATEGORIES, PARAGRAPH_LENGTHS, countWords } from '../../constants/theme';
-import { calculateAuthoritativeTimer, calculateCountdownRemaining, toEpochMilliseconds } from '../../lib/serverTimer';
+import { calculateAuthoritativeTimer, calculateCountdownRemaining } from '../../lib/serverTimer';
 import { FiArrowLeft, FiPlay, FiSquare, FiClock, FiDelete, FiFileText, FiUsers, FiRefreshCw, FiAward, FiRadio, FiDollarSign, FiCheck, FiX, FiLock, FiUnlock, FiPlus, FiMinus, FiZap, FiShuffle } from 'react-icons/fi';
 
 export default function PlaygroundControl() {
@@ -14,7 +15,11 @@ export default function PlaygroundControl() {
     const [searchParams] = useSearchParams();
     const { userData } = useAuth();
     const [settings, setSettings] = useState(null);
-    const [participants, setParticipants] = useState([]);
+    const { now: serverNow, ready: clockReady } = useCompetitionClock('playground', settings?.status);
+    const [participantRecords, setParticipants] = useState([]);
+    const participants = participantRecords
+        .filter(participant => !settings?.roundStartedAt || participant.roundStartedAt === settings.roundStartedAt)
+        .map((participant, index) => ({ ...participant, rank: index + 1 }));
     const [batches, setBatches] = useState([]);
     const [students, setStudents] = useState([]);
     const [form, setForm] = useState({
@@ -67,42 +72,20 @@ export default function PlaygroundControl() {
 
     // Authoritative competition timer for Admin (resilient to tab reload or closure)
     useEffect(() => {
-        if (settings?.status !== 'active' || !settings?.startedAt) {
+        if (!clockReady || settings?.status !== 'active' || !settings?.startedAt) {
             setAdminTimeLeft(0);
             return;
         }
 
         const updateTime = () => {
-            const { timeLeft: rem } = calculateAuthoritativeTimer(settings.startedAt, settings.duration);
+            const { timeLeft: rem } = calculateAuthoritativeTimer(settings.startedAt, settings.duration, serverNow());
             setAdminTimeLeft(rem);
         };
 
         updateTime();
         const interval = setInterval(updateTime, 250);
         return () => clearInterval(interval);
-    }, [settings?.status, settings?.startedAt, settings?.duration]);
-
-    useEffect(() => {
-        if (settings?.status !== 'countdown' || !settings?.countdownStartedAt) return undefined;
-        const countdownStartedAt = toEpochMilliseconds(settings.countdownStartedAt);
-        const countdownSeconds = Number(settings.countdownSeconds) || 10;
-        if (!Number.isFinite(countdownStartedAt)) return undefined;
-
-        const plannedStart = countdownStartedAt + countdownSeconds * 1000;
-        const timeout = setTimeout(() => {
-            runTransaction(db, async transaction => {
-                const settingsRef = doc(db, 'settings', 'playground');
-                const snapshot = await transaction.get(settingsRef);
-                if (snapshot.data()?.status !== 'countdown' ||
-                    toEpochMilliseconds(snapshot.data()?.countdownStartedAt) !== countdownStartedAt) return;
-                transaction.update(settingsRef, {
-                    status: 'active',
-                    startedAt: new Date(plannedStart).toISOString(),
-                });
-            }).catch(error => console.error('Could not start the competition after countdown:', error));
-        }, Math.max(0, plannedStart - Date.now()));
-        return () => clearTimeout(timeout);
-    }, [settings?.status, settings?.countdownStartedAt, settings?.countdownSeconds]);
+    }, [settings?.status, settings?.startedAt, settings?.duration, clockReady, serverNow]);
 
     useEffect(() => {
         if (settings?.status !== 'countdown' || !settings?.countdownStartedAt) {
@@ -162,44 +145,20 @@ export default function PlaygroundControl() {
         }
     };
 
-    const clearPreviousParticipants = async () => {
+    const startRound = async (delaySeconds) => {
         try {
-            const snap = await getDocs(collection(db, 'playground_participants'));
-            if (snap.docs.length > 0) {
-                const batch = writeBatch(db);
-                snap.docs.forEach(d => batch.delete(d.ref));
-                await batch.commit();
-            }
-        } catch (e) {
-            console.warn('Error clearing previous participants:', e);
+            const paragraph = form.paragraph || getShuffledParagraph({
+                difficulty: form.difficulty, length: selectedLength, category: selectedCategory,
+            });
+            const start = httpsCallable(functions, 'startPlaygroundRound');
+            await start({ ...form, paragraph, selectedStudentIds, delaySeconds });
+        } catch (error) {
+            window.alert(error.message || 'Could not start the competition.');
         }
     };
 
-    const startCountdown = async () => {
-        await clearPreviousParticipants();
-        const para = form.paragraph || getShuffledParagraph({ difficulty: form.difficulty, length: selectedLength, category: selectedCategory });
-        await updateSettings({
-            ...form,
-            paragraph: para,
-            status: 'countdown',
-            selectedStudentIds,
-            countdownSeconds: form.countdownSeconds,
-            countdownStartedAt: new Date().toISOString(),
-        });
-    };
-
-    const startNow = async () => {
-        await clearPreviousParticipants();
-        const para = form.paragraph || getShuffledParagraph({ difficulty: form.difficulty, length: selectedLength, category: selectedCategory });
-        await updateSettings({
-            ...form,
-            paragraph: para,
-            status: 'active',
-            selectedStudentIds,
-            startedAt: new Date().toISOString(),
-            countdownSeconds: 3,
-        });
-    };
+    const startCountdown = () => startRound(Number(form.countdownSeconds) || 10);
+    const startNow = () => startRound(0);
 
     const stopCompetition = async () => {
         await updateSettings({ status: 'ended', endedAt: new Date().toISOString() });
