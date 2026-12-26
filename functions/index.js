@@ -12,7 +12,7 @@ const adminAuth = getAuth();
 // ═══════════════════════════════════════════════════════════
 // 1. Initialize Super Admin (one-time setup)
 // ═══════════════════════════════════════════════════════════
-exports.initSuperAdmin = onCall({ region: "asia-south1" }, async (request) => {
+exports.initSuperAdmin = onCall({ region: "asia-south1", cors: true }, async (request) => {
     // Only allow if NO superadmin exists yet OR caller is already superadmin
     const { targetEmail } = request.data;
     if (!targetEmail) throw new HttpsError("invalid-argument", "targetEmail is required");
@@ -71,7 +71,7 @@ exports.initSuperAdmin = onCall({ region: "asia-south1" }, async (request) => {
 // ═══════════════════════════════════════════════════════════
 // 2. Promote User to Super Admin (restricted)
 // ═══════════════════════════════════════════════════════════
-exports.promoteSuperAdmin = onCall({ region: "asia-south1" }, async (request) => {
+exports.promoteSuperAdmin = onCall({ region: "asia-south1", cors: true }, async (request) => {
     // Only superadmin can call
     if (!request.auth) throw new HttpsError("unauthenticated", "Login required");
     if (request.auth.token.role !== "superadmin") {
@@ -113,7 +113,7 @@ exports.promoteSuperAdmin = onCall({ region: "asia-south1" }, async (request) =>
 // ═══════════════════════════════════════════════════════════
 // 3. Set User Role (admin/user)
 // ═══════════════════════════════════════════════════════════
-exports.setUserRole = onCall({ region: "asia-south1" }, async (request) => {
+exports.setUserRole = onCall({ region: "asia-south1", cors: true }, async (request) => {
     if (!request.auth) throw new HttpsError("unauthenticated", "Login required");
     if (request.auth.token.role !== "superadmin") {
         throw new HttpsError("permission-denied", "Only Super Admin can change roles");
@@ -146,7 +146,7 @@ exports.setUserRole = onCall({ region: "asia-south1" }, async (request) => {
 // ═══════════════════════════════════════════════════════════
 // 4. Disable/Enable User
 // ═══════════════════════════════════════════════════════════
-exports.toggleUserAccess = onCall({ region: "asia-south1" }, async (request) => {
+exports.toggleUserAccess = onCall({ region: "asia-south1", cors: true }, async (request) => {
     if (!request.auth) throw new HttpsError("unauthenticated", "Login required");
     if (request.auth.token.role !== "superadmin") {
         throw new HttpsError("permission-denied", "Only Super Admin");
@@ -172,7 +172,7 @@ exports.toggleUserAccess = onCall({ region: "asia-south1" }, async (request) => 
 // ═══════════════════════════════════════════════════════════
 // 5. List All Users (paginated)
 // ═══════════════════════════════════════════════════════════
-exports.listAllUsers = onCall({ region: "asia-south1" }, async (request) => {
+exports.listAllUsers = onCall({ region: "asia-south1", cors: true }, async (request) => {
     if (!request.auth) throw new HttpsError("unauthenticated", "Login required");
     if (request.auth.token.role !== "superadmin") {
         throw new HttpsError("permission-denied", "Only Super Admin");
@@ -200,7 +200,7 @@ exports.listAllUsers = onCall({ region: "asia-south1" }, async (request) => {
 // ═══════════════════════════════════════════════════════════
 // 6. Set Maintenance Mode
 // ═══════════════════════════════════════════════════════════
-exports.setMaintenanceMode = onCall({ region: "asia-south1" }, async (request) => {
+exports.setMaintenanceMode = onCall({ region: "asia-south1", cors: true }, async (request) => {
     if (!request.auth) throw new HttpsError("unauthenticated", "Login required");
     if (request.auth.token.role !== "superadmin") {
         throw new HttpsError("permission-denied", "Only Super Admin");
@@ -226,7 +226,7 @@ exports.setMaintenanceMode = onCall({ region: "asia-south1" }, async (request) =
 // ═══════════════════════════════════════════════════════════
 // 7. Get Admin Activity Logs
 // ═══════════════════════════════════════════════════════════
-exports.getAdminLogs = onCall({ region: "asia-south1" }, async (request) => {
+exports.getAdminLogs = onCall({ region: "asia-south1", cors: true }, async (request) => {
     if (!request.auth) throw new HttpsError("unauthenticated", "Login required");
     if (request.auth.token.role !== "superadmin") {
         throw new HttpsError("permission-denied", "Only Super Admin");
@@ -250,7 +250,7 @@ exports.getAdminLogs = onCall({ region: "asia-south1" }, async (request) => {
 // ═══════════════════════════════════════════════════════════
 // 8. Force Logout All Users (revoke tokens)
 // ═══════════════════════════════════════════════════════════
-exports.forceLogoutAll = onCall({ region: "asia-south1" }, async (request) => {
+exports.forceLogoutAll = onCall({ region: "asia-south1", cors: true }, async (request) => {
     if (!request.auth) throw new HttpsError("unauthenticated", "Login required");
     if (request.auth.token.role !== "superadmin") {
         throw new HttpsError("permission-denied", "Only Super Admin");
@@ -275,7 +275,7 @@ exports.forceLogoutAll = onCall({ region: "asia-south1" }, async (request) => {
 // ═══════════════════════════════════════════════════════════
 // 9. Create Admin (Super Admin only)
 // ═══════════════════════════════════════════════════════════
-exports.createAdmin = onCall({ region: "asia-south1" }, async (request) => {
+exports.createAdmin = onCall({ region: "asia-south1", cors: true }, async (request) => {
     if (!request.auth) throw new HttpsError("unauthenticated", "Login required");
     if (request.auth.token.role !== "superadmin") {
         throw new HttpsError("permission-denied", "Only Super Admin can create admins");
@@ -340,7 +340,7 @@ exports.createAdmin = onCall({ region: "asia-south1" }, async (request) => {
 // ═══════════════════════════════════════════════════════════
 // 10. Delete / Terminate Admin (Super Admin only)
 // ═══════════════════════════════════════════════════════════
-exports.deleteAdmin = onCall({ region: "asia-south1" }, async (request) => {
+exports.deleteAdmin = onCall({ region: "asia-south1", cors: true }, async (request) => {
     if (!request.auth) throw new HttpsError("unauthenticated", "Login required");
     if (request.auth.token.role !== "superadmin") {
         throw new HttpsError("permission-denied", "Only Super Admin");
@@ -399,7 +399,7 @@ exports.deleteAdmin = onCall({ region: "asia-south1" }, async (request) => {
 // ═══════════════════════════════════════════════════════════
 // 11. Erase Institute Data (Super Admin only, DESTRUCTIVE)
 // ═══════════════════════════════════════════════════════════
-exports.eraseInstituteData = onCall({ region: "asia-south1" }, async (request) => {
+exports.eraseInstituteData = onCall({ region: "asia-south1", cors: true }, async (request) => {
     if (!request.auth) throw new HttpsError("unauthenticated", "Login required");
     if (request.auth.token.role !== "superadmin") {
         throw new HttpsError("permission-denied", "Only Super Admin can erase data");
@@ -1420,7 +1420,7 @@ exports.reviewParticipantAntiCheat = onCall({ region: "asia-south1", cors: true 
  * Review missing event references without returning participant contact details.
  * A missing event is a review finding because the registration may be legitimate.
  */
-exports.scanEventData = onCall({ region: "asia-south1" }, async (request) => {
+exports.scanEventData = onCall({ region: "asia-south1", cors: true }, async (request) => {
     if (request.auth?.token.role !== "superadmin") {
         throw new HttpsError("permission-denied", "Super administrator access is required.");
     }
@@ -1459,7 +1459,7 @@ exports.scanEventData = onCall({ region: "asia-south1" }, async (request) => {
     };
 });
 
-exports.cleanVerifiedEventGhosts = onCall({ region: "asia-south1" }, async (request) => {
+exports.cleanVerifiedEventGhosts = onCall({ region: "asia-south1", cors: true }, async (request) => {
     if (request.auth?.token.role !== "superadmin") {
         throw new HttpsError("permission-denied", "Super administrator access is required.");
     }
@@ -1631,9 +1631,9 @@ exports.registerForEvent = onCall({ region: "asia-south1", cors: true }, async (
     return result;
 });
 
-exports.getCompetitionClock = onCall({ region: "asia-south1" }, () => ({ serverTimeMs: Date.now() }));
+exports.getCompetitionClock = onCall({ region: "asia-south1", cors: true }, () => ({ serverTimeMs: Date.now() }));
 
-exports.startPlaygroundRound = onCall({ region: "asia-south1" }, async request => {
+exports.startPlaygroundRound = onCall({ region: "asia-south1", cors: true }, async request => {
     if (!["admin", "superadmin"].includes(request.auth?.token.role)) {
         throw new HttpsError("permission-denied", "Only administrators can start a round.");
     }

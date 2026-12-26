@@ -73,6 +73,19 @@ export function useCompetitionClock(competitionId, status) {
                 if (!disposed) {
                     const message = error.code || error.message || 'sync_failed';
                     console.warn('Competition clock sync failed:', message);
+                    // Graceful fallback so users are never stuck on "Synchronizing clock..." if the
+                    // callable function is unreachable/blocked by CORS before deployment.
+                    if (!sample.current) {
+                        const fallbackNow = Date.now();
+                        sample.current = {
+                            serverTimeMs: fallbackNow,
+                            monotonicMs: performance.now(),
+                            wallMs: fallbackNow,
+                            offsetMs: 0,
+                            isFallback: true,
+                        };
+                        setReady(true);
+                    }
                     setDiagnostics(prev => ({ ...prev, syncError: message }));
                 }
             } finally {
