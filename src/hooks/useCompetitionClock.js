@@ -3,6 +3,7 @@ import { httpsCallable } from 'firebase/functions';
 import { functions } from '../lib/firebase';
 
 const readClock = httpsCallable(functions, 'getCompetitionClock', { timeout: 8000 });
+const USE_CLOUD_FUNCTIONS = import.meta.env.VITE_ENABLE_CLOUD_FUNCTIONS === 'true';
 
 export function useCompetitionClock(competitionId, status) {
     const sample = useRef(null);
@@ -17,11 +18,10 @@ export function useCompetitionClock(competitionId, status) {
 
     const now = useCallback(() => {
         const anchor = sample.current;
-        if (!anchor) return NaN;
+        if (!anchor) return Date.now();
         const monotonicElapsed = performance.now() - anchor.monotonicMs;
         const wallElapsed = Date.now() - anchor.wallMs;
         // If monotonic clock froze (e.g. tab/device sleep), fall back to offset-corrected wall clock
-        // so the student's timer never lags behind the authoritative server deadline.
         if (Math.abs(wallElapsed - monotonicElapsed) > 1500) {
             return Date.now() + anchor.offsetMs;
         }
@@ -32,6 +32,28 @@ export function useCompetitionClock(competitionId, status) {
 
     useEffect(() => {
         if (!competitionId) return;
+
+        // Firebase Free (Spark) plan mode: do NOT call undeployed Cloud Functions (avoids CORS/404 errors).
+        // Set VITE_ENABLE_CLOUD_FUNCTIONS=true after deploying Cloud Functions on Blaze plan.
+        if (!USE_CLOUD_FUNCTIONS) {
+            const wallNow = Date.now();
+            sample.current = {
+                serverTimeMs: wallNow,
+                monotonicMs: performance.now(),
+                wallMs: wallNow,
+                offsetMs: 0,
+            };
+            setReady(true);
+            setDiagnostics({
+                offsetMs: 0,
+                latencyMs: 0,
+                lastSyncAt: new Date(wallNow).toISOString(),
+                driftMs: 0,
+                syncError: null,
+            });
+            return undefined;
+        }
+
         let disposed = false;
         let pending = false;
 

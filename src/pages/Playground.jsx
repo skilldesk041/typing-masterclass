@@ -216,45 +216,47 @@ export default function Playground() {
             const devInfo = getDeviceInfo();
             const locationPromise = getLocation();
 
-            // ── Primary Path: Secure Cloud Function authentication ──
+            // ── Primary Path: Secure Cloud Function authentication (only when enabled on Blaze plan) ──
             let loginSuccessful = false;
-            try {
-                const location = await Promise.race([
-                    locationPromise,
-                    new Promise(resolve => setTimeout(() => resolve('Unknown Location'), 1200))
-                ]);
-                const loginFn = httpsCallable(functions, 'studentLogin');
-                const res = await loginFn({
-                    studentId: trimmedId,
-                    password: trimmedPassword,
-                    forceOverride,
-                    deviceInfo: devInfo,
-                    location,
-                });
+            if (import.meta.env.VITE_ENABLE_CLOUD_FUNCTIONS === 'true') {
+                try {
+                    const location = await Promise.race([
+                        locationPromise,
+                        new Promise(resolve => setTimeout(() => resolve('Unknown Location'), 1200))
+                    ]);
+                    const loginFn = httpsCallable(functions, 'studentLogin');
+                    const res = await loginFn({
+                        studentId: trimmedId,
+                        password: trimmedPassword,
+                        forceOverride,
+                        deviceInfo: devInfo,
+                        location,
+                    });
 
-                if (res.data?.success) {
-                    const { customToken, student: studentData, deviceToken: devTok, loginTime: lTime } = res.data;
-                    if (customToken) {
-                        await signInWithCustomToken(auth, customToken).catch(() => {});
+                    if (res.data?.success) {
+                        const { customToken, student: studentData, deviceToken: devTok, loginTime: lTime } = res.data;
+                        if (customToken) {
+                            await signInWithCustomToken(auth, customToken).catch(() => {});
+                        }
+                        setStudent(studentData);
+                        setDeviceToken(devTok);
+                        setLoginTime(lTime);
+                        setSessionTimeLeft(SESSION_DURATION);
+                        localStorage.setItem(SESSION_KEY, JSON.stringify({ student: studentData, loginTime: lTime, deviceToken: devTok }));
+                        window.dispatchEvent(new Event('ztypers-student-auth-change'));
+                        loginSuccessful = true;
+                    } else if (res.data?.duplicateDevice) {
+                        setForceLoginPrompt(true);
+                        setLoggingIn(false);
+                        return;
+                    } else if (res.data?.status === 'disabled' && res.data.disabledStudent) {
+                        setDisabledStudent(res.data.disabledStudent);
+                        setLoggingIn(false);
+                        return;
                     }
-                    setStudent(studentData);
-                    setDeviceToken(devTok);
-                    setLoginTime(lTime);
-                    setSessionTimeLeft(SESSION_DURATION);
-                    localStorage.setItem(SESSION_KEY, JSON.stringify({ student: studentData, loginTime: lTime, deviceToken: devTok }));
-                    window.dispatchEvent(new Event('ztypers-student-auth-change'));
-                    loginSuccessful = true;
-                } else if (res.data?.duplicateDevice) {
-                    setForceLoginPrompt(true);
-                    setLoggingIn(false);
-                    return;
-                } else if (res.data?.status === 'disabled' && res.data.disabledStudent) {
-                    setDisabledStudent(res.data.disabledStudent);
-                    setLoggingIn(false);
-                    return;
+                } catch (fnErr) {
+                    console.warn('Server function login fallback to client-side crypto:', fnErr);
                 }
-            } catch (fnErr) {
-                console.warn('Server function login fallback to client-side crypto:', fnErr);
             }
 
             // ── Fallback Path: Client-Side Salted Hash Verification & Auto-Migration ──
@@ -752,8 +754,8 @@ export default function Playground() {
                 console.warn('Session log save error:', sErr);
             }
 
-            // 3. Server verification via Cloud Function if enabled
-            if (settings?.roundStartedAt || import.meta.env.VITE_ENABLE_SERVER_SCORING === 'true') {
+            // 3. Server verification via Cloud Function only when Cloud Functions are enabled (Blaze plan)
+            if (import.meta.env.VITE_ENABLE_CLOUD_FUNCTIONS === 'true' && (settings?.roundStartedAt || import.meta.env.VITE_ENABLE_SERVER_SCORING === 'true')) {
                 try {
                     const submitFn = httpsCallable(functions, 'submitPlaygroundResult');
                     const res = await submitFn({

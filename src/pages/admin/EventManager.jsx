@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
-  collection, query, where, onSnapshot, doc, setDoc, addDoc, runTransaction, serverTimestamp, getDocs
+  collection, query, where, onSnapshot, doc, setDoc, addDoc, runTransaction, serverTimestamp, getDocs, getDoc, deleteDoc, writeBatch
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../../lib/firebase';
@@ -633,12 +633,66 @@ export default function EventManager() {
 
     setDeletingId(id);
     try {
-      const response = await deleteEventCallable({
-        eventId: id,
-        forceDelete: regCount > 0,
-        reason: 'Admin permanent deletion from Event Manager',
-      });
-      const result = response?.data || {};
+      const useCloudFunctions = import.meta.env.VITE_ENABLE_CLOUD_FUNCTIONS === 'true';
+      let result = null;
+
+      if (useCloudFunctions) {
+        const response = await deleteEventCallable({
+          eventId: id,
+          forceDelete: regCount > 0,
+          reason: 'Admin permanent deletion from Event Manager',
+        });
+        result = response?.data || {};
+      } else {
+        // Direct Firestore cleanup (Firebase Spark free plan — uses getDocs + writeBatch, never transaction.get(query))
+        const eventRef = doc(db, 'events', id);
+        const eventSnap = await getDoc(eventRef);
+        if (!eventSnap.exists()) {
+          result = { deleted: false, alreadyDeleted: true };
+        } else {
+          const eventData = eventSnap.data() || {};
+          if (eventData.status === EVENT_STATES.LIVE) {
+            throw new Error('Live events cannot be permanently deleted. Cancel the event first.');
+          }
+
+          const regSnap = await getDocs(query(collection(db, 'event_enrollments'), where('eventId', '==', id)));
+          const deleteRefsInBatches = async (refs) => {
+            let count = 0;
+            for (let i = 0; i < refs.length; i += 400) {
+              const batch = writeBatch(db);
+              const chunk = refs.slice(i, i + 400);
+              chunk.forEach(ref => batch.delete(ref));
+              await batch.commit();
+              count += chunk.length;
+            }
+            return count;
+          };
+
+          const deletedRegistrations = await deleteRefsInBatches(regSnap.docs.map(d => d.ref));
+          let deletedParticipants = 0;
+          if (eventData.competitionId && typeof eventData.competitionId === 'string' && !eventData.competitionId.includes('/')) {
+            const compRef = doc(db, 'competitions', eventData.competitionId);
+            const compSnap = await getDoc(compRef);
+            if (compSnap.exists() && compSnap.data()?.eventId === id) {
+              const partSnap = await getDocs(collection(db, 'competitions', eventData.competitionId, 'participants'));
+              deletedParticipants = await deleteRefsInBatches(partSnap.docs.map(d => d.ref));
+              await deleteDoc(compRef);
+            }
+            await deleteDoc(doc(db, 'competition_history', `event_${eventData.competitionId}`)).catch(() => {});
+          }
+
+          await deleteDoc(eventRef);
+          await logAdminAction('DELETE_EVENT', {
+            eventId: id,
+            eventTitle: eventData.title || '',
+            deletedRegistrations,
+            deletedParticipants,
+            deletedCount: 1 + deletedRegistrations + deletedParticipants,
+          });
+          result = { deleted: true, deletedRegistrations, deletedParticipants };
+        }
+      }
+
       if (result.alreadyDeleted) {
         showNotice('success', `"${event.title}" was already deleted.`);
       } else if (result.deleted) {
@@ -647,11 +701,11 @@ export default function EventManager() {
           : '';
         showNotice('success', `Deleted "${event.title}" permanently${extra}.`);
       } else {
-        showNotice('error', 'Server did not confirm deletion. Please refresh and try again.');
+        showNotice('error', 'Deletion was not confirmed. Please refresh and try again.');
       }
       if (detailsEvent?.id === id) setDetailsEvent(null);
     } catch (err) {
-      showNotice('error', err.message || 'Delete failed on server. The event was NOT removed.');
+      showNotice('error', err.message || 'Delete failed. The event was NOT removed.');
     } finally {
       setDeletingId(null);
     }

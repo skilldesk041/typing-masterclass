@@ -172,8 +172,40 @@ export default function PlaygroundControl() {
             const paragraph = form.paragraph || getShuffledParagraph({
                 difficulty: form.difficulty, length: selectedLength, category: selectedCategory,
             });
-            const start = httpsCallable(functions, 'startPlaygroundRound');
-            await start({ ...form, paragraph, selectedStudentIds, delaySeconds });
+            const useCloudFunctions = import.meta.env.VITE_ENABLE_CLOUD_FUNCTIONS === 'true';
+
+            if (useCloudFunctions) {
+                const start = httpsCallable(functions, 'startPlaygroundRound');
+                await start({ ...form, paragraph, selectedStudentIds, delaySeconds });
+            } else {
+                // Direct Firestore mode (Firebase Spark free plan — requires admin auth per firestore.rules)
+                const nowMs = Date.now();
+                const startMs = nowMs + delaySeconds * 1000;
+                const durationSec = Number(form.duration) || 60;
+                const startedAt = new Date(startMs).toISOString();
+                const endsAt = new Date(startMs + durationSec * 1000).toISOString();
+                await setDoc(doc(db, 'settings', 'playground'), {
+                    paragraph,
+                    duration: durationSec,
+                    selectedStudentIds,
+                    startedAt,
+                    endsAt,
+                    roundStartedAt: startedAt,
+                    startDeadlineAt: new Date(startMs),
+                    endDeadlineAt: new Date(startMs + durationSec * 1000),
+                    status: 'active',
+                    finalizedAt: null,
+                    instituteId: instituteId || null,
+                    countdownSeconds: delaySeconds,
+                    countdownStartedAt: new Date(nowMs).toISOString(),
+                    backspaceEnabled: form.backspaceEnabled !== false,
+                    difficulty: typeof form.difficulty === 'string' ? form.difficulty : 'medium',
+                    prize: Number.isFinite(Number(form.prize)) ? Number(form.prize) : 0,
+                    batchId: typeof form.batchId === 'string' ? form.batchId : '',
+                    updatedAt: new Date().toISOString(),
+                }, { merge: true });
+            }
+
             showActionNotice(
                 'success',
                 delaySeconds > 0
