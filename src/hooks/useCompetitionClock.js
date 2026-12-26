@@ -1,9 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { httpsCallable } from 'firebase/functions';
-import { functions } from '../lib/firebase';
 
-const readClock = httpsCallable(functions, 'getCompetitionClock', { timeout: 8000 });
-const USE_CLOUD_FUNCTIONS = import.meta.env.VITE_ENABLE_CLOUD_FUNCTIONS === 'true';
+async function readClock(signal) {
+    if (import.meta.env.MODE === 'emulator' || (import.meta.env.DEV && import.meta.env.VITE_USE_FIREBASE_EMULATOR === 'true')) {
+        const { httpsCallable } = await import('firebase/functions');
+        const { functions } = await import('../lib/firebase');
+        return httpsCallable(functions, 'getCompetitionClock', { timeout: 8000 })();
+    }
+    const response = await fetch('/api/competition-clock', { cache: 'no-store', signal });
+    if (!response.ok) throw new Error('Clock HTTP ' + response.status);
+    const data = await response.json();
+    if (!Number.isSafeInteger(data.serverTimeMs) || data.serverTimeMs <= 0) throw new Error('Invalid server time');
+    return { data };
+}
 
 export function useCompetitionClock(competitionId, status) {
     const sample = useRef(null);
@@ -33,29 +41,9 @@ export function useCompetitionClock(competitionId, status) {
     useEffect(() => {
         if (!competitionId) return;
 
-        // Firebase Free (Spark) plan mode: do NOT call undeployed Cloud Functions (avoids CORS/404 errors).
-        // Set VITE_ENABLE_CLOUD_FUNCTIONS=true after deploying Cloud Functions on Blaze plan.
-        if (!USE_CLOUD_FUNCTIONS) {
-            const wallNow = Date.now();
-            sample.current = {
-                serverTimeMs: wallNow,
-                monotonicMs: performance.now(),
-                wallMs: wallNow,
-                offsetMs: 0,
-            };
-            setReady(true);
-            setDiagnostics({
-                offsetMs: 0,
-                latencyMs: 0,
-                lastSyncAt: new Date(wallNow).toISOString(),
-                driftMs: 0,
-                syncError: null,
-            });
-            return undefined;
-        }
-
         let disposed = false;
         let pending = false;
+        const controller = new AbortController();
 
         const syncRefLocal = { retryTimer: null, retryCount: 0 };
 
@@ -67,9 +55,8 @@ export function useCompetitionClock(competitionId, status) {
             }
             pending = true;
             const before = performance.now();
-            const wallBefore = Date.now();
             try {
-                const { data } = await readClock();
+                const { data } = await readClock(AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]));
                 const after = performance.now();
                 const wallAfter = Date.now();
                 if (disposed || !Number.isFinite(data?.serverTimeMs)) return;
@@ -81,8 +68,7 @@ export function useCompetitionClock(competitionId, status) {
                     ? sample.current.serverTimeMs + (after - sample.current.monotonicMs)
                     : null;
                 const driftMs = previousEstimate !== null ? Math.round(estimatedServerNow - previousEstimate) : 0;
-                const wallMid = (wallBefore + wallAfter) / 2;
-                const offsetMs = Math.round(estimatedServerNow - wallMid);
+                const offsetMs = Math.round(estimatedServerNow - wallAfter);
 
                 sample.current = {
                     serverTimeMs: estimatedServerNow,
@@ -134,6 +120,7 @@ export function useCompetitionClock(competitionId, status) {
         document.addEventListener('visibilitychange', onVisible);
         return () => {
             disposed = true;
+            controller.abort();
             if (syncRefLocal.retryTimer) {
                 clearTimeout(syncRefLocal.retryTimer);
                 syncRefLocal.retryTimer = null;
