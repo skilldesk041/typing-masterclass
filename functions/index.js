@@ -1731,6 +1731,138 @@ exports.finalizeExpiredPlayground = onSchedule({ schedule: "every 1 minutes", re
     });
 });
 
+/**
+ * Secure, idempotent permanent event deletion with resumable batched cleanup.
+ * Blocks deletion of live events (requires cancellation first).
+ * Never deletes unrelated users, passages, or other events' records.
+ */
+exports.deleteEvent = onCall({ region: "asia-south1", cors: true }, async (request) => {
+    if (!["admin", "superadmin"].includes(request.auth?.token.role)) {
+        throw new HttpsError("permission-denied", "Only administrators can delete events.");
+    }
+
+    const eventId = typeof request.data?.eventId === "string" ? request.data.eventId.trim() : "";
+    const forceDelete = request.data?.forceDelete === true;
+    const reason = typeof request.data?.reason === "string" ? request.data.reason.trim().slice(0, 300) : "";
+
+    if (!eventId || eventId.includes("/") || eventId.length > 1500) {
+        throw new HttpsError("invalid-argument", "Invalid event ID.");
+    }
+
+    const eventRef = db.collection("events").doc(eventId);
+    const eventSnap = await eventRef.get();
+    if (!eventSnap.exists) {
+        return { deleted: false, alreadyDeleted: true, eventId, deletedRegistrations: 0, deletedParticipants: 0, deletedHistory: 0 };
+    }
+
+    const eventData = eventSnap.data() || {};
+    if (eventData.status === "live") {
+        throw new HttpsError("failed-precondition", "Live events cannot be permanently deleted. Cancel the event first.");
+    }
+
+    const registrationsSnap = await db.collection("event_enrollments").where("eventId", "==", eventId).get();
+    if (!registrationsSnap.empty && !forceDelete) {
+        throw new HttpsError(
+            "failed-precondition",
+            `This event has ${registrationsSnap.size} registration(s). Archive it to preserve records, or confirm permanent deletion with dependent record cleanup.`,
+            { registrationCount: registrationsSnap.size }
+        );
+    }
+
+    const deleteRefsInBatches = async (refs) => {
+        let deleted = 0;
+        for (let i = 0; i < refs.length; i += 400) {
+            const batch = db.batch();
+            const chunk = refs.slice(i, i + 400);
+            for (const ref of chunk) batch.delete(ref);
+            await batch.commit();
+            deleted += chunk.length;
+        }
+        return deleted;
+    };
+
+    const deletedRegistrations = await deleteRefsInBatches(registrationsSnap.docs.map(d => d.ref));
+
+    let deletedParticipants = 0;
+    let deletedHistory = 0;
+    if (eventData.competitionId && typeof eventData.competitionId === "string" && !eventData.competitionId.includes("/")) {
+        const compRef = db.collection("competitions").doc(eventData.competitionId);
+        const compSnap = await compRef.get();
+        if (compSnap.exists && compSnap.data()?.eventId === eventId) {
+            const partSnap = await compRef.collection("participants").get();
+            deletedParticipants = await deleteRefsInBatches(partSnap.docs.map(d => d.ref));
+            await compRef.delete();
+        }
+        const historyRef = db.collection("competition_history").doc("event_" + eventData.competitionId);
+        const historySnap = await historyRef.get();
+        if (historySnap.exists) {
+            await historyRef.delete();
+            deletedHistory = 1;
+        }
+    }
+
+    await eventRef.delete();
+
+    await db.collection("adminLogs").add({
+        action: "DELETE_EVENT",
+        actorUid: request.auth.uid,
+        eventId,
+        eventTitle: eventData.title || "",
+        reason: reason || "Permanent admin deletion",
+        deletedRegistrations,
+        deletedParticipants,
+        deletedHistory,
+        deletedCount: 1 + deletedRegistrations + deletedParticipants + deletedHistory,
+        timestamp: new Date().toISOString(),
+    });
+
+    return {
+        deleted: true,
+        eventId,
+        deletedRegistrations,
+        deletedParticipants,
+        deletedHistory,
+        deletedCount: 1 + deletedRegistrations + deletedParticipants + deletedHistory,
+    };
+});
+
+/**
+ * Automated, idempotent event registration lifecycle transitions.
+ */
+exports.transitionScheduledEvents = onSchedule({ schedule: "every 1 minutes", region: "asia-south1" }, async () => {
+    const nowMs = Date.now();
+    const candidates = await db.collection("events")
+        .where("status", "in", ["published", "registration_open", "scheduled"])
+        .get();
+
+    for (const docSnap of candidates.docs) {
+        const data = docSnap.data() || {};
+        if (!data.published) continue;
+        const opensAt = data.registrationOpenAt ? Date.parse(data.registrationOpenAt) : NaN;
+        const closesAt = data.registrationDeadline ? Date.parse(data.registrationDeadline) : NaN;
+
+        let nextStatus = null;
+        if (Number.isFinite(closesAt) && nowMs >= closesAt && data.status !== "registration_closed") {
+            nextStatus = "registration_closed";
+        } else if (Number.isFinite(opensAt) && nowMs >= opensAt && data.status === "published") {
+            nextStatus = "registration_open";
+        }
+
+        if (nextStatus) {
+            await db.runTransaction(async transaction => {
+                const fresh = await transaction.get(docSnap.ref);
+                if (!fresh.exists) return;
+                const current = fresh.data() || {};
+                if (current.status !== data.status) return;
+                transaction.update(docSnap.ref, {
+                    status: nextStatus,
+                    updatedAt: new Date().toISOString(),
+                });
+            });
+        }
+    }
+});
+
 exports.finalizeExpiredEvents = onSchedule({ schedule: "every 1 minutes", region: "asia-south1" }, async () => {
     const candidates = await db.collection("competitions")
         .where("status", "in", ["active", "ended"]).get();

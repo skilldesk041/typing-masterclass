@@ -77,8 +77,14 @@ export class RealtimeTelemetryBroadcaster {
             await setDoc(doc(db, 'playground_participants', this.studentId), payloadToSend, { merge: true });
         } catch (err) {
             console.warn('Telemetry write buffered due to network:', err);
-            // Re-queue payload for retry on reconnect
+            // Re-queue payload and schedule a retry so participant doesn't falsely turn Offline
             this.pendingPayload ??= payloadToSend;
+            if (!this.timer && this.isOnline) {
+                this.timer = setTimeout(() => {
+                    this.timer = null;
+                    this.flush();
+                }, 2000);
+            }
         }
     }
 

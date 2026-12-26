@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { collection, onSnapshot, doc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -6,10 +6,10 @@ import {
   FiUsers, FiZap, FiTarget, FiX, FiClock, FiAward,
   FiActivity, FiShare2, FiMaximize, FiMinimize, FiCopy,
   FiCheck, FiBarChart2, FiMessageCircle, FiPlay, FiType,
-  FiCalendar, FiGlobe, FiRadio, FiInfo, FiTrendingUp
+  FiCalendar, FiGlobe, FiRadio, FiInfo, FiTrendingUp, FiEye, FiPauseCircle
 } from 'react-icons/fi';
 import { useCompetitionClock } from '../hooks/useCompetitionClock';
-import { isParticipantStale, calculateAuthoritativeTimer, classifyParticipantPresence, CONNECTION_STALE_MS } from '../lib/serverTimer';
+import { isParticipantStale, calculateDeadlineTimer, classifyParticipantPresence, CONNECTION_STALE_MS } from '../lib/serverTimer';
 import { compareParticipantsOverall } from '../lib/ranking';
 import Seo from '../components/Seo';
 import Avatar from '../components/Avatar';
@@ -26,6 +26,10 @@ export default function LiveViewer() {
   const [copiedToast, setCopiedToast] = useState(false);
   const [lastSyncTime, setLastSyncTime] = useState('—');
   const [connectionStatus, setConnectionStatus] = useState('connected');
+  const [showContentModal, setShowContentModal] = useState(false);
+  const [contentStudentId, setContentStudentId] = useState(null);
+  const resultsRef = useRef(null);
+  const hasAutoScrolledRef = useRef(false);
 
   // Ranking controls matching screenshot
   const [rankTab, setRankTab] = useState('overall'); // 'overall' | 'speed' | 'accuracy' | 'typed'
@@ -75,18 +79,16 @@ export default function LiveViewer() {
       const timestamp = serverNow();
       setPresenceTime(timestamp);
       if (settings?.startedAt && settings?.duration && settings?.status === 'active') {
-        const fixedDeadline = settings.endsAt?.toMillis?.();
-        setTimeRemaining(Number.isFinite(fixedDeadline)
-          ? Math.max(0, Math.ceil((fixedDeadline - timestamp) / 1000))
-          : calculateAuthoritativeTimer(settings.startedAt, settings.duration, timestamp).timeLeft);
+        const timerResult = calculateDeadlineTimer(settings.startedAt, settings.duration, settings.endsAt, timestamp);
+        setTimeRemaining(timerResult.timeLeft);
       } else if (settings?.status === 'ended') {
         setTimeRemaining(0);
       } else {
-        setTimeRemaining(settings?.duration || 0);
+        setTimeRemaining(Number(settings?.duration) || 0);
       }
     };
     updateTimer();
-    const timer = setInterval(updateTimer, 1000);
+    const timer = setInterval(updateTimer, 250);
     return () => clearInterval(timer);
   }, [settings?.startedAt, settings?.duration, settings?.status, settings?.endsAt, clockReady, serverNow]);
 
@@ -146,6 +148,41 @@ export default function LiveViewer() {
   const isLive = settings?.status === 'active';
   const isWaiting = settings?.status === 'waiting' || settings?.status === 'countdown';
   const isEnded = settings?.status === 'ended';
+  const isTimeUp = isEnded || (isLive && clockReady && Number.isFinite(presenceTime) && timeRemaining <= 0);
+
+  // Auto-scroll smoothly to Results when live timer hits 0 / competition ends
+  useEffect(() => {
+    if (isTimeUp && !hasAutoScrolledRef.current) {
+      hasAutoScrolledRef.current = true;
+      setTimeout(() => {
+        resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 200);
+    } else if (!isTimeUp) {
+      hasAutoScrolledRef.current = false;
+    }
+  }, [isTimeUp]);
+
+  const contentStudent = useMemo(() => {
+    if (!contentStudentId) return null;
+    return rankedParticipants.find(p => p.id === contentStudentId || p.studentId === contentStudentId) || null;
+  }, [rankedParticipants, contentStudentId]);
+
+  const formatSeconds = (sec) => {
+    const safe = Math.max(0, Math.floor(Number(sec) || 0));
+    return `${String(Math.floor(safe / 60)).padStart(2, '0')}:${String(safe % 60).padStart(2, '0')}`;
+  };
+
+  const getParticipantTimeLeft = (p) => {
+    if (p.finished || isTimeUp) return 0;
+    if (clockReady && Number.isFinite(presenceTime)) {
+      if (p.endsAt) {
+        return calculateDeadlineTimer(settings?.startedAt, settings?.duration, p.endsAt, presenceTime).timeLeft;
+      }
+      if (isLive) return timeRemaining;
+    }
+    if (Number.isFinite(Number(p.timeLeft))) return Math.max(0, Math.floor(Number(p.timeLeft)));
+    return isLive ? timeRemaining : null;
+  };
 
   const durationSec = Number(settings?.duration) || 600;
   const timeProgress = durationSec > 0 ? Math.min(100, Math.round(((durationSec - timeRemaining) / durationSec) * 100)) : 0;
@@ -363,8 +400,36 @@ export default function LiveViewer() {
         ))}
       </div>
 
+      {/* ── TIME UP BANNER ── */}
+      {isTimeUp && (
+        <div style={{
+          ...cardStyle,
+          padding: '14px 18px',
+          marginBottom: '16px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '10px',
+          background: 'rgba(220,38,38,0.08)',
+          border: '1px solid rgba(220,38,38,0.28)',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--accent-danger)', fontWeight: 600, fontSize: '14px' }}>
+            <FiPauseCircle size={18} />
+            <span>Time Up! Typing has been paused for all participants — showing final results.</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            className="btn btn-secondary btn-sm"
+          >
+            Jump to Results
+          </button>
+        </div>
+      )}
+
       {/* ── 4. MAIN 2-COLUMN GRID ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 310px', gap: '18px', alignItems: 'start' }} className="live-arena-grid">
+      <div ref={resultsRef} id="live-results" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 310px', gap: '18px', alignItems: 'start', scrollMarginTop: '80px' }} className="live-arena-grid">
         {/* LEFT: Live Rankings Card */}
         <div style={{ ...cardStyle, overflow: 'hidden' }}>
           {/* Rankings Toolbar */}
@@ -390,6 +455,15 @@ export default function LiveViewer() {
               </button>
               <button type="button" onClick={() => setRankTab('typed')} style={tabBtnStyle(rankTab === 'typed')}>
                 <FiType size={12} /> Typed
+              </button>
+              <button
+                type="button"
+                onClick={() => { setContentStudentId(rankedParticipants[0]?.id || null); setShowContentModal(true); }}
+                style={tabBtnStyle(showContentModal)}
+                disabled={!settings?.paragraph}
+                title="View live typing content"
+              >
+                <FiEye size={12} /> Show Content
               </button>
               <select
                 value={statusFilter}
@@ -487,20 +561,24 @@ export default function LiveViewer() {
                     <th>Remaining Time</th>
                     <th>Connection</th>
                     <th>Activity</th>
+                    <th style={{ textAlign: 'right' }}>Content</th>
                   </tr>
                 </thead>
                 <tbody>
                   {displayTable.map(p => {
-                    const presence = classifyParticipantPresence(p, presenceTime ?? NaN);
+                    const presence = classifyParticipantPresence(p, presenceTime ?? NaN, isTimeUp);
                     const pct = Math.min(100, Math.round(p.progress || 0));
                     const typed = Number(p.totalTyped) || Number(p.correctChars) || 0;
+                    const studentTimeLeft = getParticipantTimeLeft(p);
                     const badge = presence.activity === 'Finished'
                       ? { label: 'Finished', color: 'var(--accent-primary)', bg: 'rgba(37,99,235,0.1)' }
-                      : presence.activity === 'Typing'
-                        ? { label: 'Typing', color: 'var(--accent-success)', bg: 'rgba(5,150,105,0.12)' }
-                        : presence.activity === 'Disconnected'
-                          ? { label: 'Disconnected', color: 'var(--accent-danger)', bg: 'rgba(239,68,68,0.1)' }
-                          : { label: presence.activity, color: 'var(--text-muted)', bg: 'var(--bg-input)' };
+                      : presence.activity === 'Time Up'
+                        ? { label: 'Time Up', color: 'var(--accent-danger)', bg: 'rgba(239,68,68,0.12)' }
+                        : presence.activity === 'Typing'
+                          ? { label: 'Typing', color: 'var(--accent-success)', bg: 'rgba(5,150,105,0.12)' }
+                          : presence.activity === 'Disconnected'
+                            ? { label: 'Disconnected', color: 'var(--accent-danger)', bg: 'rgba(239,68,68,0.1)' }
+                            : { label: presence.activity, color: 'var(--text-muted)', bg: 'var(--bg-input)' };
 
                     return (
                       <tr key={p.id} onClick={() => setSelectedStudent(p)} style={{ cursor: 'pointer' }}>
@@ -542,8 +620,24 @@ export default function LiveViewer() {
                             {p.accuracy || 0}%
                           </span>
                         </td>
-                        <td>{p.finished || isEnded ? '0:00' : clockReady && isLive ? `${mins}:${secs}` : '—'}</td>
-                        <td>{clockReady ? presence.connection : 'Unknown'}</td>
+                        <td style={{
+                          fontFamily: 'var(--font-mono)',
+                          fontWeight: 600,
+                          color: (p.finished || isTimeUp || (studentTimeLeft !== null && studentTimeLeft <= 15))
+                            ? 'var(--accent-danger)'
+                            : 'var(--text-primary)',
+                        }}>
+                          {studentTimeLeft === null ? '—' : formatSeconds(studentTimeLeft)}
+                        </td>
+                        <td>
+                          <span style={{
+                            fontSize: '12px',
+                            fontWeight: 500,
+                            color: presence.connection === 'Connected' ? 'var(--accent-success)' : presence.connection === 'Offline' ? 'var(--accent-danger)' : 'var(--text-muted)',
+                          }}>
+                            {clockReady ? presence.connection : 'Syncing...'}
+                          </span>
+                        </td>
                         <td>
                           <span style={{
                             display: 'inline-flex', alignItems: 'center', gap: '5px',
@@ -553,6 +647,21 @@ export default function LiveViewer() {
                             <span style={{ width: '5px', height: '5px', borderRadius: '50%', background: badge.color }} />
                             {badge.label}
                           </span>
+                        </td>
+                        <td style={{ textAlign: 'right' }}>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setContentStudentId(p.id);
+                              setShowContentModal(true);
+                            }}
+                            className="btn btn-secondary btn-sm"
+                            style={{ padding: '4px 10px', fontSize: '11.5px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                            title={`View what ${p.name || 'student'} is typing live`}
+                          >
+                            <FiEye size={12} /> Show
+                          </button>
                         </td>
                       </tr>
                     );
@@ -655,9 +764,158 @@ export default function LiveViewer() {
                 </div>
               ))}
             </div>
+            <button
+              type="button"
+              onClick={() => { setContentStudentId(selectedStudent.id); setShowContentModal(true); }}
+              className="btn btn-secondary"
+              style={{ justifyContent: 'center', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            >
+              <FiEye size={14} /> Show Live Content
+            </button>
             <button type="button" onClick={() => setSelectedStudent(null)} className="btn btn-primary" style={{ marginTop: 'auto', justifyContent: 'center' }}>
               Close
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Live Content Viewer Modal */}
+      {showContentModal && (
+        <div
+          className="modal-overlay"
+          style={{ position: 'fixed', inset: 0, zIndex: 10000, background: 'rgba(15,23,42,0.65)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}
+          onClick={() => setShowContentModal(false)}
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            style={{
+              ...cardStyle,
+              width: '100%',
+              maxWidth: '820px',
+              maxHeight: '85vh',
+              overflowY: 'auto',
+              padding: '22px 24px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+              <div>
+                <h3 style={{ fontSize: '18px', fontWeight: 600, margin: 0, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <FiEye style={{ color: 'var(--accent-primary)' }} />
+                  {contentStudent ? `${contentStudent.name}'s Live Content` : 'Live Competition Content'}
+                </h3>
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '3px', fontFamily: 'var(--font-mono)' }}>
+                  {contentStudent
+                    ? `Rank #${contentStudent.authoritativeRank} · ${contentStudent.wpm || 0} WPM · ${contentStudent.accuracy || 0}% Acc · Time Left: ${getParticipantTimeLeft(contentStudent) === null ? '—' : formatSeconds(getParticipantTimeLeft(contentStudent))}`
+                    : `${totalWords} Words · ${totalChars} Characters · Time Left: ${mins}:${secs}`}
+                </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                {rankedParticipants.length > 0 && (
+                  <select
+                    value={contentStudentId || ''}
+                    onChange={e => setContentStudentId(e.target.value || null)}
+                    style={{ height: '34px', fontSize: '12.5px', minWidth: '170px' }}
+                  >
+                    <option value="">Full Passage</option>
+                    {rankedParticipants.map(p => (
+                      <option key={p.id} value={p.id}>
+                        #{p.authoritativeRank} {p.name || p.id} ({p.progress || 0}%)
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowContentModal(false)}
+                  className="btn btn-secondary btn-sm"
+                  style={{ padding: '6px' }}
+                  aria-label="Close content modal"
+                >
+                  <FiX size={16} />
+                </button>
+              </div>
+            </div>
+
+            {!settings?.paragraph ? (
+              <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13.5px' }}>
+                No active paragraph content available right now.
+              </div>
+            ) : (() => {
+              const passage = settings.paragraph;
+              const idx = contentStudent
+                ? Math.min(passage.length, Math.max(0, Number(contentStudent.charIndex ?? contentStudent.totalTyped ?? 0)))
+                : 0;
+              const errSet = new Set(Array.isArray(contentStudent?.errorIndices) ? contentStudent.errorIndices : []);
+              const highlightStart = Math.max(0, idx - 120);
+              return (
+                <>
+                  {contentStudent && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <div style={{ flex: 1, height: '8px', borderRadius: '999px', background: 'var(--bg-input)', overflow: 'hidden' }}>
+                        <div style={{ width: `${Math.min(100, Math.round((idx / Math.max(1, passage.length)) * 100))}%`, height: '100%', background: 'var(--accent-primary)', transition: 'width 0.3s ease' }} />
+                      </div>
+                      <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)' }}>
+                        {idx} / {passage.length} chars ({Math.min(100, Math.round((idx / Math.max(1, passage.length)) * 100))}%)
+                      </span>
+                    </div>
+                  )}
+                  <div style={{
+                    padding: '16px 18px',
+                    borderRadius: '12px',
+                    background: 'var(--bg-input)',
+                    border: '1px solid var(--bg-glass-border)',
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: '15px',
+                    lineHeight: 1.85,
+                    whiteSpace: 'pre-wrap',
+                    wordBreak: 'break-word',
+                    maxHeight: '55vh',
+                    overflowY: 'auto',
+                  }}>
+                    {contentStudent ? (
+                      <>
+                        {highlightStart > 0 && (
+                          <span style={{ color: 'var(--accent-success)' }}>{passage.slice(0, highlightStart)}</span>
+                        )}
+                        {passage.slice(highlightStart, idx).split('').map((ch, rel) => {
+                          const abs = highlightStart + rel;
+                          const isErr = errSet.has(abs);
+                          return (
+                            <span
+                              key={abs}
+                              style={{
+                                color: isErr ? '#dc2626' : 'var(--accent-success)',
+                                background: isErr ? 'rgba(220,38,38,0.14)' : 'transparent',
+                                borderRadius: isErr ? '3px' : 0,
+                              }}
+                            >
+                              {ch}
+                            </span>
+                          );
+                        })}
+                        {idx < passage.length && (
+                          <span style={{
+                            background: 'rgba(37,99,235,0.2)',
+                            borderBottom: '2px solid var(--accent-primary)',
+                            color: 'var(--text-primary)',
+                            padding: '0 1px',
+                            borderRadius: '2px',
+                          }}>
+                            {passage[idx]}
+                          </span>
+                        )}
+                        <span style={{ color: 'var(--text-muted)' }}>{passage.slice(idx + 1)}</span>
+                      </>
+                    ) : (
+                      <span style={{ color: 'var(--text-primary)' }}>{passage}</span>
+                    )}
+                  </div>
+                </>
+              );
+            })()}
           </div>
         </div>
       )}

@@ -123,6 +123,7 @@ export default function UpcomingEvents() {
 
     const [copiedUpi, setCopiedUpi] = useState(false);
     const [enrollError, setEnrollError] = useState('');
+    const [unavailableEventMsg, setUnavailableEventMsg] = useState('');
     const [filterDifficulty, setFilterDifficulty] = useState('All');
     const [filterStatus, setFilterStatus] = useState('all');
     const [searchQuery, setSearchQuery] = useState('');
@@ -152,15 +153,20 @@ export default function UpcomingEvents() {
         return () => unsub();
     }, []);
 
-    // Auto-open modal when ?register= is passed
+    // Auto-open modal when ?register= is passed; show clear notice if event was deleted/unavailable
     useEffect(() => {
-        if (!registerParam || events.length === 0 || enrollTarget) return;
+        if (!registerParam || loading || enrollTarget) return;
         let target = events.find(e => e.id === registerParam);
         if (!target && (registerParam === 'true' || registerParam === 'open')) {
             target = events.find(e => e.status !== 'completed' && e.status !== 'cancelled') || events[0];
         }
-        if (target) openEnrollModal(target);
-    }, [registerParam, events]);
+        if (target) {
+            setUnavailableEventMsg('');
+            openEnrollModal(target);
+        } else if (registerParam !== 'true' && registerParam !== 'open') {
+            setUnavailableEventMsg('The event link you opened is no longer available (it may have been deleted, cancelled, or unpublished).');
+        }
+    }, [registerParam, events, loading]);
 
     // 2. Subscribe to student enrollments
     useEffect(() => {
@@ -390,6 +396,12 @@ export default function UpcomingEvents() {
         if (ev.status === EVENT_STATES.COMPLETED) {
             return { label: 'Completed', color: 'var(--text-muted)', bg: 'var(--bg-input)', border: 'var(--bg-glass-border)' };
         }
+        if (ev.status === EVENT_STATES.REGISTRATION_CLOSED) {
+            return { label: 'Registration Closed', color: '#b45309', bg: 'rgba(217,119,6,0.1)', border: 'rgba(217,119,6,0.28)' };
+        }
+        if (ev.status === EVENT_STATES.SCHEDULED) {
+            return { label: 'Scheduled', color: '#4f46e5', bg: 'rgba(79,70,229,0.1)', border: 'rgba(79,70,229,0.28)' };
+        }
         return { label: 'Open', color: 'var(--accent-success)', bg: 'rgba(5,150,105,0.1)', border: 'rgba(5,150,105,0.28)' };
     };
 
@@ -461,6 +473,18 @@ export default function UpcomingEvents() {
                     </div>
                 </div>
             </div>
+
+            {unavailableEventMsg && (
+                <div role="alert" style={{
+                    padding: '14px 18px', borderRadius: '12px', marginBottom: '20px',
+                    background: 'rgba(220,38,38,0.08)', border: '1px solid rgba(220,38,38,0.28)',
+                    color: 'var(--accent-danger)', fontSize: '13.5px', fontWeight: 500,
+                    display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px',
+                }}>
+                    <span>{unavailableEventMsg}</span>
+                    <button type="button" onClick={() => setUnavailableEventMsg('')} className="btn btn-secondary btn-sm">Dismiss</button>
+                </div>
+            )}
 
             {/* Filter Toolbar */}
             <div style={{

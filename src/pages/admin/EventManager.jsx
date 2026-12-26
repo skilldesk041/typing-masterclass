@@ -1,17 +1,20 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { collection, query, where, onSnapshot, doc, setDoc, addDoc, runTransaction, serverTimestamp } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import {
+  collection, query, where, onSnapshot, doc, setDoc, addDoc, runTransaction, serverTimestamp, getDocs
+} from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
+import { db, functions } from '../../lib/firebase';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { EVENT_STATES, canTransitionEvent } from '../../lib/eventLifecycle';
 import { confirmDialog } from '../../components/ConfirmDialog';
 import { getParagraphForDuration } from '../../constants/theme';
 import {
-  FiPlus, FiEdit2, FiTrash2, FiCalendar, FiDollarSign, FiUsers, FiClock,
+  FiPlus, FiEdit2, FiTrash2, FiCalendar, FiUsers, FiClock,
   FiX, FiBarChart2, FiPlay, FiCheckCircle, FiCopy, FiAlertTriangle,
-  FiCheck, FiCreditCard, FiImage, FiSearch, FiFilter, FiAward,
-  FiInfo, FiType, FiActivity, FiChevronDown, FiMoreVertical,
-  FiRadio, FiFileText, FiDownload, FiSettings
+  FiCheck, FiSearch, FiFilter, FiAward, FiInfo, FiRadio,
+  FiFileText, FiDownload, FiSettings, FiEye, FiArchive, FiExternalLink,
+  FiMoreVertical, FiChevronLeft, FiChevronRight, FiSlash
 } from 'react-icons/fi';
 import { Chart as ChartJS, ArcElement, Tooltip as ChartTooltip, Legend as ChartLegend } from 'chart.js';
 import { Doughnut } from 'react-chartjs-2';
@@ -21,6 +24,10 @@ import EventDataMaintenance from './EventDataMaintenance';
 ChartJS.register(ArcElement, ChartTooltip, ChartLegend);
 
 const DIFFICULTIES = ['Easy', 'Medium', 'Hard'];
+const LANGUAGES = ['English', 'Hindi', 'Bilingual'];
+const PAGE_SIZE = 10;
+
+const deleteEventCallable = httpsCallable(functions, 'deleteEvent');
 
 const toLocalDateTimeInput = value => {
   if (!value) return '';
@@ -29,20 +36,57 @@ const toLocalDateTimeInput = value => {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 };
 
+function getStatusMeta(status) {
+  switch (status) {
+    case EVENT_STATES.LIVE:
+      return { label: 'Live', color: '#059669', bg: '#ecfdf5', border: '#a7f3d0', dot: '#059669' };
+    case EVENT_STATES.REGISTRATION_OPEN:
+      return { label: 'Registration Open', color: '#059669', bg: '#ecfdf5', border: '#a7f3d0', dot: '#059669' };
+    case EVENT_STATES.REGISTRATION_CLOSED:
+      return { label: 'Registration Closed', color: '#b45309', bg: '#fffbeb', border: '#fde68a', dot: '#d97706' };
+    case EVENT_STATES.SCHEDULED:
+      return { label: 'Scheduled', color: '#4f46e5', bg: '#eef2ff', border: '#c7d2fe', dot: '#4f46e5' };
+    case EVENT_STATES.PUBLISHED:
+      return { label: 'Published', color: '#d97706', bg: '#fffbeb', border: '#fde68a', dot: '#d97706' };
+    case EVENT_STATES.COMPLETED:
+      return { label: 'Completed', color: '#2563eb', bg: '#eff6ff', border: '#bfdbfe', dot: '#2563eb' };
+    case EVENT_STATES.ARCHIVED:
+      return { label: 'Archived', color: '#475569', bg: '#f1f5f9', border: '#cbd5e1', dot: '#64748b' };
+    case EVENT_STATES.CANCELLED:
+      return { label: 'Cancelled', color: '#dc2626', bg: '#fef2f2', border: '#fecaca', dot: '#dc2626' };
+    case EVENT_STATES.DRAFT:
+    default:
+      return { label: 'Draft', color: '#64748b', bg: '#f8fafc', border: '#e2e8f0', dot: '#94a3b8' };
+  }
+}
+
 function EventModal({ event, onSave, onClose, saving }) {
+  const isLocked = event && [EVENT_STATES.LIVE, EVENT_STATES.COMPLETED, EVENT_STATES.ARCHIVED].includes(event.status);
+
   const [title, setTitle] = useState(event?.title || '');
   const [description, setDescription] = useState(event?.description || '');
+  const [bannerUrl, setBannerUrl] = useState(event?.bannerUrl || '');
+  const [language, setLanguage] = useState(event?.language || 'English');
+  const [difficulty, setDifficulty] = useState(event?.difficulty || 'Medium');
+  const [rules, setRules] = useState(event?.rules || '');
+  const [visibility, setVisibility] = useState(event?.visibility || 'public');
+
   const [eventDate, setEventDate] = useState(event?.eventDate || '');
   const [eventTime, setEventTime] = useState(event?.eventTime || '10:00 AM');
+  const [timezone, setTimezone] = useState(event?.timezone || 'Asia/Kolkata');
   const [registrationOpenAt, setRegistrationOpenAt] = useState(toLocalDateTimeInput(event?.registrationOpenAt));
   const [registrationDeadline, setRegistrationDeadline] = useState(toLocalDateTimeInput(event?.registrationDeadline));
-  const [duration, setDuration] = useState(event ? (event.duration ? event.duration / 60 : 10) : 10);
-  const [prize, setPrize] = useState(event?.prize !== undefined ? event.prize : '');
-  const [difficulty, setDifficulty] = useState(event?.difficulty || 'Medium');
+  const [duration, setDuration] = useState(event ? (event.duration ? Math.round(event.duration / 60) : 10) : 10);
+  const [resultPublication, setResultPublication] = useState(event?.resultPublication || 'immediate');
+
+  const [maxParticipants, setMaxParticipants] = useState(event?.maxParticipants ?? 100);
   const [paragraph, setParagraph] = useState(event?.paragraph || '');
-  const [maxParticipants, setMaxParticipants] = useState(event?.maxParticipants || 100);
+  const [minAccuracy, setMinAccuracy] = useState(event?.minAccuracy ?? 0);
+  const [rankingMethod, setRankingMethod] = useState(event?.rankingMethod || 'net_wpm_accuracy');
+  const [attemptLimit, setAttemptLimit] = useState(event?.attemptLimit ?? 1);
+  const [prize, setPrize] = useState(event?.prize !== undefined ? event.prize : '');
   const [entryFee, setEntryFee] = useState(event?.entryFee !== undefined ? event.entryFee : '');
-  const [visibility, setVisibility] = useState(event?.visibility || 'public');
+  const [eligibility, setEligibility] = useState(event?.eligibility || '');
 
   // Manual UPI details
   const [upiId, setUpiId] = useState(event?.upiId || '');
@@ -55,39 +99,74 @@ function EventModal({ event, onSave, onClose, saving }) {
 
   const validate = () => {
     const errs = {};
-    if (!title.trim()) errs.title = 'Event title is required';
-    if (!eventDate) errs.eventDate = 'Event date is required';
-    if (Number(duration) <= 0) errs.duration = 'Duration must be greater than 0';
+    if (!title.trim()) errs.title = 'Event title is required.';
+    if (!eventDate) errs.eventDate = 'Event date is required.';
+    if (!Number.isFinite(Number(duration)) || Number(duration) <= 0 || Number(duration) > 120) {
+      errs.duration = 'Duration must be between 1 and 120 minutes.';
+    }
+    if (!Number.isFinite(Number(maxParticipants)) || Number(maxParticipants) < 1) {
+      errs.maxParticipants = 'Max participants must be at least 1.';
+    }
+    if (Number(minAccuracy) < 0 || Number(minAccuracy) > 100) {
+      errs.minAccuracy = 'Minimum accuracy must be between 0 and 100.';
+    }
+    if (Number(attemptLimit) < 1) {
+      errs.attemptLimit = 'Attempt limit must be at least 1.';
+    }
+    if (prize !== '' && Number(prize) < 0) errs.prize = 'Prize pool cannot be negative.';
+    if (entryFee !== '' && Number(entryFee) < 0) errs.entryFee = 'Entry fee cannot be negative.';
     const opensAt = registrationOpenAt ? new Date(registrationOpenAt).getTime() : null;
     const closesAt = registrationDeadline ? new Date(registrationDeadline).getTime() : null;
-    if (opensAt !== null && !Number.isFinite(opensAt)) errs.registrationOpenAt = 'Enter a valid registration opening date';
-    if (closesAt !== null && !Number.isFinite(closesAt)) errs.registrationDeadline = 'Enter a valid registration closing date';
-    if (opensAt !== null && closesAt !== null && opensAt >= closesAt) errs.registrationDeadline = 'Registration must close after it opens';
+    if (opensAt !== null && !Number.isFinite(opensAt)) errs.registrationOpenAt = 'Invalid opening date/time.';
+    if (closesAt !== null && !Number.isFinite(closesAt)) errs.registrationDeadline = 'Invalid closing date/time.';
+    if (opensAt !== null && closesAt !== null && opensAt >= closesAt) {
+      errs.registrationDeadline = 'Registration must close after it opens.';
+    }
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
 
   const handleSubmit = (e) => {
     if (e) e.preventDefault();
-    if (!validate()) return;
-    const publish = e?.nativeEvent.submitter?.value === 'publish';
+    if (saving || !validate()) return;
+    const action = e?.nativeEvent?.submitter?.value || 'draft';
+
+    const statusPayload = event
+      ? {}
+      : action === 'publish'
+        ? { published: true, status: EVENT_STATES.PUBLISHED }
+        : action === 'schedule'
+          ? { published: true, status: EVENT_STATES.SCHEDULED }
+          : { published: false, status: EVENT_STATES.DRAFT };
+
     onSave({
       title: title.trim(),
       description: description.trim(),
+      bannerUrl: bannerUrl.trim(),
+      language,
+      difficulty,
+      rules: rules.trim(),
+      visibility,
       eventDate,
-      eventTime,
+      eventTime: eventTime.trim(),
+      timezone,
       registrationOpenAt: registrationOpenAt ? new Date(registrationOpenAt).toISOString() : '',
       registrationDeadline: registrationDeadline ? new Date(registrationDeadline).toISOString() : '',
-      duration: (Number(duration) || 10) * 60,
+      resultPublication,
+      minAccuracy: Math.max(0, Math.min(100, Number(minAccuracy) || 0)),
+      rankingMethod,
+      attemptLimit: Math.max(1, Number(attemptLimit) || 1),
+      eligibility: eligibility.trim(),
       prize: prize !== '' ? Number(prize) : 0,
-      difficulty,
-      paragraph: paragraph.trim(),
-      visibility,
-      maxParticipants: maxParticipants ? Number(maxParticipants) : 100,
       entryFee: entryFee !== '' ? Number(entryFee) : 0,
-      ...(!event && { published: publish, status: publish ? EVENT_STATES.PUBLISHED : EVENT_STATES.DRAFT }),
+      maxParticipants: Math.max(1, Number(maxParticipants) || 100),
+      ...(!isLocked && {
+        duration: (Number(duration) || 10) * 60,
+        paragraph: paragraph.trim(),
+      }),
+      ...statusPayload,
       upiId: upiId.trim(),
-      qrCodeUrl,
+      qrCodeUrl: qrCodeUrl.trim(),
       payeeName: payeeName.trim(),
       whatsappPhone: whatsappPhone.trim(),
       paymentNotes: paymentNotes.trim(),
@@ -95,221 +174,266 @@ function EventModal({ event, onSave, onClose, saving }) {
   };
 
   const shuffleParagraph = () => {
+    if (isLocked) return;
     setParagraph(getParagraphForDuration({
       durationSeconds: Number(duration) * 60,
       difficulty: difficulty.toLowerCase(),
     }));
   };
 
+  const fieldStyle = (hasErr) => ({
+    width: '100%', height: '40px', padding: '0 12px', borderRadius: '10px',
+    border: `1.5px solid ${hasErr ? '#ef4444' : '#cbd5e1'}`, fontSize: '13.5px',
+    outline: 'none', background: '#ffffff', boxSizing: 'border-box',
+  });
+  const labelStyle = { fontSize: '12.5px', fontWeight: 600, color: '#1e293b', display: 'block', marginBottom: '5px' };
+  const errStyle = { fontSize: '11.5px', color: '#dc2626', marginTop: '4px' };
+
   return (
     <div style={{
       position: 'fixed', inset: 0, zIndex: 9999,
-      background: 'rgba(15, 23, 42, 0.75)', backdropFilter: 'blur(8px)',
-      display: 'flex', justifyContent: 'center', alignItems: 'center',
-      padding: '24px 16px',
+      background: 'rgba(15, 23, 42, 0.72)', backdropFilter: 'blur(6px)',
+      display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px 16px',
     }} onClick={onClose}>
       <div onClick={e => e.stopPropagation()} style={{
-        width: '100%', maxWidth: '920px', maxHeight: '90vh',
-        background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '24px',
+        width: '100%', maxWidth: '940px', maxHeight: '90vh',
+        background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '20px',
         boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.25)',
         display: 'flex', flexDirection: 'column', overflow: 'hidden',
       }}>
         {/* Header */}
         <div style={{
-          padding: '20px 28px', borderBottom: '1px solid #f1f5f9',
+          padding: '18px 26px', borderBottom: '1px solid #f1f5f9',
           display: 'flex', justifyContent: 'space-between', alignItems: 'center',
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div style={{
-              width: '42px', height: '42px', borderRadius: '12px',
-              background: '#ede9fe', color: '#6d28d9',
+              width: '40px', height: '40px', borderRadius: '12px',
+              background: '#eef2ff', color: '#4f46e5',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
             }}>
-              <FiAward size={22} />
+              <FiAward size={20} />
             </div>
             <div>
               <h2 style={{ fontSize: '18px', fontWeight: 600, color: '#0f172a', margin: 0 }}>
-                {event ? 'Edit Tournament Event' : 'Create New Tournament Event'}
+                {event ? 'Edit Event' : 'Create New Event'}
               </h2>
-              <p style={{ fontSize: '12.5px', color: '#64748b', margin: '2px 0 0 0' }}> Set up tournament rules, entry fee, schedule, and prize distribution
+              <p style={{ fontSize: '12.5px', color: '#64748b', margin: '2px 0 0' }}>
+                {isLocked
+                  ? 'Competition settings are locked because this event has already started or ended.'
+                  : 'Configure schedule, competition rules, passage, capacity, and publishing state.'}
               </p>
             </div>
           </div>
-          <button onClick={onClose} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '50%', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+          <button type="button" onClick={onClose} aria-label="Close modal" style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '50%', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
             <FiX size={16} />
           </button>
         </div>
 
-        {/* Body Form */}
-        <form onSubmit={handleSubmit} style={{
-          padding: '24px 28px', overflowY: 'auto', flex: 1,
-          display: 'flex', flexDirection: 'column', gap: '18px',
-        }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px' }}>
-            <div>
-              <label style={{ fontSize: '13px', fontWeight: 500, color: '#1e293b', display: 'block', marginBottom: '6px' }}> Event Title *
-              </label>
-              <input
-                type="text" value={title}
-                onChange={e => setTitle(e.target.value)}
-                placeholder="e.g. Inter-College Typing Cup 2026" style={{ width: '100%', height: '42px', padding: '0 14px', borderRadius: '10px', border: `1.5px solid ${errors.title ? '#ef4444' : '#cbd5e1'}`, fontSize: '14px', outline: 'none' }}
-                required
-              />
+        {/* Form Body */}
+        <form onSubmit={handleSubmit} style={{ padding: '22px 26px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '18px' }}>
+          {/* Basic Info */}
+          <div style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#64748b', borderBottom: '1px solid #f1f5f9', paddingBottom: '6px' }}>
+            Basic Information
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
+            <div style={{ gridColumn: 'span 2' }}>
+              <label style={labelStyle}>Event Title *</label>
+              <input type="text" value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Inter-College Typing Cup 2026" style={fieldStyle(errors.title)} required />
+              {errors.title && <div style={errStyle}>{errors.title}</div>}
             </div>
-
             <div>
-              <label style={{ fontSize: '13px', fontWeight: 500, color: '#1e293b', display: 'block', marginBottom: '6px' }}> Difficulty
-              </label>
-              <select
-                value={difficulty}
-                onChange={e => setDifficulty(e.target.value)}
-                style={{ width: '100%', height: '42px', padding: '0 14px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '14px', outline: 'none' }}
-              >
+              <label style={labelStyle}>Language</label>
+              <select value={language} onChange={e => setLanguage(e.target.value)} style={fieldStyle(false)}>
+                {LANGUAGES.map(l => <option key={l} value={l}>{l}</option>)}
+              </select>
+            </div>
+            <div>
+              <label style={labelStyle}>Difficulty</label>
+              <select value={difficulty} onChange={e => setDifficulty(e.target.value)} disabled={isLocked} style={fieldStyle(false)}>
                 {DIFFICULTIES.map(d => <option key={d} value={d}>{d}</option>)}
               </select>
             </div>
-          </div>
-
-          <div>
-            <label style={{ fontSize: '13px', fontWeight: 500, color: '#1e293b', display: 'block', marginBottom: '6px' }}> Description
-            </label>
-            <textarea
-              value={description}
-              onChange={e => setDescription(e.target.value)}
-              placeholder="Brief overview of the competition rules and rewards..." rows={2}
-              style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13.5px', outline: 'none' }}
-            />
-          </div>
-
-          <div>
-            <label htmlFor="registration-opening" style={{ fontSize: '13px', fontWeight: 500, color: '#1e293b', display: 'block', marginBottom: '6px' }}>Registration opens</label>
-            <input id="registration-opening" type="datetime-local" value={registrationOpenAt}
-              onChange={e => setRegistrationOpenAt(e.target.value)}
-              style={{ width: '100%', height: '42px', padding: '0 12px', borderRadius: 10, border: '1px solid #cbd5e1' }} />
-          </div>
-          <div>
-            <label htmlFor="registration-deadline" style={{ fontSize: '13px', fontWeight: 500, color: '#1e293b', display: 'block', marginBottom: '6px' }}>Registration closes</label>
-            <input id="registration-deadline" type="datetime-local" value={registrationDeadline}
-              onChange={e => setRegistrationDeadline(e.target.value)}
-              style={{ width: '100%', height: '42px', padding: '0 12px', borderRadius: 10, border: '1px solid #cbd5e1' }} />
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
             <div>
-              <label style={{ fontSize: '13px', fontWeight: 500, color: '#1e293b', display: 'block', marginBottom: '6px' }}>Visibility</label>
-              <select value={visibility} onChange={e => setVisibility(e.target.value)} style={{ width: '100%', height: '42px', padding: '0 12px', borderRadius: '10px', border: '1.5px solid #cbd5e1', background: '#fff' }}>
+              <label style={labelStyle}>Visibility</label>
+              <select value={visibility} onChange={e => setVisibility(e.target.value)} style={fieldStyle(false)}>
                 <option value="public">Public</option>
                 <option value="private">Private</option>
               </select>
             </div>
             <div>
-              <label style={{ fontSize: '13px', fontWeight: 500, color: '#1e293b', display: 'block', marginBottom: '6px' }}> Event Date *
-              </label>
-              <input
-                type="date" value={eventDate}
-                onChange={e => setEventDate(e.target.value)}
-                style={{ width: '100%', height: '42px', padding: '0 14px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13.5px', outline: 'none' }}
-                required
-              />
-            </div>
-
-            <div>
-              <label style={{ fontSize: '13px', fontWeight: 500, color: '#1e293b', display: 'block', marginBottom: '6px' }}> Event Time
-              </label>
-              <input
-                type="text" value={eventTime}
-                onChange={e => setEventTime(e.target.value)}
-                placeholder="10:00 AM" style={{ width: '100%', height: '42px', padding: '0 14px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13.5px', outline: 'none' }}
-              />
-            </div>
-
-            <div>
-              <label style={{ fontSize: '13px', fontWeight: 500, color: '#1e293b', display: 'block', marginBottom: '6px' }}> Duration (Min) *
-              </label>
-              <input
-                type="number" value={duration}
-                onChange={e => setDuration(e.target.value)}
-                min={1}
-                style={{ width: '100%', height: '42px', padding: '0 14px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13.5px', outline: 'none' }}
-                required
-              />
+              <label style={labelStyle}>Banner Image URL (optional)</label>
+              <input type="url" value={bannerUrl} onChange={e => setBannerUrl(e.target.value)} placeholder="https://..." style={fieldStyle(false)} />
             </div>
           </div>
 
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px' }}>
+            <div>
+              <label style={labelStyle}>Description</label>
+              <textarea value={description} onChange={e => setDescription(e.target.value)} rows={2} placeholder="Brief overview of this typing competition..." style={{ ...fieldStyle(false), height: 'auto', padding: '10px 12px', resize: 'vertical' }} />
+            </div>
+            <div>
+              <label style={labelStyle}>Event Rules (optional)</label>
+              <textarea value={rules} onChange={e => setRules(e.target.value)} rows={2} placeholder="No copy-paste, tab-switch limits, tie-break rules..." style={{ ...fieldStyle(false), height: 'auto', padding: '10px 12px', resize: 'vertical' }} />
+            </div>
+          </div>
+
+          {/* Schedule */}
+          <div style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#64748b', borderBottom: '1px solid #f1f5f9', paddingBottom: '6px' }}>
+            Schedule & Timing
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '14px' }}>
+            <div>
+              <label style={labelStyle}>Competition Date *</label>
+              <input type="date" value={eventDate} onChange={e => setEventDate(e.target.value)} style={fieldStyle(errors.eventDate)} required />
+              {errors.eventDate && <div style={errStyle}>{errors.eventDate}</div>}
+            </div>
+            <div>
+              <label style={labelStyle}>Start Time</label>
+              <input type="text" value={eventTime} onChange={e => setEventTime(e.target.value)} placeholder="10:00 AM" style={fieldStyle(false)} />
+            </div>
+            <div>
+              <label style={labelStyle}>Duration (Min) *</label>
+              <input type="number" min={1} max={120} value={duration} disabled={isLocked} onChange={e => setDuration(e.target.value)} style={fieldStyle(errors.duration)} required />
+              {errors.duration && <div style={errStyle}>{errors.duration}</div>}
+            </div>
+            <div>
+              <label style={labelStyle}>Time Zone</label>
+              <select value={timezone} onChange={e => setTimezone(e.target.value)} style={fieldStyle(false)}>
+                <option value="Asia/Kolkata">Asia/Kolkata (IST)</option>
+                <option value="UTC">UTC</option>
+              </select>
+            </div>
+            <div>
+              <label style={labelStyle}>Registration Opens</label>
+              <input type="datetime-local" value={registrationOpenAt} onChange={e => setRegistrationOpenAt(e.target.value)} style={fieldStyle(errors.registrationOpenAt)} />
+              {errors.registrationOpenAt && <div style={errStyle}>{errors.registrationOpenAt}</div>}
+            </div>
+            <div>
+              <label style={labelStyle}>Registration Closes</label>
+              <input type="datetime-local" value={registrationDeadline} onChange={e => setRegistrationDeadline(e.target.value)} style={fieldStyle(errors.registrationDeadline)} />
+              {errors.registrationDeadline && <div style={errStyle}>{errors.registrationDeadline}</div>}
+            </div>
+            <div>
+              <label style={labelStyle}>Result Publication</label>
+              <select value={resultPublication} onChange={e => setResultPublication(e.target.value)} style={fieldStyle(false)}>
+                <option value="immediate">Immediate after completion</option>
+                <option value="manual">Manual admin approval</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Competition Configuration */}
+          <div style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#64748b', borderBottom: '1px solid #f1f5f9', paddingBottom: '6px' }}>
+            Competition Configuration
+          </div>
           <div>
-            <label htmlFor="event-paragraph" style={{ fontSize: '13px', fontWeight: 500, color: '#1e293b', display: 'block', marginBottom: '6px' }}>Typing passage</label>
-            <textarea id="event-paragraph" value={paragraph} rows={4} maxLength={20000}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+              <label style={{ ...labelStyle, marginBottom: 0 }}>Typing Passage</label>
+              {!isLocked && (
+                <button type="button" onClick={shuffleParagraph} className="btn btn-secondary btn-sm">
+                  Shuffle {difficulty} Passage
+                </button>
+              )}
+            </div>
+            <textarea
+              value={paragraph}
               onChange={e => setParagraph(e.target.value)}
+              disabled={isLocked}
+              rows={3}
+              maxLength={20000}
               placeholder="Write a custom passage or shuffle one for the selected difficulty."
-              style={{ width: '100%', padding: 12, border: '1px solid #cbd5e1', borderRadius: 10, resize: 'vertical' }} />
-            <button type="button" className="btn btn-secondary btn-sm" onClick={shuffleParagraph}>Shuffle {difficulty} Passage</button>
+              style={{ ...fieldStyle(false), height: 'auto', padding: '10px 12px', resize: 'vertical' }}
+            />
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '14px' }}>
+            <div>
+              <label style={labelStyle}>Max Participants *</label>
+              <input type="number" min={1} value={maxParticipants} onChange={e => setMaxParticipants(e.target.value)} style={fieldStyle(errors.maxParticipants)} />
+              {errors.maxParticipants && <div style={errStyle}>{errors.maxParticipants}</div>}
+            </div>
+            <div>
+              <label style={labelStyle}>Min Accuracy (%)</label>
+              <input type="number" min={0} max={100} value={minAccuracy} onChange={e => setMinAccuracy(e.target.value)} style={fieldStyle(errors.minAccuracy)} />
+              {errors.minAccuracy && <div style={errStyle}>{errors.minAccuracy}</div>}
+            </div>
+            <div>
+              <label style={labelStyle}>Ranking Method</label>
+              <select value={rankingMethod} onChange={e => setRankingMethod(e.target.value)} style={fieldStyle(false)}>
+                <option value="net_wpm_accuracy">Score (WPM × Accuracy)</option>
+                <option value="wpm_first">Speed First (WPM)</option>
+                <option value="accuracy_first">Accuracy First</option>
+              </select>
+            </div>
+            <div>
+              <label style={labelStyle}>Attempt Limit</label>
+              <input type="number" min={1} value={attemptLimit} onChange={e => setAttemptLimit(e.target.value)} style={fieldStyle(errors.attemptLimit)} />
+              {errors.attemptLimit && <div style={errStyle}>{errors.attemptLimit}</div>}
+            </div>
+            <div>
+              <label style={labelStyle}>Prize Pool (₹)</label>
+              <input type="number" min={0} value={prize} onChange={e => setPrize(e.target.value)} placeholder="0" style={fieldStyle(errors.prize)} />
+              {errors.prize && <div style={errStyle}>{errors.prize}</div>}
+            </div>
+            <div>
+              <label style={labelStyle}>Entry Fee (₹)</label>
+              <input type="number" min={0} value={entryFee} onChange={e => setEntryFee(e.target.value)} placeholder="0" style={fieldStyle(errors.entryFee)} />
+              {errors.entryFee && <div style={errStyle}>{errors.entryFee}</div>}
+            </div>
+          </div>
+          <div>
+            <label style={labelStyle}>Eligibility Requirements (optional)</label>
+            <input type="text" value={eligibility} onChange={e => setEligibility(e.target.value)} placeholder="e.g. Open to all enrolled students" style={fieldStyle(false)} />
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
-            <div>
-              <label style={{ fontSize: '13px', fontWeight: 500, color: '#1e293b', display: 'block', marginBottom: '6px' }}> Prize Pool (₹)
-              </label>
-              <input
-                type="number" value={prize}
-                onChange={e => setPrize(e.target.value)}
-                placeholder="0" style={{ width: '100%', height: '42px', padding: '0 14px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13.5px', outline: 'none' }}
-              />
-            </div>
+          {/* Payment Details (only shown when entry fee > 0) */}
+          {Number(entryFee) > 0 && (
+            <>
+              <div style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#64748b', borderBottom: '1px solid #f1f5f9', paddingBottom: '6px' }}>
+                Manual UPI Fallback Details
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px' }}>
+                <div>
+                  <label style={labelStyle}>UPI ID</label>
+                  <input value={upiId} onChange={e => setUpiId(e.target.value)} style={fieldStyle(false)} />
+                </div>
+                <div>
+                  <label style={labelStyle}>UPI QR Image URL</label>
+                  <input type="url" value={qrCodeUrl} onChange={e => setQrCodeUrl(e.target.value)} style={fieldStyle(false)} />
+                </div>
+                <div>
+                  <label style={labelStyle}>Payee Name</label>
+                  <input value={payeeName} onChange={e => setPayeeName(e.target.value)} style={fieldStyle(false)} />
+                </div>
+                <div>
+                  <label style={labelStyle}>WhatsApp Contact</label>
+                  <input type="tel" value={whatsappPhone} onChange={e => setWhatsappPhone(e.target.value)} style={fieldStyle(false)} />
+                </div>
+                <div>
+                  <label style={labelStyle}>Payment Notes</label>
+                  <input value={paymentNotes} onChange={e => setPaymentNotes(e.target.value)} style={fieldStyle(false)} />
+                </div>
+              </div>
+            </>
+          )}
 
-            <div>
-              <label style={{ fontSize: '13px', fontWeight: 500, color: '#1e293b', display: 'block', marginBottom: '6px' }}> Entry Fee (₹)
-              </label>
-              <input
-                type="number" value={entryFee}
-                onChange={e => setEntryFee(e.target.value)}
-                placeholder="0" style={{ width: '100%', height: '42px', padding: '0 14px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13.5px', outline: 'none' }}
-              />
-            </div>
-
-            <div>
-              <label style={{ fontSize: '13px', fontWeight: 500, color: '#1e293b', display: 'block', marginBottom: '6px' }}> Max Participants
-              </label>
-              <input
-                type="number" value={maxParticipants}
-                onChange={e => setMaxParticipants(e.target.value)}
-                placeholder="100" style={{ width: '100%', height: '42px', padding: '0 14px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13.5px', outline: 'none' }}
-              />
-            </div>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
-            <label style={{ fontSize: 13, color: '#1e293b' }}>Manual UPI ID
-              <input value={upiId} onChange={e => setUpiId(e.target.value)} style={{ width: '100%', height: 40, marginTop: 6, padding: '0 10px', borderRadius: 9, border: '1px solid #cbd5e1' }} />
-            </label>
-            <label style={{ fontSize: 13, color: '#1e293b' }}>UPI QR image URL
-              <input type="url" value={qrCodeUrl} onChange={e => setQrCodeUrl(e.target.value)} style={{ width: '100%', height: 40, marginTop: 6, padding: '0 10px', borderRadius: 9, border: '1px solid #cbd5e1' }} />
-            </label>
-            <label style={{ fontSize: 13, color: '#1e293b' }}>Payment recipient
-              <input value={payeeName} onChange={e => setPayeeName(e.target.value)} style={{ width: '100%', height: 40, marginTop: 6, padding: '0 10px', borderRadius: 9, border: '1px solid #cbd5e1' }} />
-            </label>
-            <label style={{ fontSize: 13, color: '#1e293b' }}>WhatsApp contact
-              <input type="tel" value={whatsappPhone} onChange={e => setWhatsappPhone(e.target.value)} style={{ width: '100%', height: 40, marginTop: 6, padding: '0 10px', borderRadius: 9, border: '1px solid #cbd5e1' }} />
-            </label>
-            <label style={{ fontSize: 13, color: '#1e293b' }}>Payment instructions
-              <input value={paymentNotes} onChange={e => setPaymentNotes(e.target.value)} style={{ width: '100%', height: 40, marginTop: 6, padding: '0 10px', borderRadius: 9, border: '1px solid #cbd5e1' }} />
-            </label>
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px', borderTop: '1px solid #f1f5f9', paddingTop: '16px' }}>
-            <button
-              type="button" onClick={onClose}
-              style={{ padding: '10px 18px', borderRadius: '10px', border: '1px solid #cbd5e1', background: '#fff', fontSize: '13px', fontWeight: 500, cursor: 'pointer' }}
-            > Cancel
+          {/* Footer Buttons */}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: '10px', borderTop: '1px solid #f1f5f9', paddingTop: '16px' }}>
+            <button type="button" onClick={onClose} disabled={saving} className="btn btn-secondary">
+              Cancel
             </button>
-            <button
-              type="submit" disabled={saving}
-              style={{ padding: '10px 22px', borderRadius: '10px', border: 'none', background: '#2563eb', color: '#fff', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}
-            >
+            <button type="submit" value="draft" disabled={saving} className="btn btn-secondary">
               {saving ? 'Saving...' : event ? 'Update Event' : 'Save as Draft'}
             </button>
             {!event && (
-              <button type="submit" value="publish" disabled={saving} className="btn btn-primary">
-                Publish Event
-              </button>
+              <>
+                <button type="submit" value="schedule" disabled={saving} className="btn btn-secondary">
+                  Schedule Event
+                </button>
+                <button type="submit" value="publish" disabled={saving} className="btn btn-primary">
+                  Publish Event
+                </button>
+              </>
             )}
           </div>
         </form>
@@ -323,39 +447,105 @@ export default function EventManager() {
   const navigate = useNavigate();
 
   const [events, setEvents] = useState([]);
+  const [enrollments, setEnrollments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [maintenanceOpen, setMaintenanceOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState(null);
+  const [detailsEvent, setDetailsEvent] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [actionMsg, setActionMsg] = useState('');
+  const [deletingId, setDeletingId] = useState(null);
+  const [notice, setNotice] = useState(null); // { type: 'success' | 'error', text: string }
   const [openMenuId, setOpenMenuId] = useState(null);
 
-  // Filters & Tabs
+  // Tabs, Search, Filters, Sorting, Pagination
   const [activeTab, setActiveTab] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOrder, setSortOrder] = useState('newest');
-  const [analyticsTimeframe, setAnalyticsTimeframe] = useState('This Year');
+  const [showFilters, setShowFilters] = useState(false);
+  const [filterDifficulty, setFilterDifficulty] = useState('All');
+  const [filterLanguage, setFilterLanguage] = useState('All');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [page, setPage] = useState(1);
+  const [analyticsTimeframe, setAnalyticsTimeframe] = useState('All Time');
+
+  const noticeTimerRef = useRef(null);
+  const showNotice = (type, text) => {
+    setNotice({ type, text });
+    if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = setTimeout(() => setNotice(null), 5000);
+  };
+
+  useEffect(() => () => { if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current); }, []);
 
   const instituteId = userData?.instituteId || userData?.uid || 'default';
+  const actorUid = userData?.uid || userData?.id || null;
 
-  // 2. Real-time Firestore Events Subscription
+  const logAdminAction = async (action, details) => {
+    try {
+      await addDoc(collection(db, 'adminLogs'), {
+        action,
+        actorUid,
+        ...details,
+        timestamp: new Date().toISOString(),
+      });
+    } catch (err) {
+      console.warn('Audit log write skipped:', err.message);
+    }
+  };
+
+  // Real-time Firestore listeners (single subscription per collection)
   useEffect(() => {
-    const unsub = onSnapshot(collection(db, 'events'), (snap) => {
+    const unsubEvents = onSnapshot(collection(db, 'events'), (snap) => {
       const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       docs.sort((a, b) => (b.createdAt || b.eventDate || '').localeCompare(a.createdAt || a.eventDate || ''));
       setEvents(docs);
       setLoading(false);
     }, (err) => {
-      console.warn('Events listener:', err);
+      console.error('Events listener error:', err);
+      showNotice('error', 'Failed to load events: ' + (err.message || 'Permission denied'));
       setLoading(false);
     });
 
-    return () => unsub();
+    const unsubEnrollments = onSnapshot(collection(db, 'event_enrollments'), (snap) => {
+      setEnrollments(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    }, (err) => {
+      console.warn('Enrollments listener error:', err.message);
+    });
+
+    return () => {
+      unsubEvents();
+      unsubEnrollments();
+    };
   }, []);
 
-  // Save Event Handler
+  // Reset pagination when filters change
+  useEffect(() => {
+    setPage(1);
+  }, [activeTab, searchQuery, sortOrder, filterDifficulty, filterLanguage, dateFrom, dateTo]);
+
+  // Real enrollment counts per event derived directly from event_enrollments
+  const enrollmentStats = useMemo(() => {
+    const countByEvent = {};
+    const uniqueKeys = new Set();
+    for (const e of enrollments) {
+      if (e.eventId) {
+        countByEvent[e.eventId] = (countByEvent[e.eventId] || 0) + 1;
+      }
+      const key = e.studentId || e.email?.toLowerCase() || e.phone || e.id;
+      if (key) uniqueKeys.add(key);
+    }
+    return {
+      countByEvent,
+      totalRegistrations: enrollments.length,
+      uniqueParticipants: uniqueKeys.size,
+    };
+  }, [enrollments]);
+
+  // Save / Update Event
   const handleSave = async (data, editId) => {
+    if (saving) return;
     setSaving(true);
     const payload = {
       ...data,
@@ -365,55 +555,105 @@ export default function EventManager() {
     try {
       if (editId) {
         await setDoc(doc(db, 'events', editId), payload, { merge: true });
-        setActionMsg('✓ Event updated in Firestore successfully!');
+        await logAdminAction('UPDATE_EVENT', { eventId: editId, eventTitle: payload.title });
+        showNotice('success', `Event "${payload.title}" updated successfully.`);
       } else {
         payload.createdAt = new Date().toISOString();
         payload.currentParticipants = 0;
-        await addDoc(collection(db, 'events'), payload);
-        setActionMsg('✓ New tournament event created in Firestore!');
+        const created = await addDoc(collection(db, 'events'), payload);
+        await logAdminAction(
+          payload.published ? 'PUBLISH_EVENT' : 'CREATE_EVENT',
+          { eventId: created.id, eventTitle: payload.title, status: payload.status }
+        );
+        showNotice('success', `Event "${payload.title}" created as ${payload.status}.`);
       }
       setShowModal(false);
       setEditingEvent(null);
-      setTimeout(() => setActionMsg(''), 3500);
     } catch (err) {
-      alert('Error saving event: ' + err.message);
+      showNotice('error', 'Failed to save event: ' + (err.message || 'Unknown error'));
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
   };
 
+  // Duplicate Event as Draft
+  const handleDuplicate = async (ev) => {
+    try {
+      const { id, competitionId, endedAt, finalizedAt, createdAt, updatedAt, currentParticipants, ...rest } = ev;
+      const copyPayload = {
+        ...rest,
+        title: `${ev.title} (Copy)`,
+        status: EVENT_STATES.DRAFT,
+        published: false,
+        currentParticipants: 0,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      const created = await addDoc(collection(db, 'events'), copyPayload);
+      await logAdminAction('DUPLICATE_EVENT', { eventId: created.id, sourceEventId: id, eventTitle: copyPayload.title });
+      showNotice('success', `Duplicated "${ev.title}" as a draft.`);
+    } catch (err) {
+      showNotice('error', 'Failed to duplicate event: ' + (err.message || 'Unknown error'));
+    }
+  };
+
+  // Copy Public Event Link
+  const handleCopyEventLink = async (ev) => {
+    const url = `${window.location.origin}/events?register=${encodeURIComponent(ev.id)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      showNotice('success', `Public link copied for "${ev.title}".`);
+    } catch {
+      showNotice('error', 'Could not copy link to clipboard.');
+    }
+  };
+
+  // Secure Backend Event Deletion (fixes client-side transaction.get(query) bug)
   const handleDelete = async (id) => {
+    if (deletingId) return;
     const event = events.find(item => item.id === id);
-    const ok = await confirmDialog(`Permanently delete "${event?.title || 'this event'}" if it has no registrations?`, {
-      title: 'Delete Event',
-      confirmText: 'Delete',
+    if (!event) return;
+
+    if (event.status === EVENT_STATES.LIVE) {
+      showNotice('error', 'Live events cannot be permanently deleted. Cancel the event first.');
+      return;
+    }
+
+    const regCount = enrollmentStats.countByEvent[id] || 0;
+    const confirmText = regCount > 0
+      ? `Permanently delete "${event.title}" and ALL ${regCount} dependent registration record(s)? This cannot be undone. Consider Archiving instead if you want to keep history.`
+      : `Permanently delete "${event.title}"? This action cannot be undone.`;
+
+    const ok = await confirmDialog(confirmText, {
+      title: regCount > 0 ? 'Permanent Delete (with cleanup)' : 'Delete Event',
+      confirmText: regCount > 0 ? 'Delete All & Cleanup' : 'Delete Permanently',
       danger: true,
     });
     if (!ok) return;
+
+    setDeletingId(id);
     try {
-      const eventRef = doc(db, 'events', id);
-      await runTransaction(db, async transaction => {
-        const registrationQuery = query(collection(db, 'event_enrollments'), where('eventId', '==', id));
-        const [eventSnapshot, registrations] = await Promise.all([
-          transaction.get(eventRef),
-          transaction.get(registrationQuery),
-        ]);
-        if (!eventSnapshot.exists()) throw new Error('This event no longer exists.');
-        if (!registrations.empty) throw new Error('This event has registrations. Archive it to preserve participant and payment records.');
-        transaction.delete(eventRef);
-      });
-      await addDoc(collection(db, 'adminLogs'), {
-        action: 'DELETE_EVENT',
-        actorUid: userData?.uid || userData?.id || null,
+      const response = await deleteEventCallable({
         eventId: id,
-        eventTitle: event?.title || '',
-        deletedCount: 1,
-        timestamp: new Date().toISOString(),
+        forceDelete: regCount > 0,
+        reason: 'Admin permanent deletion from Event Manager',
       });
-      setEvents(prev => prev.filter(ev => ev.id !== id));
-      setActionMsg('Event deleted successfully.');
-      setTimeout(() => setActionMsg(''), 3000);
+      const result = response?.data || {};
+      if (result.alreadyDeleted) {
+        showNotice('success', `"${event.title}" was already deleted.`);
+      } else if (result.deleted) {
+        const extra = result.deletedRegistrations
+          ? ` (cleaned ${result.deletedRegistrations} registration(s), ${result.deletedParticipants || 0} participant record(s))`
+          : '';
+        showNotice('success', `Deleted "${event.title}" permanently${extra}.`);
+      } else {
+        showNotice('error', 'Server did not confirm deletion. Please refresh and try again.');
+      }
+      if (detailsEvent?.id === id) setDetailsEvent(null);
     } catch (err) {
-      window.alert(err.message || 'Delete failed.');
+      showNotice('error', err.message || 'Delete failed on server. The event was NOT removed.');
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -427,10 +667,12 @@ export default function EventManager() {
         }
         const current = snapshot.data();
         const unpublishing = targetStatus === EVENT_STATES.DRAFT;
-        const editablePublication = [EVENT_STATES.PUBLISHED, EVENT_STATES.REGISTRATION_OPEN,
-          EVENT_STATES.REGISTRATION_CLOSED, EVENT_STATES.SCHEDULED].includes(current.status);
+        const editablePublication = [
+          EVENT_STATES.PUBLISHED, EVENT_STATES.REGISTRATION_OPEN,
+          EVENT_STATES.REGISTRATION_CLOSED, EVENT_STATES.SCHEDULED
+        ].includes(current.status);
         if (!(unpublishing && editablePublication) && !canTransitionEvent(current.status, targetStatus)) {
-          throw new Error('This status change is unavailable.');
+          throw new Error(`Invalid transition from ${current.status} to ${targetStatus}.`);
         }
         transaction.update(eventRef, {
           status: targetStatus,
@@ -438,9 +680,10 @@ export default function EventManager() {
           updatedAt: new Date().toISOString(),
         });
       });
-      setActionMsg('Event status updated.');
+      await logAdminAction('EVENT_STATUS_CHANGED', { eventId: event.id, eventTitle: event.title, from: event.status, to: targetStatus });
+      showNotice('success', `"${event.title}" status changed to ${getStatusMeta(targetStatus).label}.`);
     } catch (error) {
-      window.alert(error.message);
+      showNotice('error', error.message || 'Could not update event status.');
     }
   };
 
@@ -465,20 +708,28 @@ export default function EventManager() {
         if (starting) {
           if (current.competitionId) throw new Error('This event already has a competition.');
           const competitionRef = doc(collection(db, 'competitions'));
+          const durSec = Number(current.duration) || 600;
+          const nowMs = Date.now();
           transaction.set(competitionRef, {
             title: current.title,
             eventId: event.id,
-            duration: current.duration || 600,
+            instituteId: current.instituteId || instituteId,
+            duration: durSec,
             difficulty: current.difficulty || 'Medium',
             paragraph: current.paragraph || getParagraphForDuration({
-              durationSeconds: Number(current.duration) || 600,
+              durationSeconds: durSec,
               difficulty: String(current.difficulty || 'easy').toLowerCase(),
             }),
             status: 'active',
             startTime: serverTimestamp(),
+            endsAt: new Date(nowMs + durSec * 1000).toISOString(),
             finalizedAt: null,
           });
-          transaction.update(eventRef, { status: targetStatus, competitionId: competitionRef.id });
+          transaction.update(eventRef, {
+            status: targetStatus,
+            competitionId: competitionRef.id,
+            updatedAt: new Date().toISOString(),
+          });
           return competitionRef.id;
         }
 
@@ -489,693 +740,663 @@ export default function EventManager() {
           throw new Error('The competition does not belong to this event.');
         }
         transaction.update(competitionRef, { status: 'ended', endedAt: new Date().toISOString() });
-        transaction.update(eventRef, { status: targetStatus });
+        transaction.update(eventRef, { status: targetStatus, updatedAt: new Date().toISOString() });
         return competitionRef.id;
       });
+      await logAdminAction(starting ? 'START_COMPETITION' : 'END_COMPETITION', { eventId: event.id, eventTitle: event.title, competitionId });
       navigate(`/leaderboard/${competitionId}`);
     } catch (error) {
-      window.alert(error.message);
+      showNotice('error', error.message || 'Could not update competition status.');
     }
   };
 
-  // Export Events CSV
+  // Export real CSV
   const handleExportReports = () => {
-    const csvContent = "data:text/csv;charset=utf-8," + ["Title,Date,Time,Status,Participants,Prize,Fee",
-         ...events.map(e => `"${e.title}","${e.eventDate || ''}","${e.eventTime || ''}","${e.status || ''}","${Number(e.currentParticipants) || 0}/${e.maxParticipants || ''}","${e.prize || 0}","${e.entryFee || 0}"`)
-        ].join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `ZTypers_Events_${new Date().toISOString().slice(0, 10)}.csv`);
+    const csvRows = [
+      ['Title', 'Date', 'Time', 'Language', 'Difficulty', 'Status', 'Registrations', 'Max', 'Prize', 'Entry Fee'].join(','),
+      ...filteredEvents.map(e => [
+        `"${String(e.title || '').replace(/"/g, '""')}"`,
+        `"${e.eventDate || ''}"`,
+        `"${e.eventTime || ''}"`,
+        `"${e.language || 'English'}"`,
+        `"${e.difficulty || 'Medium'}"`,
+        `"${e.status || ''}"`,
+        enrollmentStats.countByEvent[e.id] ?? (Number(e.currentParticipants) || 0),
+        e.maxParticipants || '',
+        e.prize || 0,
+        e.entryFee || 0,
+      ].join(',')),
+    ];
+    const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `ZTypers_Events_${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
-  // Filtered & Sorted Events Table
+  // Filtered & Sorted Events
   const filteredEvents = useMemo(() => {
     return events.filter(e => {
-      // Tab filter
-      if (activeTab === 'Live' && e.status !== 'live' && e.status !== EVENT_STATES.LIVE) return false;
-      if (activeTab === 'Upcoming' && e.status !== 'registration_open' && e.status !== 'scheduled' && e.status !== 'registration_closed' && e.status !== 'published') return false;
-      if (activeTab === 'Completed' && e.status !== 'completed' && e.status !== EVENT_STATES.COMPLETED) return false;
-      if (activeTab === 'Cancelled' && e.status !== 'cancelled' && e.status !== EVENT_STATES.CANCELLED) return false;
+      if (activeTab === 'Live' && e.status !== EVENT_STATES.LIVE) return false;
+      if (activeTab === 'Upcoming' && ![EVENT_STATES.PUBLISHED, EVENT_STATES.REGISTRATION_OPEN, EVENT_STATES.REGISTRATION_CLOSED, EVENT_STATES.SCHEDULED].includes(e.status)) return false;
+      if (activeTab === 'Completed' && e.status !== EVENT_STATES.COMPLETED) return false;
+      if (activeTab === 'Cancelled' && e.status !== EVENT_STATES.CANCELLED) return false;
+      if (activeTab === 'Draft' && e.status !== EVENT_STATES.DRAFT) return false;
+      if (activeTab === 'Archived' && e.status !== EVENT_STATES.ARCHIVED) return false;
 
-      // Search filter
+      if (filterDifficulty !== 'All' && (e.difficulty || 'Medium') !== filterDifficulty) return false;
+      if (filterLanguage !== 'All' && (e.language || 'English') !== filterLanguage) return false;
+      if (dateFrom && (e.eventDate || '') < dateFrom) return false;
+      if (dateTo && (e.eventDate || '') > dateTo) return false;
+
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
-        const matchesTitle = (e.title || '').toLowerCase().includes(q);
-        const matchesDesc = (e.description || '').toLowerCase().includes(q);
-        if (!matchesTitle && !matchesDesc) return false;
+        if (!(e.title || '').toLowerCase().includes(q) && !(e.description || '').toLowerCase().includes(q)) {
+          return false;
+        }
       }
-
       return true;
     }).sort((a, b) => {
       if (sortOrder === 'newest') return (b.eventDate || '').localeCompare(a.eventDate || '');
       if (sortOrder === 'oldest') return (a.eventDate || '').localeCompare(b.eventDate || '');
-      if (sortOrder === 'prize') return (b.prize || 0) - (a.prize || 0);
-      if (sortOrder === 'participants') return (b.currentParticipants || 0) - (a.currentParticipants || 0);
+      if (sortOrder === 'prize') return (Number(b.prize) || 0) - (Number(a.prize) || 0);
+      if (sortOrder === 'participants') {
+        const ca = enrollmentStats.countByEvent[a.id] ?? (Number(a.currentParticipants) || 0);
+        const cb = enrollmentStats.countByEvent[b.id] ?? (Number(b.currentParticipants) || 0);
+        return cb - ca;
+      }
       return 0;
     });
-  }, [events, activeTab, searchQuery, sortOrder]);
+  }, [events, activeTab, searchQuery, sortOrder, filterDifficulty, filterLanguage, dateFrom, dateTo, enrollmentStats]);
 
-  // Dynamic KPI Stats calculated from actual Firestore events
+  const totalPages = Math.max(1, Math.ceil(filteredEvents.length / PAGE_SIZE));
+  const paginatedEvents = filteredEvents.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  // Real KPI stats from actual Firestore data
   const kpiStats = useMemo(() => {
     const totalEvents = events.length;
-    const liveCount = events.filter(e => e.status === 'live' || e.status === EVENT_STATES.LIVE).length;
-    const upcomingCount = events.filter(e => e.status === 'registration_open' || e.status === 'scheduled' || e.status === 'registration_closed' || e.status === 'published').length;
-    const completedCount = events.filter(e => e.status === 'completed' || e.status === EVENT_STATES.COMPLETED).length;
-    const totalParticipants = events.reduce((sum, e) => sum + (e.currentParticipants || 0), 0);
-
+    const liveCount = events.filter(e => e.status === EVENT_STATES.LIVE).length;
+    const upcomingCount = events.filter(e => [EVENT_STATES.PUBLISHED, EVENT_STATES.REGISTRATION_OPEN, EVENT_STATES.REGISTRATION_CLOSED, EVENT_STATES.SCHEDULED].includes(e.status)).length;
+    const completedCount = events.filter(e => e.status === EVENT_STATES.COMPLETED).length;
     const cancelledCount = events.filter(e => e.status === EVENT_STATES.CANCELLED).length;
-    return { totalEvents, liveCount, upcomingCount, completedCount, cancelledCount, totalParticipants };
-  }, [events]);
-
-  // Donut Chart Analytics Data from actual counts
-  const donutData = useMemo(() => {
-    const total = kpiStats.totalEvents || 1;
-    const livePercent = ((kpiStats.liveCount / total) * 100).toFixed(1);
-    const upcomingPercent = ((kpiStats.upcomingCount / total) * 100).toFixed(1);
-    const completedPercent = ((kpiStats.completedCount / total) * 100).toFixed(1);
-    const cancelledPercent = ((kpiStats.cancelledCount / total) * 100).toFixed(1);
-
+    const draftCount = events.filter(e => e.status === EVENT_STATES.DRAFT).length;
     return {
-      datasets: [{
-        data: [kpiStats.liveCount, kpiStats.upcomingCount, kpiStats.completedCount, kpiStats.cancelledCount],
-        backgroundColor: ['#10b981', '#f59e0b', '#3b82f6', '#94a3b8'],
-        borderWidth: 0,
-        cutout: '72%' }],
-      percents: { livePercent, upcomingPercent, completedPercent, cancelledPercent }
+      totalEvents,
+      liveCount,
+      upcomingCount,
+      completedCount,
+      cancelledCount,
+      draftCount,
+      totalRegistrations: enrollmentStats.totalRegistrations,
+      uniqueParticipants: enrollmentStats.uniqueParticipants,
     };
-  }, [kpiStats]);
+  }, [events, enrollmentStats]);
+
+  // Analytics Donut Chart filtered by actual timeframe
+  const analyticsEvents = useMemo(() => {
+    if (analyticsTimeframe === 'All Time') return events;
+    const now = new Date();
+    return events.filter(e => {
+      const refDate = new Date(e.eventDate || e.createdAt || '');
+      if (!Number.isFinite(refDate.getTime())) return false;
+      if (analyticsTimeframe === 'This Year') return refDate.getFullYear() === now.getFullYear();
+      if (analyticsTimeframe === 'This Month') {
+        return refDate.getFullYear() === now.getFullYear() && refDate.getMonth() === now.getMonth();
+      }
+      return true;
+    });
+  }, [events, analyticsTimeframe]);
+
+  const donutData = useMemo(() => {
+    const live = analyticsEvents.filter(e => e.status === EVENT_STATES.LIVE).length;
+    const upcoming = analyticsEvents.filter(e => [EVENT_STATES.PUBLISHED, EVENT_STATES.REGISTRATION_OPEN, EVENT_STATES.REGISTRATION_CLOSED, EVENT_STATES.SCHEDULED].includes(e.status)).length;
+    const completed = analyticsEvents.filter(e => e.status === EVENT_STATES.COMPLETED).length;
+    const cancelled = analyticsEvents.filter(e => e.status === EVENT_STATES.CANCELLED).length;
+    const draft = analyticsEvents.filter(e => e.status === EVENT_STATES.DRAFT).length;
+    const total = analyticsEvents.length;
+    const pct = (n) => total ? ((n / total) * 100).toFixed(1) : '0.0';
+    return {
+      total,
+      counts: { live, upcoming, completed, cancelled, draft },
+      percents: { live: pct(live), upcoming: pct(upcoming), completed: pct(completed), cancelled: pct(cancelled), draft: pct(draft) },
+      datasets: [{
+        data: total ? [live, upcoming, completed, cancelled, draft] : [1],
+        backgroundColor: total ? ['#10b981', '#f59e0b', '#3b82f6', '#ef4444', '#94a3b8'] : ['#e2e8f0'],
+        borderWidth: 0,
+        cutout: '72%',
+      }],
+    };
+  }, [analyticsEvents]);
 
   return (
     <div style={{
-      minHeight: '100vh',
-      backgroundColor: '#f8fafc',
-      color: '#0f172a',
+      minHeight: '100vh', backgroundColor: '#f8fafc', color: '#0f172a',
       fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
-      padding: '24px 32px',
-      margin: 0,
-      width: '100%',
-      boxSizing: 'border-box' }}>
+      padding: '24px 32px 60px', width: '100%', boxSizing: 'border-box',
+    }}>
       <Seo
-        title="Event Management | Z Typers Tournament Admin" description="Create, manage, and monitor all typing tournament events with real-time analytics." />
+        title="Event Management | Z Typers Admin"
+        description="Create, manage, monitor, and delete typing tournament events using real Firestore data."
+      />
 
-      {/* ════════════════════ 1. TOP HEADER BAR ════════════════════ */}
-      <div style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: '24px',
-        flexWrap: 'wrap',
-        gap: '16px' }}>
+      {/* 1. HEADER */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '22px', flexWrap: 'wrap', gap: '16px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
           <div style={{
-            width: '48px', height: '48px', borderRadius: '14px',
-            background: 'linear-gradient(135deg, rgba(124, 58, 237, 0.1) 0%, rgba(79, 70, 229, 0.15) 100%)',
-            border: '1px solid #ede9fe',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            color: '#6d28d9', fontSize: '22px' }}>
-
+            width: '46px', height: '46px', borderRadius: '14px',
+            background: '#eef2ff', border: '1px solid #c7d2fe',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#4f46e5',
+          }}>
+            <FiCalendar size={22} />
           </div>
           <div>
-            <h1 style={{ fontSize: '24px', fontWeight: 600, color: '#0f172a', margin: 0, letterSpacing: '-0.02em' }}> Event Management
+            <h1 style={{ fontSize: '23px', fontWeight: 600, color: '#0f172a', margin: 0, letterSpacing: '-0.02em' }}>
+              Event Management
             </h1>
-            <p style={{ fontSize: '13px', color: '#64748b', margin: '3px 0 0 0', fontWeight: 500 }}> Create, manage and monitor all typing tournament events in real-time
+            <p style={{ fontSize: '13px', color: '#64748b', margin: '2px 0 0' }}>
+              Real-time Firestore event lifecycle, registrations, analytics & safe cleanup
             </p>
           </div>
         </div>
 
-        {/* Top Right Admin Profile & Create Action */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           {userData?.role === 'superadmin' && (
-            <button type="button" className="btn btn-secondary" aria-expanded={maintenanceOpen}
-              onClick={() => setMaintenanceOpen(open => !open)}>
+            <button type="button" className="btn btn-secondary" aria-expanded={maintenanceOpen} onClick={() => setMaintenanceOpen(o => !o)}>
               Data Maintenance
             </button>
           )}
-
-
-          <div style={{
-            display: 'flex', alignItems: 'center', gap: '10px',
-            background: '#ffffff', padding: '4px 12px 4px 6px',
-            borderRadius: '9999px', border: '1px solid #e2e8f0', cursor: 'pointer' }}>
-            <div style={{
-              width: '32px', height: '32px', borderRadius: '50%',
-              background: '#e0e7ff', color: '#4338ca', fontSize: '13px', fontWeight: 600,
-              display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-              {(userData?.name || userData?.email || 'A').slice(0, 1).toUpperCase()}
-            </div>
-            <div>
-              <div style={{ fontSize: '13px', fontWeight: 600, color: '#0f172a', lineHeight: 1.2 }}>{userData?.name || userData?.email || 'Administrator'}
-              </div>
-              <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>{userData?.role || 'Admin'}
-              </div>
-            </div>
-            <FiChevronDown size={14} style={{ color: '#94a3b8' }} />
-          </div>
-
           <button
-            type="button" onClick={() => { setEditingEvent(null); setShowModal(true); }}
-            style={{
-              height: '42px', padding: '0 20px', borderRadius: '12px',
-              background: '#2563eb', border: 'none', color: '#ffffff',
-              fontSize: '13.5px', fontWeight: 600, cursor: 'pointer',
-              display: 'inline-flex', alignItems: 'center', gap: '8px',
-              boxShadow: '0 4px 14px rgba(37, 99, 235, 0.25)' }}
+            type="button"
+            onClick={() => { setEditingEvent(null); setShowModal(true); }}
+            className="btn btn-primary"
+            style={{ height: '40px', padding: '0 18px', borderRadius: '12px', display: 'inline-flex', alignItems: 'center', gap: '7px' }}
           >
-            <FiPlus size={18} /> Create New Event
+            <FiPlus size={17} /> Create New Event
           </button>
         </div>
       </div>
 
-      {/* Action Toast Alert */}
-      {actionMsg && (
-        <div style={{
-          padding: '12px 18px', background: '#ecfdf5', border: '1px solid #a7f3d0',
-          color: '#065f46', borderRadius: '12px', marginBottom: '20px',
-          fontWeight: 500, fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <FiCheck /> {actionMsg}
+      {/* Genuine Status / Error Banner */}
+      {notice && (
+        <div role={notice.type === 'error' ? 'alert' : 'status'} style={{
+          padding: '12px 16px', borderRadius: '12px', marginBottom: '18px',
+          background: notice.type === 'error' ? '#fef2f2' : '#ecfdf5',
+          border: `1px solid ${notice.type === 'error' ? '#fecaca' : '#a7f3d0'}`,
+          color: notice.type === 'error' ? '#991b1b' : '#065f46',
+          fontSize: '13px', fontWeight: 500,
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px',
+        }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+            {notice.type === 'error' ? <FiAlertTriangle size={15} /> : <FiCheck size={15} />}
+            {notice.text}
+          </span>
+          <button type="button" onClick={() => setNotice(null)} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', display: 'flex' }}>
+            <FiX size={15} />
+          </button>
         </div>
       )}
-      {loading && <p role="status" style={{ color: '#64748b' }}>Loading events…</p>}
 
-      {/* ════════════════════ 2. 5 TOP KPI STATS CARDS (DYNAMIC FIRESTORE) ════════════════════ */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-        gap: '16px', marginBottom: '24px' }}>
-        <div style={{ background: '#ffffff', borderRadius: '18px', padding: '18px 20px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{ width: '46px', height: '46px', borderRadius: '14px', background: '#f5f3ff', color: '#7c3aed', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>
-            <FiRadio />
+      {/* 2. REAL KPI STATS (8 real metrics from Firestore) */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '12px', marginBottom: '22px' }}>
+        {[
+          { label: 'Total Events', value: kpiStats.totalEvents, color: '#4f46e5', bg: '#eef2ff', icon: <FiRadio size={18} /> },
+          { label: 'Live Events', value: kpiStats.liveCount, color: '#059669', bg: '#ecfdf5', icon: <FiCheckCircle size={18} /> },
+          { label: 'Upcoming', value: kpiStats.upcomingCount, color: '#d97706', bg: '#fffbeb', icon: <FiCalendar size={18} /> },
+          { label: 'Completed', value: kpiStats.completedCount, color: '#2563eb', bg: '#eff6ff', icon: <FiAward size={18} /> },
+          { label: 'Draft Events', value: kpiStats.draftCount, color: '#64748b', bg: '#f1f5f9', icon: <FiFileText size={18} /> },
+          { label: 'Cancelled', value: kpiStats.cancelledCount, color: '#dc2626', bg: '#fef2f2', icon: <FiSlash size={18} /> },
+          { label: 'Total Registrations', value: kpiStats.totalRegistrations, color: '#7c3aed', bg: '#f5f3ff', icon: <FiUsers size={18} /> },
+          { label: 'Unique Participants', value: kpiStats.uniqueParticipants, color: '#db2777', bg: '#fdf2f8', icon: <FiUsers size={18} /> },
+        ].map((card, i) => (
+          <div key={i} style={{ background: '#ffffff', borderRadius: '14px', padding: '14px 16px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <div style={{ width: '40px', height: '40px', borderRadius: '11px', background: card.bg, color: card.color, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              {card.icon}
+            </div>
+            <div>
+              <div style={{ fontSize: '11.5px', fontWeight: 600, color: '#64748b' }}>{card.label}</div>
+              <div style={{ fontSize: '20px', fontWeight: 600, color: '#0f172a', lineHeight: 1.2 }}>{card.value.toLocaleString()}</div>
+            </div>
           </div>
-          <div>
-            <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>Total Events</div>
-            <div style={{ fontSize: '22px', fontWeight: 600, color: '#0f172a', lineHeight: 1.2 }}>{kpiStats.totalEvents}</div>
-            <div style={{ fontSize: '11px', fontWeight: 600, color: '#94a3b8', marginTop: '2px' }}>All Time in DB</div>
-          </div>
-        </div>
-
-        <div style={{ background: '#ffffff', borderRadius: '18px', padding: '18px 20px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{ width: '46px', height: '46px', borderRadius: '14px', background: '#ecfdf5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>
-            <FiCheckCircle />
-          </div>
-          <div>
-            <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>Live Events</div>
-            <div style={{ fontSize: '22px', fontWeight: 600, color: '#0f172a', lineHeight: 1.2 }}>{kpiStats.liveCount}</div>
-            <div style={{ fontSize: '11px', fontWeight: 500, color: '#059669', marginTop: '2px' }}>Currently Running</div>
-          </div>
-        </div>
-
-        <div style={{ background: '#ffffff', borderRadius: '18px', padding: '18px 20px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{ width: '46px', height: '46px', borderRadius: '14px', background: '#fffbeb', color: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>
-            <FiCalendar />
-          </div>
-          <div>
-            <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>Upcoming Events</div>
-            <div style={{ fontSize: '22px', fontWeight: 600, color: '#0f172a', lineHeight: 1.2 }}>{kpiStats.upcomingCount}</div>
-            <div style={{ fontSize: '11px', fontWeight: 600, color: '#d97706', marginTop: '2px' }}>Starting Soon</div>
-          </div>
-        </div>
-
-        <div style={{ background: '#ffffff', borderRadius: '18px', padding: '18px 20px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{ width: '46px', height: '46px', borderRadius: '14px', background: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>
-            <FiFileText />
-          </div>
-          <div>
-            <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>Completed Events</div>
-            <div style={{ fontSize: '22px', fontWeight: 600, color: '#0f172a', lineHeight: 1.2 }}>{kpiStats.completedCount}</div>
-            <div style={{ fontSize: '11px', fontWeight: 600, color: '#2563eb', marginTop: '2px' }}>Finished</div>
-          </div>
-        </div>
-
-        <div style={{ background: '#ffffff', borderRadius: '18px', padding: '18px 20px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{ width: '46px', height: '46px', borderRadius: '14px', background: '#fdf2f8', color: '#db2777', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>
-            <FiUsers />
-          </div>
-          <div>
-            <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>Total Participants</div>
-            <div style={{ fontSize: '22px', fontWeight: 600, color: '#0f172a', lineHeight: 1.2 }}>{kpiStats.totalParticipants.toLocaleString()}</div>
-            <div style={{ fontSize: '11px', fontWeight: 600, color: '#db2777', marginTop: '2px' }}>Across All Events</div>
-          </div>
-        </div>
+        ))}
       </div>
 
-      {/* ════════════════════ 3. MAIN TWO-COLUMN GRID ════════════════════ */}
-      <div className="event-mgr-grid" style={{
-        display: 'grid',
-        gridTemplateColumns: 'minmax(0, 1fr) 340px',
-        gap: '24px', alignItems: 'start' }}>
-        <style>{`@media (max-width: 980px) { .event-mgr-grid { grid-template-columns: 1fr !important; } }`}</style>
+      {/* 3. MAIN GRID */}
+      <div className="event-mgr-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 320px', gap: '20px', alignItems: 'start' }}>
+        <style>{`@media (max-width: 1024px) { .event-mgr-grid { grid-template-columns: 1fr !important; } }`}</style>
 
-        {/* ─── LEFT COLUMN (70%): ALL EVENTS TABLE CARD ─── */}
-        <div style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0', padding: '24px' }}>
-
-          <h2 style={{ fontSize: '18px', fontWeight: 600, margin: '0 0 16px 0', color: '#0f172a' }}> All Events
-          </h2>
-
-          {/* Subheader Toolbar */}
-          <div style={{
-            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-            marginBottom: '20px', flexWrap: 'wrap', gap: '14px', borderBottom: '1px solid #f1f5f9', paddingBottom: '16px' }}>
-            <div style={{ display: 'flex', gap: '18px' }}>
-              {['All', 'Live', 'Upcoming', 'Completed', 'Cancelled'].map(tab => (
+        {/* LEFT: Events Table */}
+        <div style={{ background: '#ffffff', borderRadius: '18px', border: '1px solid #e2e8f0', padding: '20px' }}>
+          {/* Tabs + Search + Filter + Sort */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', borderBottom: '1px solid #f1f5f9', paddingBottom: '14px', marginBottom: '14px' }}>
+            <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
+              {['All', 'Live', 'Upcoming', 'Completed', 'Draft', 'Cancelled', 'Archived'].map(tab => (
                 <button
                   key={tab}
-                  type="button" onClick={() => setActiveTab(tab)}
+                  type="button"
+                  onClick={() => setActiveTab(tab)}
                   style={{
-                    background: 'none', border: 'none', padding: '6px 0',
-                    fontSize: '13.5px', fontWeight: activeTab === tab ? 800 : 600,
+                    background: 'none', border: 'none', padding: '4px 0', fontSize: '13px',
+                    fontWeight: activeTab === tab ? 700 : 500,
                     color: activeTab === tab ? '#2563eb' : '#64748b',
-                    cursor: 'pointer', position: 'relative' }}
+                    borderBottom: activeTab === tab ? '2px solid #2563eb' : '2px solid transparent',
+                    cursor: 'pointer',
+                  }}
                 >
                   {tab}
-                  {activeTab === tab && (
-                    <div style={{ position: 'absolute', bottom: '-17px', left: 0, right: 0, height: '2.5px', background: '#2563eb', borderRadius: '9999px' }} />
-                  )}
                 </button>
               ))}
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
               <div style={{ position: 'relative' }}>
-                <FiSearch style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} size={14} />
+                <FiSearch style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} size={13} />
                 <input
-                  type="text" placeholder="Search events..." value={searchQuery}
+                  type="text"
+                  placeholder="Search events..."
+                  value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
-                  style={{
-                    height: '36px', width: '180px', padding: '0 12px 0 34px',
-                    borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '12.5px', outline: 'none' }}
+                  style={{ height: '34px', width: '170px', padding: '0 10px 0 30px', borderRadius: '9px', border: '1px solid #cbd5e1', fontSize: '12.5px', outline: 'none' }}
                 />
               </div>
-
               <button
-                type="button" style={{
-                  height: '36px', padding: '0 12px', borderRadius: '10px',
-                  background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a',
+                type="button"
+                onClick={() => setShowFilters(f => !f)}
+                style={{
+                  height: '34px', padding: '0 11px', borderRadius: '9px',
+                  border: `1px solid ${showFilters ? '#2563eb' : '#cbd5e1'}`,
+                  background: showFilters ? '#eff6ff' : '#ffffff',
+                  color: showFilters ? '#2563eb' : '#0f172a',
                   fontSize: '12.5px', fontWeight: 500, cursor: 'pointer',
-                  display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                  display: 'inline-flex', alignItems: 'center', gap: '5px',
+                }}
               >
-                <FiFilter size={13} style={{ color: '#2563eb' }} /> Filter
+                <FiFilter size={13} /> Filter
               </button>
-
               <select
                 value={sortOrder}
                 onChange={e => setSortOrder(e.target.value)}
-                style={{
-                  height: '36px', padding: '0 12px', borderRadius: '10px',
-                  background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a',
-                  fontSize: '12.5px', fontWeight: 500, outline: 'none', cursor: 'pointer' }}
+                style={{ height: '34px', padding: '0 10px', borderRadius: '9px', border: '1px solid #cbd5e1', background: '#ffffff', fontSize: '12.5px', cursor: 'pointer' }}
               >
-                <option value="newest">Sort: Newest First</option>
-                <option value="oldest">Sort: Oldest First</option>
-                <option value="prize">Sort: Highest Prize</option>
-                <option value="participants">Sort: Most Participants</option>
+                <option value="newest">Newest First</option>
+                <option value="oldest">Oldest First</option>
+                <option value="participants">Most Participants</option>
+                <option value="prize">Highest Prize</option>
               </select>
             </div>
           </div>
 
+          {/* Expandable Real Filter Bar */}
+          {showFilters && (
+            <div style={{
+              display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'end',
+              padding: '12px 14px', borderRadius: '12px', background: '#f8fafc',
+              border: '1px solid #e2e8f0', marginBottom: '14px', fontSize: '12px',
+            }}>
+              <div>
+                <label style={{ display: 'block', color: '#64748b', marginBottom: '4px', fontWeight: 600 }}>Difficulty</label>
+                <select value={filterDifficulty} onChange={e => setFilterDifficulty(e.target.value)} style={{ height: '32px', padding: '0 8px', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
+                  <option value="All">All</option>
+                  {DIFFICULTIES.map(d => <option key={d} value={d}>{d}</option>)}
+                </select>
+              </div>
+              <div>
+                <label style={{ display: 'block', color: '#64748b', marginBottom: '4px', fontWeight: 600 }}>Language</label>
+                <select value={filterLanguage} onChange={e => setFilterLanguage(e.target.value)} style={{ height: '32px', padding: '0 8px', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
+                  <option value="All">All</option>
+                  {LANGUAGES.map(l => <option key={l} value={l}>{l}</option>)}
+                </select>
+              </div>
+              <div>
+                <label style={{ display: 'block', color: '#64748b', marginBottom: '4px', fontWeight: 600 }}>From Date</label>
+                <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} style={{ height: '32px', padding: '0 8px', borderRadius: '8px', border: '1px solid #cbd5e1' }} />
+              </div>
+              <div>
+                <label style={{ display: 'block', color: '#64748b', marginBottom: '4px', fontWeight: 600 }}>To Date</label>
+                <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} style={{ height: '32px', padding: '0 8px', borderRadius: '8px', border: '1px solid #cbd5e1' }} />
+              </div>
+              <button
+                type="button"
+                onClick={() => { setFilterDifficulty('All'); setFilterLanguage('All'); setDateFrom(''); setDateTo(''); setSearchQuery(''); }}
+                className="btn btn-secondary btn-sm"
+              >
+                Clear Filters
+              </button>
+            </div>
+          )}
+
           {/* Table */}
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
-              <thead>
-                <tr style={{ borderBottom: '1px solid #f1f5f9', color: '#64748b' }}>
-                  <th style={{ padding: '12px 14px', fontWeight: 500 }}>Event Details</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 500 }}>Status</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 500 }}>Participants</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 500 }}>Date & Time</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 500 }}>Duration</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 500 }}>Prize Pool</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 500, textAlign: 'center' }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredEvents.map((ev) => {
-                  const isLive = ev.status === 'live' || ev.status === EVENT_STATES.LIVE;
-                  const isUpcoming = ev.status === 'registration_open' || ev.status === 'scheduled' || ev.status === 'registration_closed' || ev.status === 'published';
-                  const isCompleted = ev.status === 'completed' || ev.status === EVENT_STATES.COMPLETED;
-
-                  let iconGlyph = '';
-                  let iconBg = '#eff6ff';
-                  let iconColor = '#2563eb';
-
-                  if (ev.iconType === 'broadcast' || isLive) {
-                    iconGlyph = '((•))';
-                    iconBg = '#f5f3ff';
-                    iconColor = '#7c3aed';
-                  } else if (ev.iconType === 'keyboard') {
-                    iconGlyph = '';
-                    iconBg = '#fdf2f8';
-                    iconColor = '#db2777';
-                  } else if (ev.iconType === 'code') {
-                    iconGlyph = '</>';
-                    iconBg = '#ecfdf5';
-                    iconColor = '#059669';
-                  } else if (ev.iconType === 'award') {
-                    iconGlyph = '';
-                    iconBg = '#fffbeb';
-                    iconColor = '#d97706';
-                  } else if (ev.iconType === 'crown') {
-                    iconGlyph = '';
-                    iconBg = '#ede9fe';
-                    iconColor = '#6d28d9';
-                  }
-
-                  return (
-                    <tr
-                      key={ev.id}
-                      style={{ borderBottom: '1px solid #f8fafc', transition: 'background 0.15s ease' }}
-                      onMouseEnter={e => e.currentTarget.style.background = '#f8fafc'}
-                      onMouseLeave={e => e.currentTarget.style.background = '#ffffff'}
-                    >
-                      <td style={{ padding: '14px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                          <div style={{
-                            width: '38px', height: '38px', borderRadius: '12px',
-                            background: iconBg, color: iconColor, fontSize: '16px', fontWeight: 600,
-                            display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
-                          }}>
-                            {iconGlyph}
-                          </div>
-                          <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                              <span style={{ fontWeight: 600, color: '#0f172a', fontSize: '13.5px' }}>
-                                {ev.title}
-                              </span>
-                              {isLive && (
-                                <span style={{
-                                  background: '#ecfdf5', color: '#059669', fontSize: '10px', fontWeight: 600,
-                                  padding: '1px 6px', borderRadius: '9999px', border: '1px solid #a7f3d0' }}>
-                                  ● LIVE
-                                </span>
-                              )}
-                            </div>
-                            <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px', fontWeight: 500 }}>
-                              {ev.language || '—'} • {ev.difficulty || '—'} • {Number(ev.duration) > 0 ? `${Math.round(Number(ev.duration) / 60)} Minutes` : '—'}
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-
-                      <td style={{ padding: '14px' }}>
-                        {isLive ? (
-                          <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#059669', fontSize: '12px', fontWeight: 600 }}>
-                              <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#059669' }} /> Live
-                            </div>
-                          </div>
-                        ) : isUpcoming ? (
-                          <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#d97706', fontSize: '12px', fontWeight: 600 }}>
-                              <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#d97706' }} /> Upcoming
-                            </div>
-                          </div>
-                        ) : isCompleted ? (
-                          <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#2563eb', fontSize: '12px', fontWeight: 600 }}>
-                              <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#2563eb' }} /> Completed
-                            </div>
-                            <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>Completed</div>
-                          </div>
-                        ) : (
-                          <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#64748b', fontSize: '12px', fontWeight: 600 }}>
-                              <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#94a3b8' }} /> Cancelled
-                            </div>
-                            <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>Cancelled</div>
-                          </div>
-                        )}
-                      </td>
-
-                      <td style={{ padding: '14px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#0f172a', fontWeight: 500 }}>
-                          <FiUsers size={14} style={{ color: '#64748b' }} />
-                          {Number(ev.currentParticipants) || 0} / {ev.maxParticipants || '—'}
-                        </div>
-                      </td>
-
-                      <td style={{ padding: '14px' }}>
-                        <div style={{ fontWeight: 500, color: '#0f172a' }}>{ev.eventDate || '—'}</div>
-                        <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>{ev.eventTime || '—'}</div>
-                      </td>
-
-                      <td style={{ padding: '14px', fontWeight: 500, color: '#475569' }}>
-                        {Number(ev.duration) > 0 ? `${Math.round(Number(ev.duration) / 60)} Min` : '—'}
-                      </td>
-
-                      <td style={{ padding: '14px', fontWeight: 600, color: '#0f172a' }}>
-                        {ev.prize ? `₹${Number(ev.prize).toLocaleString()}` : '—'}
-                      </td>
-
-                      <td style={{ padding: '14px', textAlign: 'center' }}>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', position: 'relative' }}>
-                          <button
-                            type="button" onClick={() => ev.competitionId ? navigate(`/leaderboard/${ev.competitionId}`) : navigate(`/admin/event-analytics/${ev.id}`)}
-                            title="View Analytics / Live Arena" style={{
-                              width: '32px', height: '32px', borderRadius: '8px',
-                              background: '#eff6ff', border: '1px solid #bfdbfe', color: '#2563eb',
-                              display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
-                          >
-                            <FiBarChart2 size={14} />
-                          </button>
-
-                          <button
-                            type="button" onClick={() => { setEditingEvent(ev); setShowModal(true); }}
-                            title="Edit Event" style={{
-                              width: '32px', height: '32px', borderRadius: '8px',
-                              background: '#eff6ff', border: '1px solid #bfdbfe', color: '#2563eb',
-                              display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
-                          >
-                            <FiEdit2 size={14} />
-                          </button>
-
-                          <button
-                            type="button" onClick={() => handleDelete(ev.id)}
-                            title="Delete Event" style={{
-                              width: '32px', height: '32px', borderRadius: '8px',
-                              background: '#fef2f2', border: '1px solid #fecaca', color: '#ef4444',
-                              display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
-                          >
-                            <FiTrash2 size={14} />
-                          </button>
-
-                          <button
-                            type="button" onClick={() => setOpenMenuId(openMenuId === ev.id ? null : ev.id)}
-                            title="More Actions" style={{
-                              width: '32px', height: '32px', borderRadius: '8px',
-                              background: '#ffffff', border: '1px solid #e2e8f0', color: '#64748b',
-                              display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
-                          >
-                            <FiMoreVertical size={14} />
-                          </button>
-
-                          {openMenuId === ev.id && (
+          {loading ? (
+            <div style={{ padding: '48px 20px', textAlign: 'center', color: '#64748b' }}>Loading events from Firestore...</div>
+          ) : paginatedEvents.length === 0 ? (
+            <div style={{ padding: '52px 20px', textAlign: 'center' }}>
+              <div style={{ fontSize: '15px', fontWeight: 600, color: '#0f172a', marginBottom: '6px' }}>
+                {events.length === 0 ? 'No events created yet' : 'No events match your filters'}
+              </div>
+              <p style={{ fontSize: '13px', color: '#64748b', marginBottom: '16px' }}>
+                {events.length === 0 ? 'Click "Create New Event" to publish your first real tournament.' : 'Try adjusting your search or filter criteria.'}
+              </p>
+              {events.length === 0 && (
+                <button type="button" onClick={() => { setEditingEvent(null); setShowModal(true); }} className="btn btn-primary btn-sm">
+                  <FiPlus size={14} /> Create New Event
+                </button>
+              )}
+            </div>
+          ) : (
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
+                <thead>
+                  <tr style={{ borderBottom: '1px solid #f1f5f9', color: '#64748b' }}>
+                    <th style={{ padding: '11px 12px', fontWeight: 600 }}>Event</th>
+                    <th style={{ padding: '11px 12px', fontWeight: 600 }}>Status</th>
+                    <th style={{ padding: '11px 12px', fontWeight: 600 }}>Registrations</th>
+                    <th style={{ padding: '11px 12px', fontWeight: 600 }}>Date & Time</th>
+                    <th style={{ padding: '11px 12px', fontWeight: 600 }}>Duration</th>
+                    <th style={{ padding: '11px 12px', fontWeight: 600 }}>Prize</th>
+                    <th style={{ padding: '11px 12px', fontWeight: 600, textAlign: 'right' }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {paginatedEvents.map(ev => {
+                    const meta = getStatusMeta(ev.status);
+                    const isLive = ev.status === EVENT_STATES.LIVE;
+                    const isUpcoming = [EVENT_STATES.PUBLISHED, EVENT_STATES.REGISTRATION_OPEN, EVENT_STATES.REGISTRATION_CLOSED, EVENT_STATES.SCHEDULED].includes(ev.status);
+                    const regCount = enrollmentStats.countByEvent[ev.id] ?? (Number(ev.currentParticipants) || 0);
+                    return (
+                      <tr key={ev.id} style={{ borderBottom: '1px solid #f8fafc' }}>
+                        <td style={{ padding: '12px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                             <div style={{
-                              position: 'absolute', right: 0, top: '38px', zIndex: 60,
-                              width: '180px', background: '#ffffff', borderRadius: '12px',
-                              border: '1px solid #e2e8f0', boxShadow: '0 10px 25px rgba(0,0,0,0.1)',
-                              padding: '6px', display: 'flex', flexDirection: 'column', gap: '4px', textAlign: 'left' }}>
-                              {ev.status === EVENT_STATES.DRAFT && (
-                                <button type="button" className="btn btn-secondary btn-sm"
-                                  onClick={() => { setOpenMenuId(null); handleRegistrationStatus(ev, EVENT_STATES.PUBLISHED); }}>
-                                  Publish Event
-                                </button>
-                              )}
-                              {ev.published && ev.status === EVENT_STATES.PUBLISHED && (
-                                <button type="button" className="btn btn-secondary btn-sm"
-                                  onClick={() => { setOpenMenuId(null); handleRegistrationStatus(ev, EVENT_STATES.REGISTRATION_OPEN); }}>
-                                  Open Registration
-                                </button>
-                              )}
-                              {ev.published && isUpcoming && (
-                                <button type="button" className="btn btn-secondary btn-sm"
-                                  onClick={() => { setOpenMenuId(null); handleRegistrationStatus(ev, EVENT_STATES.DRAFT); }}>
-                                  Unpublish Event
-                                </button>
-                              )}
-                              {ev.published && ev.status === EVENT_STATES.REGISTRATION_OPEN && (
-                                <button type="button" className="btn btn-secondary btn-sm"
-                                  onClick={() => { setOpenMenuId(null); handleRegistrationStatus(ev, EVENT_STATES.REGISTRATION_CLOSED); }}>
-                                  Close Registration
-                                </button>
-                              )}
-                              {[EVENT_STATES.COMPLETED, EVENT_STATES.CANCELLED].includes(ev.status) && (
-                                <button type="button" className="btn btn-secondary btn-sm"
-                                  onClick={() => { setOpenMenuId(null); handleRegistrationStatus(ev, EVENT_STATES.ARCHIVED); }}>
-                                  Archive Event
-                                </button>
-                              )}
-                              {(isUpcoming || ev.status === EVENT_STATES.DRAFT) && (
-                                <button type="button" className="btn btn-secondary btn-sm"
-                                  onClick={async () => {
-                                    setOpenMenuId(null);
-                                    if (await confirmDialog(`Cancel "${ev.title}"?`, { title: 'Cancel Event', confirmText: 'Cancel Event', danger: true })) {
-                                      handleRegistrationStatus(ev, EVENT_STATES.CANCELLED);
-                                    }
-                                  }}>
-                                  Cancel Event
-                                </button>
-                              )}
-                              {((!ev.competitionId && canTransitionEvent(ev.status, EVENT_STATES.LIVE) && !isLive) || (isLive && ev.competitionId)) && <button
-                                onClick={() => { handleCompetitionStatus(ev, isLive ? EVENT_STATES.COMPLETED : EVENT_STATES.LIVE); setOpenMenuId(null); }}
-                                style={{ padding: '8px 12px', border: 'none', background: 'none', fontSize: '12px', fontWeight: 500, color: '#059669', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', borderRadius: '6px' }}
-                              >
-                                <FiPlay size={13} /> {isLive ? 'End Competition' : 'Start Competition'}
-                              </button>}
-                              <button
-                                onClick={() => { navigate('/admin/enrollments'); setOpenMenuId(null); }}
-                                style={{ padding: '8px 12px', border: 'none', background: 'none', fontSize: '12px', fontWeight: 600, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', borderRadius: '6px' }}
-                              >
-                                <FiUsers size={13} /> All Registrations
-                              </button>
-                              <button
-                                onClick={() => { navigate(`/admin/event-analytics/${ev.id}`); setOpenMenuId(null); }}
-                                style={{ padding: '8px 12px', border: 'none', background: 'none', fontSize: '12px', fontWeight: 600, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', borderRadius: '6px' }}
-                              >
-                                <FiUsers size={13} /> View Participants
-                              </button>
-                              <button
-                                onClick={() => { navigate('/compare'); setOpenMenuId(null); }}
-                                style={{ padding: '8px 12px', border: 'none', background: 'none', fontSize: '12px', fontWeight: 600, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', borderRadius: '6px' }}
-                              >
-                                <FiBarChart2 size={13} /> Compare Contenders
-                              </button>
+                              width: '36px', height: '36px', borderRadius: '10px', flexShrink: 0,
+                              background: meta.bg, color: meta.color,
+                              display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            }}>
+                              {isLive ? <FiRadio size={16} /> : <FiAward size={16} />}
                             </div>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '13.5px' }}>{ev.title}</div>
+                              <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>
+                                {ev.language || 'English'} · {ev.difficulty || 'Medium'} · {ev.visibility === 'private' ? 'Private' : 'Public'}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td style={{ padding: '12px' }}>
+                          <span style={{
+                            display: 'inline-flex', alignItems: 'center', gap: '5px',
+                            padding: '3px 9px', borderRadius: '999px', fontSize: '11.5px', fontWeight: 600,
+                            color: meta.color, background: meta.bg, border: `1px solid ${meta.border}`,
+                            whiteSpace: 'nowrap',
+                          }}>
+                            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: meta.dot }} />
+                            {meta.label}
+                          </span>
+                        </td>
+                        <td style={{ padding: '12px', fontWeight: 500 }}>
+                          {regCount} / {ev.maxParticipants || '—'}
+                        </td>
+                        <td style={{ padding: '12px' }}>
+                          <div style={{ fontWeight: 500, color: '#0f172a' }}>{ev.eventDate || '—'}</div>
+                          <div style={{ fontSize: '11px', color: '#64748b' }}>{ev.eventTime || '—'}</div>
+                        </td>
+                        <td style={{ padding: '12px', color: '#475569' }}>
+                          {Number(ev.duration) > 0 ? `${Math.round(Number(ev.duration) / 60)} min` : '—'}
+                        </td>
+                        <td style={{ padding: '12px', fontWeight: 600 }}>
+                          {Number(ev.prize) > 0 ? `₹${Number(ev.prize).toLocaleString('en-IN')}` : '—'}
+                        </td>
+                        <td style={{ padding: '12px', textAlign: 'right' }}>
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', position: 'relative' }}>
+                            <button type="button" onClick={() => setDetailsEvent(ev)} title="View Event Details"
+                              style={{ width: '30px', height: '30px', borderRadius: '8px', background: '#f8fafc', border: '1px solid #e2e8f0', color: '#334155', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+                              <FiEye size={13} />
+                            </button>
+                            <button type="button" onClick={() => { setEditingEvent(ev); setShowModal(true); }} title="Edit Event"
+                              style={{ width: '30px', height: '30px', borderRadius: '8px', background: '#eff6ff', border: '1px solid #bfdbfe', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+                              <FiEdit2 size={13} />
+                            </button>
+                            <button type="button" onClick={() => handleDelete(ev.id)} disabled={deletingId === ev.id || isLive} title={isLive ? 'Cancel live event before deleting' : 'Delete Event'}
+                              style={{ width: '30px', height: '30px', borderRadius: '8px', background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: (deletingId === ev.id || isLive) ? 'not-allowed' : 'pointer', opacity: (deletingId === ev.id || isLive) ? 0.45 : 1 }}>
+                              <FiTrash2 size={13} />
+                            </button>
+                            <button type="button" onClick={() => setOpenMenuId(openMenuId === ev.id ? null : ev.id)} title="More Actions"
+                              style={{ width: '30px', height: '30px', borderRadius: '8px', background: '#ffffff', border: '1px solid #e2e8f0', color: '#64748b', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+                              <FiMoreVertical size={13} />
+                            </button>
 
-          <div style={{
-            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-            marginTop: '20px', paddingTop: '16px', borderTop: '1px solid #f1f5f9',
-            flexWrap: 'wrap', gap: '12px', fontSize: '12.5px', color: '#64748b' }}>
-            <div>Showing {filteredEvents.length} of {events.length} events</div>
-          </div>
+                            {openMenuId === ev.id && (
+                              <div style={{
+                                position: 'absolute', right: 0, top: '36px', zIndex: 60, width: '200px',
+                                background: '#ffffff', borderRadius: '12px', border: '1px solid #e2e8f0',
+                                boxShadow: '0 10px 25px rgba(0,0,0,0.12)', padding: '6px',
+                                display: 'flex', flexDirection: 'column', gap: '3px', textAlign: 'left',
+                              }}>
+                                <button type="button" className="btn btn-secondary btn-sm" style={{ justifyContent: 'flex-start' }}
+                                  onClick={() => { setOpenMenuId(null); navigate(`/admin/event-analytics/${ev.id}`); }}>
+                                  <FiBarChart2 size={13} /> Analytics & Participants
+                                </button>
+                                <button type="button" className="btn btn-secondary btn-sm" style={{ justifyContent: 'flex-start' }}
+                                  onClick={() => { setOpenMenuId(null); handleCopyEventLink(ev); }}>
+                                  <FiCopy size={13} /> Copy Event Link
+                                </button>
+                                {ev.published && ev.visibility !== 'private' && (
+                                  <button type="button" className="btn btn-secondary btn-sm" style={{ justifyContent: 'flex-start' }}
+                                    onClick={() => { setOpenMenuId(null); window.open(`/events?register=${encodeURIComponent(ev.id)}`, '_blank'); }}>
+                                    <FiExternalLink size={13} /> Preview Public Event
+                                  </button>
+                                )}
+                                <button type="button" className="btn btn-secondary btn-sm" style={{ justifyContent: 'flex-start' }}
+                                  onClick={() => { setOpenMenuId(null); handleDuplicate(ev); }}>
+                                  <FiCopy size={13} /> Duplicate as Draft
+                                </button>
+                                {ev.status === EVENT_STATES.DRAFT && (
+                                  <button type="button" className="btn btn-primary btn-sm" style={{ justifyContent: 'flex-start' }}
+                                    onClick={() => { setOpenMenuId(null); handleRegistrationStatus(ev, EVENT_STATES.PUBLISHED); }}>
+                                    Publish Event
+                                  </button>
+                                )}
+                                {ev.status === EVENT_STATES.PUBLISHED && (
+                                  <button type="button" className="btn btn-secondary btn-sm" style={{ justifyContent: 'flex-start' }}
+                                    onClick={() => { setOpenMenuId(null); handleRegistrationStatus(ev, EVENT_STATES.REGISTRATION_OPEN); }}>
+                                    Open Registration
+                                  </button>
+                                )}
+                                {ev.status === EVENT_STATES.REGISTRATION_OPEN && (
+                                  <button type="button" className="btn btn-secondary btn-sm" style={{ justifyContent: 'flex-start' }}
+                                    onClick={() => { setOpenMenuId(null); handleRegistrationStatus(ev, EVENT_STATES.REGISTRATION_CLOSED); }}>
+                                    Close Registration
+                                  </button>
+                                )}
+                                {ev.published && isUpcoming && (
+                                  <button type="button" className="btn btn-secondary btn-sm" style={{ justifyContent: 'flex-start' }}
+                                    onClick={() => { setOpenMenuId(null); handleRegistrationStatus(ev, EVENT_STATES.DRAFT); }}>
+                                    Unpublish (Draft)
+                                  </button>
+                                )}
+                                {((!ev.competitionId && canTransitionEvent(ev.status, EVENT_STATES.LIVE) && !isLive) || (isLive && ev.competitionId)) && (
+                                  <button type="button" className="btn btn-secondary btn-sm" style={{ justifyContent: 'flex-start', color: '#059669' }}
+                                    onClick={() => { setOpenMenuId(null); handleCompetitionStatus(ev, isLive ? EVENT_STATES.COMPLETED : EVENT_STATES.LIVE); }}>
+                                    <FiPlay size={13} /> {isLive ? 'End Competition' : 'Start Competition'}
+                                  </button>
+                                )}
+                                {[EVENT_STATES.COMPLETED, EVENT_STATES.CANCELLED].includes(ev.status) && (
+                                  <button type="button" className="btn btn-secondary btn-sm" style={{ justifyContent: 'flex-start' }}
+                                    onClick={() => { setOpenMenuId(null); handleRegistrationStatus(ev, EVENT_STATES.ARCHIVED); }}>
+                                    <FiArchive size={13} /> Archive Event
+                                  </button>
+                                )}
+                                {(isUpcoming || ev.status === EVENT_STATES.DRAFT || isLive) && (
+                                  <button type="button" className="btn btn-secondary btn-sm" style={{ justifyContent: 'flex-start', color: '#dc2626' }}
+                                    onClick={async () => {
+                                      setOpenMenuId(null);
+                                      if (await confirmDialog(`Cancel "${ev.title}"?`, { title: 'Cancel Event', confirmText: 'Cancel Event', danger: true })) {
+                                        handleRegistrationStatus(ev, EVENT_STATES.CANCELLED);
+                                      }
+                                    }}>
+                                    <FiSlash size={13} /> Cancel Event
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
 
+          {/* Pagination Footer */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px', paddingTop: '14px', borderTop: '1px solid #f1f5f9', fontSize: '12.5px', color: '#64748b', flexWrap: 'wrap', gap: '10px' }}>
+            <div>Showing {paginatedEvents.length} of {filteredEvents.length} filtered event(s) ({events.length} total in DB)</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <button type="button" className="btn btn-secondary btn-sm" disabled={page <= 1} onClick={() => setPage(p => Math.max(1, p - 1))}>
+                <FiChevronLeft size={14} /> Prev
+              </button>
+              <span style={{ padding: '0 6px', fontWeight: 500 }}>Page {page} / {totalPages}</span>
+              <button type="button" className="btn btn-secondary btn-sm" disabled={page >= totalPages} onClick={() => setPage(p => Math.min(totalPages, p + 1))}>
+                Next <FiChevronRight size={14} />
+              </button>
+            </div>
+          </div>
         </div>
 
-        {/* ─── RIGHT COLUMN (30%): 4 METRIC & ACTION CARDS ─── */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-
-          <div style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0', padding: '22px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ fontSize: '15px', fontWeight: 600, margin: 0, color: '#0f172a' }}> Event Analytics <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 500 }}>(All Time)</span>
-              </h3>
+        {/* RIGHT: Analytics & Quick Actions */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+          <div style={{ background: '#ffffff', borderRadius: '18px', border: '1px solid #e2e8f0', padding: '20px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+              <h3 style={{ fontSize: '15px', fontWeight: 600, margin: 0, color: '#0f172a' }}>Status Distribution</h3>
               <select
                 value={analyticsTimeframe}
                 onChange={e => setAnalyticsTimeframe(e.target.value)}
                 style={{ fontSize: '11.5px', fontWeight: 500, border: '1px solid #cbd5e1', borderRadius: '8px', padding: '3px 8px', outline: 'none' }}
               >
+                <option value="All Time">All Time</option>
                 <option value="This Year">This Year</option>
                 <option value="This Month">This Month</option>
-                <option value="All Time">All Time</option>
               </select>
             </div>
 
-            <div style={{ position: 'relative', width: '160px', height: '160px', margin: '0 auto 16px auto' }}>
+            <div style={{ position: 'relative', width: '156px', height: '156px', margin: '0 auto 14px' }}>
               <Doughnut data={donutData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }} />
-              <div style={{
-                position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
-                alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
-                <span style={{ fontSize: '22px', fontWeight: 600, color: '#0f172a', lineHeight: 1 }}>{kpiStats.totalEvents}</span>
-                <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600, marginTop: '2px' }}>Total</span>
+              <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
+                <span style={{ fontSize: '22px', fontWeight: 600, color: '#0f172a', lineHeight: 1 }}>{donutData.total}</span>
+                <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600, marginTop: '2px' }}>Events</span>
               </div>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569' }}>
-                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#10b981' }} /> Live Events
-                </span>
-                <span style={{ fontWeight: 500, color: '#0f172a' }}>{kpiStats.liveCount} ({donutData.percents.livePercent}%)</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569' }}>
-                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#f59e0b' }} /> Upcoming
-                </span>
-                <span style={{ fontWeight: 500, color: '#0f172a' }}>{kpiStats.upcomingCount} ({donutData.percents.upcomingPercent}%)</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569' }}>
-                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#3b82f6' }} /> Completed
-                </span>
-                <span style={{ fontWeight: 500, color: '#0f172a' }}>{kpiStats.completedCount} ({donutData.percents.completedPercent}%)</span>
-              </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '7px', fontSize: '12px' }}>
+              {[
+                { label: 'Live', color: '#10b981', count: donutData.counts.live, pct: donutData.percents.live },
+                { label: 'Upcoming', color: '#f59e0b', count: donutData.counts.upcoming, pct: donutData.percents.upcoming },
+                { label: 'Completed', color: '#3b82f6', count: donutData.counts.completed, pct: donutData.percents.completed },
+                { label: 'Cancelled', color: '#ef4444', count: donutData.counts.cancelled, pct: donutData.percents.cancelled },
+                { label: 'Draft', color: '#94a3b8', count: donutData.counts.draft, pct: donutData.percents.draft },
+              ].map((row, idx) => (
+                <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569' }}>
+                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: row.color }} /> {row.label}
+                  </span>
+                  <span style={{ fontWeight: 500, color: '#0f172a' }}>{row.count} ({row.pct}%)</span>
+                </div>
+              ))}
             </div>
           </div>
 
-          <div style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0', padding: '22px' }}>
-            <h3 style={{ fontSize: '15px', fontWeight: 600, margin: '0 0 14px 0', color: '#0f172a' }}> Quick Actions
-            </h3>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
-              <button
-                type="button" onClick={() => { setEditingEvent(null); setShowModal(true); }}
-                style={{ padding: '12px 6px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', color: '#0f172a', fontSize: '11px', fontWeight: 500, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
-              >
-                <FiCalendar style={{ color: '#2563eb' }} size={16} /> Create Event
+          <div style={{ background: '#ffffff', borderRadius: '18px', border: '1px solid #e2e8f0', padding: '20px' }}>
+            <h3 style={{ fontSize: '15px', fontWeight: 600, margin: '0 0 12px', color: '#0f172a' }}>Quick Actions</h3>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
+              <button type="button" onClick={() => { setEditingEvent(null); setShowModal(true); }} className="btn btn-secondary btn-sm" style={{ flexDirection: 'column', height: '62px', gap: '5px' }}>
+                <FiCalendar size={15} style={{ color: '#2563eb' }} /> Create Event
               </button>
-
-              <button
-                type="button" onClick={() => navigate('/admin/students')}
-                style={{ padding: '12px 6px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', color: '#0f172a', fontSize: '11px', fontWeight: 500, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
-              >
-                <FiUsers style={{ color: '#059669' }} size={16} /> Import Students
+              <button type="button" onClick={() => navigate('/admin/enrollments')} className="btn btn-secondary btn-sm" style={{ flexDirection: 'column', height: '62px', gap: '5px' }}>
+                <FiUsers size={15} style={{ color: '#059669' }} /> Registrations
               </button>
-
-              <button
-                type="button" onClick={() => navigate('/winners')}
-                style={{ padding: '12px 6px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', color: '#0f172a', fontSize: '11px', fontWeight: 500, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
-              >
-                <FiAward style={{ color: '#d97706' }} size={16} /> Certificates
+              <button type="button" onClick={() => navigate('/admin/winners')} className="btn btn-secondary btn-sm" style={{ flexDirection: 'column', height: '62px', gap: '5px' }}>
+                <FiAward size={15} style={{ color: '#d97706' }} /> Winners
               </button>
-
-              <button
-                type="button" onClick={() => navigate('/admin')}
-                style={{ padding: '12px 6px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', color: '#0f172a', fontSize: '11px', fontWeight: 500, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
-              >
-                <FiSettings style={{ color: '#7c3aed' }} size={16} /> Settings
-              </button>
-
-              <button
-                type="button" onClick={handleExportReports}
-                style={{ padding: '12px 6px', borderRadius: '12px', border: '1px solid #e2e8f0', background: '#f8fafc', color: '#0f172a', fontSize: '11px', fontWeight: 500, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
-              >
-                <FiDownload style={{ color: '#2563eb' }} size={16} /> Export CSV
+              <button type="button" onClick={handleExportReports} className="btn btn-secondary btn-sm" style={{ flexDirection: 'column', height: '62px', gap: '5px' }} disabled={filteredEvents.length === 0}>
+                <FiDownload size={15} style={{ color: '#7c3aed' }} /> Export CSV
               </button>
             </div>
           </div>
-
-          <div style={{
-            background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0',
-            padding: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <h3 style={{ fontSize: '14px', fontWeight: 600, margin: '0 0 2px 0', color: '#0f172a' }}> Need Help?
-              </h3>
-              <p style={{ fontSize: '11px', color: '#64748b', margin: '0 0 10px 0' }}> Check our tournament documentation
-              </p>
-            </div>
-
-            <div style={{
-              width: '46px', height: '46px', borderRadius: '50%',
-              background: '#e0e7ff', color: '#4338ca', fontSize: '24px',
-              display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-
-            </div>
-          </div>
-
         </div>
-
       </div>
 
       {maintenanceOpen && userData?.role === 'superadmin' && <EventDataMaintenance />}
+
+      {/* Event Details Drawer */}
+      {detailsEvent && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 9998, background: 'rgba(15,23,42,0.55)', backdropFilter: 'blur(4px)', display: 'flex', justifyContent: 'flex-end' }} onClick={() => setDetailsEvent(null)}>
+          <div onClick={e => e.stopPropagation()} style={{ maxWidth: '460px', width: '100%', height: '100%', overflowY: 'auto', background: '#ffffff', padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px', boxShadow: '-12px 0 32px rgba(15,23,42,0.18)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
+              <div>
+                <h2 style={{ fontSize: '19px', fontWeight: 600, margin: 0, color: '#0f172a' }}>{detailsEvent.title}</h2>
+                <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px' }}>ID: {detailsEvent.id}</div>
+              </div>
+              <button type="button" onClick={() => setDetailsEvent(null)} className="btn btn-secondary btn-sm" style={{ padding: '6px' }}>
+                <FiX size={16} />
+              </button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', fontSize: '12.5px' }}>
+              <div style={{ padding: '12px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                <div style={{ color: '#64748b', fontSize: '11px' }}>Status</div>
+                <div style={{ fontWeight: 600, marginTop: '2px' }}>{getStatusMeta(detailsEvent.status).label}</div>
+              </div>
+              <div style={{ padding: '12px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                <div style={{ color: '#64748b', fontSize: '11px' }}>Registrations</div>
+                <div style={{ fontWeight: 600, marginTop: '2px' }}>{enrollmentStats.countByEvent[detailsEvent.id] ?? 0} / {detailsEvent.maxParticipants || '—'}</div>
+              </div>
+              <div style={{ padding: '12px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                <div style={{ color: '#64748b', fontSize: '11px' }}>Schedule</div>
+                <div style={{ fontWeight: 600, marginTop: '2px' }}>{detailsEvent.eventDate || '—'} {detailsEvent.eventTime || ''}</div>
+              </div>
+              <div style={{ padding: '12px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                <div style={{ color: '#64748b', fontSize: '11px' }}>Duration</div>
+                <div style={{ fontWeight: 600, marginTop: '2px' }}>{detailsEvent.duration ? `${Math.round(detailsEvent.duration / 60)} min` : '—'}</div>
+              </div>
+              <div style={{ padding: '12px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                <div style={{ color: '#64748b', fontSize: '11px' }}>Language / Level</div>
+                <div style={{ fontWeight: 600, marginTop: '2px' }}>{detailsEvent.language || 'English'} · {detailsEvent.difficulty || 'Medium'}</div>
+              </div>
+              <div style={{ padding: '12px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                <div style={{ color: '#64748b', fontSize: '11px' }}>Prize / Fee</div>
+                <div style={{ fontWeight: 600, marginTop: '2px' }}>₹{detailsEvent.prize || 0} / ₹{detailsEvent.entryFee || 0}</div>
+              </div>
+            </div>
+            {detailsEvent.description && (
+              <div>
+                <div style={{ fontSize: '12px', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>Description</div>
+                <p style={{ fontSize: '13px', color: '#334155', margin: 0, lineHeight: 1.55 }}>{detailsEvent.description}</p>
+              </div>
+            )}
+            {detailsEvent.rules && (
+              <div>
+                <div style={{ fontSize: '12px', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>Rules</div>
+                <p style={{ fontSize: '13px', color: '#334155', margin: 0, lineHeight: 1.55 }}>{detailsEvent.rules}</p>
+              </div>
+            )}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: 'auto' }}>
+              <button type="button" className="btn btn-primary" style={{ justifyContent: 'center' }} onClick={() => navigate(`/admin/event-analytics/${detailsEvent.id}`)}>
+                <FiBarChart2 size={14} /> Open Analytics & Participants
+              </button>
+              <button type="button" className="btn btn-secondary" style={{ justifyContent: 'center' }} onClick={() => { setEditingEvent(detailsEvent); setDetailsEvent(null); setShowModal(true); }}>
+                <FiEdit2 size={14} /> Edit Event
+              </button>
+              {detailsEvent.competitionId && (
+                <button type="button" className="btn btn-secondary" style={{ justifyContent: 'center' }} onClick={() => navigate(`/leaderboard/${detailsEvent.competitionId}`)}>
+                  <FiAward size={14} /> View Leaderboard
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {showModal && (
         <EventModal
@@ -1185,7 +1406,6 @@ export default function EventManager() {
           saving={saving}
         />
       )}
-
     </div>
   );
 }

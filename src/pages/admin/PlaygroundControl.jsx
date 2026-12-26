@@ -7,7 +7,7 @@ import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../../lib/firebase';
 import { useAuth } from '../../context/AuthContext';
 import { getShuffledParagraph, getParagraphForDuration, getTargetWordsForDuration, PARAGRAPH_CATEGORIES, PARAGRAPH_LENGTHS, countWords } from '../../constants/theme';
-import { calculateAuthoritativeTimer, calculateCountdownRemaining } from '../../lib/serverTimer';
+import { calculateDeadlineTimer, calculateCountdownRemaining } from '../../lib/serverTimer';
 import { FiArrowLeft, FiPlay, FiSquare, FiClock, FiDelete, FiFileText, FiUsers, FiRefreshCw, FiAward, FiRadio, FiDollarSign, FiCheck, FiX, FiLock, FiUnlock, FiPlus, FiMinus, FiZap, FiShuffle } from 'react-icons/fi';
 
 export default function PlaygroundControl() {
@@ -46,6 +46,15 @@ export default function PlaygroundControl() {
     const [payoutDate, setPayoutDate] = useState(new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10));
     const [declareProcessing, setDeclareProcessing] = useState(false);
     const [declareMsg, setDeclareMsg] = useState('');
+    const [actionLoading, setActionLoading] = useState('');
+    const [actionNotice, setActionNotice] = useState(null); // { type: 'success' | 'error', text: string }
+
+    const showActionNotice = (type, text) => {
+        setActionNotice({ type, text });
+        setTimeout(() => {
+            setActionNotice(prev => (prev?.text === text ? null : prev));
+        }, 5000);
+    };
 
     const instituteId = userData?.instituteId || '';
 
@@ -78,14 +87,14 @@ export default function PlaygroundControl() {
         }
 
         const updateTime = () => {
-            const { timeLeft: rem } = calculateAuthoritativeTimer(settings.startedAt, settings.duration, serverNow());
+            const { timeLeft: rem } = calculateDeadlineTimer(settings.startedAt, settings.duration, settings.endsAt, serverNow());
             setAdminTimeLeft(rem);
         };
 
         updateTime();
         const interval = setInterval(updateTime, 250);
         return () => clearInterval(interval);
-    }, [settings?.status, settings?.startedAt, settings?.duration, clockReady, serverNow]);
+    }, [settings?.status, settings?.startedAt, settings?.duration, settings?.endsAt, clockReady, serverNow]);
 
     useEffect(() => {
         if (settings?.status !== 'countdown' || !settings?.countdownStartedAt) {
@@ -146,14 +155,35 @@ export default function PlaygroundControl() {
     };
 
     const startRound = async (delaySeconds) => {
+        if (actionLoading) return;
+        const label = delaySeconds > 0 ? `Start Countdown (${delaySeconds}s)` : 'Start Instantly';
+        const durLabel = form.duration >= 60 ? `${Math.round(form.duration / 60)} min` : `${form.duration}s`;
+        const ok = await confirmDialog(
+            `Start the live competition now?\nDuration: ${durLabel} • Difficulty: ${String(form.difficulty || 'medium').toUpperCase()} • ${selectedStudentIds.length > 0 ? `${selectedStudentIds.length} selected student(s)` : 'All students'}.`,
+            {
+                title: label,
+                confirmText: delaySeconds > 0 ? 'Start Countdown' : 'Start Now',
+            }
+        );
+        if (!ok) return;
+
+        setActionLoading('start');
         try {
             const paragraph = form.paragraph || getShuffledParagraph({
                 difficulty: form.difficulty, length: selectedLength, category: selectedCategory,
             });
             const start = httpsCallable(functions, 'startPlaygroundRound');
             await start({ ...form, paragraph, selectedStudentIds, delaySeconds });
+            showActionNotice(
+                'success',
+                delaySeconds > 0
+                    ? `Countdown started (${delaySeconds}s)! All students will begin together.`
+                    : 'Competition started live for all eligible students!'
+            );
         } catch (error) {
-            window.alert(error.message || 'Could not start the competition.');
+            showActionNotice('error', error.message || 'Could not start the competition.');
+        } finally {
+            setActionLoading('');
         }
     };
 
@@ -161,39 +191,58 @@ export default function PlaygroundControl() {
     const startNow = () => startRound(0);
 
     const stopCompetition = async () => {
-        await updateSettings({ status: 'ended', endedAt: new Date().toISOString() });
-        // Save to competition_history for batch history
+        if (actionLoading) return;
+        const ok = await confirmDialog(
+            `Stop the live competition now? Typing will immediately pause for all ${participants.length} participant(s) and final standings will be saved.`,
+            {
+                title: 'Stop Competition',
+                confirmText: 'Stop Competition',
+                danger: true,
+            }
+        );
+        if (!ok) return;
+
+        setActionLoading('stop');
         try {
-            const selectedBatch = batches.find(b => b.id === form.batchId);
-            await addDoc(collection(db, 'competition_history'), {
-                batchId: form.batchId || '',
-                batchName: selectedBatch?.name || 'No Batch',
-                duration: form.duration || 60,
-                difficulty: form.difficulty || 'medium',
-                prize: form.prize || 0,
-                instituteId,
-                participants: participants.map(p => ({
-                    id: p.id,
-                    studentId: p.studentId || p.id,
-                    name: p.name,
-                    wpm: p.wpm || 0,
-                    accuracy: p.accuracy || 0,
-                    score: p.score || 0,
-                    mistakes: p.mistakes || 0,
-                    backspaceCount: p.backspaceCount || 0,
-                    finished: p.finished || false,
-                    wpmHistory: p.wpmHistory || [],
-                    accuracyHistory: p.accuracyHistory || [],
-                    peakWpm: p.peakWpm || Math.max(0, ...(p.wpmHistory || []).map(h => h.wpm || 0)),
-                })),
-                endedAt: new Date().toISOString(),
-                winnerDeclared: false,
-            });
+            await updateSettings({ status: 'ended', endedAt: new Date().toISOString() });
+            // Save to competition_history for batch history
+            try {
+                const selectedBatch = batches.find(b => b.id === form.batchId);
+                await addDoc(collection(db, 'competition_history'), {
+                    batchId: form.batchId || '',
+                    batchName: selectedBatch?.name || 'No Batch',
+                    duration: form.duration || 60,
+                    difficulty: form.difficulty || 'medium',
+                    prize: form.prize || 0,
+                    instituteId,
+                    participants: participants.map(p => ({
+                        id: p.id,
+                        studentId: p.studentId || p.id,
+                        name: p.name,
+                        wpm: p.wpm || 0,
+                        accuracy: p.accuracy || 0,
+                        score: p.score || 0,
+                        mistakes: p.mistakes || 0,
+                        backspaceCount: p.backspaceCount || 0,
+                        finished: p.finished || false,
+                        wpmHistory: p.wpmHistory || [],
+                        accuracyHistory: p.accuracyHistory || [],
+                        peakWpm: p.peakWpm || Math.max(0, ...(p.wpmHistory || []).map(h => h.wpm || 0)),
+                    })),
+                    endedAt: new Date().toISOString(),
+                    winnerDeclared: false,
+                });
+            } catch (err) {
+                console.error('Error saving competition history:', err);
+            }
+            // Show winner declaration panel
+            setWinnerDeclareMode(true);
+            showActionNotice('success', 'Competition stopped! Typing is paused for all students and results are saved.');
         } catch (err) {
-            console.error('Error saving competition history:', err);
+            showActionNotice('error', err.message || 'Could not stop the competition.');
+        } finally {
+            setActionLoading('');
         }
-        // Show winner declaration panel
-        setWinnerDeclareMode(true);
     };
 
     // Declare Winners with certificates, payout date, and publish to Hall of Fame
@@ -269,18 +318,38 @@ export default function PlaygroundControl() {
     };
 
     const resetPlayground = async () => {
-        const snap = await getDocs(collection(db, 'playground_participants'));
-        if (snap.docs.length > 0) {
-            const batch = writeBatch(db);
-            snap.docs.forEach(d => batch.delete(d.ref));
-            await batch.commit();
+        if (actionLoading) return;
+        const ok = await confirmDialog(
+            'Reset Playground and clear ALL live participants from the current room? Make sure results are saved before resetting.',
+            {
+                title: 'Reset All',
+                confirmText: 'Reset Playground',
+                danger: true,
+            }
+        );
+        if (!ok) return;
+
+        setActionLoading('reset');
+        try {
+            const snap = await getDocs(collection(db, 'playground_participants'));
+            if (snap.docs.length > 0) {
+                const batch = writeBatch(db);
+                snap.docs.forEach(d => batch.delete(d.ref));
+                await batch.commit();
+            }
+            await updateSettings({
+                status: 'waiting', paragraph: '', duration: 60, countdownSeconds: 10,
+                backspaceEnabled: true, difficulty: 'medium', prize: 0, batchId: '', selectedStudentIds: [],
+            });
+            setForm({ paragraph: '', duration: 60, countdownSeconds: 10, backspaceEnabled: true, difficulty: 'medium', prize: 0, batchId: '' });
+            setSelectedStudentIds([]);
+            setWinnerDeclareMode(false);
+            showActionNotice('success', 'Playground reset! Room is cleared and ready for the next round.');
+        } catch (err) {
+            showActionNotice('error', err.message || 'Could not reset playground.');
+        } finally {
+            setActionLoading('');
         }
-        await updateSettings({
-            status: 'waiting', paragraph: '', duration: 60, countdownSeconds: 10,
-            backspaceEnabled: true, difficulty: 'medium', prize: 0, batchId: '', selectedStudentIds: [],
-        });
-        setForm({ paragraph: '', duration: 60, countdownSeconds: 10, backspaceEnabled: true, difficulty: 'medium', prize: 0, batchId: '' });
-        setSelectedStudentIds([]);
     };
 
     const shuffleParagraph = (customDiff, customLen, customCat) => {
@@ -397,24 +466,46 @@ export default function PlaygroundControl() {
                     )}
                 </div>
 
+                {actionNotice && (
+                    <div role={actionNotice.type === 'error' ? 'alert' : 'status'} style={{
+                        padding: '12px 16px',
+                        borderRadius: '10px',
+                        marginBottom: '14px',
+                        fontSize: '13.5px',
+                        fontWeight: 500,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '10px',
+                        background: actionNotice.type === 'error' ? 'rgba(239,68,68,0.1)' : 'rgba(5,150,105,0.1)',
+                        border: `1px solid ${actionNotice.type === 'error' ? 'rgba(239,68,68,0.3)' : 'rgba(5,150,105,0.3)'}`,
+                        color: actionNotice.type === 'error' ? '#dc2626' : '#059669',
+                    }}>
+                        <span>{actionNotice.text}</span>
+                        <button type="button" onClick={() => setActionNotice(null)} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', display: 'flex' }}>
+                            <FiX size={15} />
+                        </button>
+                    </div>
+                )}
+
                 <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
                     {!isActive && !isCountdown && (
                         <>
-                            <button onClick={startCountdown} className="btn btn-primary" style={{ padding: '10px 24px' }}>
-                                <FiPlay /> Start Countdown ({form.countdownSeconds || 10}s)
+                            <button onClick={startCountdown} disabled={!!actionLoading} className="btn btn-primary" style={{ padding: '10px 24px' }}>
+                                <FiPlay /> {actionLoading === 'start' ? 'Starting...' : `Start Countdown (${form.countdownSeconds || 10}s)`}
                             </button>
-                            <button onClick={startNow} className="btn btn-secondary" style={{ padding: '10px 20px' }}>
-                                <FiZap /> Start Instantly
+                            <button onClick={startNow} disabled={!!actionLoading} className="btn btn-secondary" style={{ padding: '10px 20px' }}>
+                                <FiZap /> {actionLoading === 'start' ? 'Starting...' : 'Start Instantly'}
                             </button>
                         </>
                     )}
                     {(isActive || isCountdown) && (
-                        <button onClick={stopCompetition} className="btn btn-danger" style={{ padding: '10px 24px' }}>
-                            <FiSquare /> Stop Competition
+                        <button onClick={stopCompetition} disabled={!!actionLoading} className="btn btn-danger" style={{ padding: '10px 24px' }}>
+                            <FiSquare /> {actionLoading === 'stop' ? 'Stopping...' : 'Stop Competition'}
                         </button>
                     )}
-                    <button onClick={resetPlayground} className="btn btn-secondary">
-                        <FiRefreshCw /> Reset All
+                    <button onClick={resetPlayground} disabled={!!actionLoading} className="btn btn-secondary">
+                        <FiRefreshCw /> {actionLoading === 'reset' ? 'Resetting...' : 'Reset All'}
                     </button>
                 </div>
             </div>

@@ -5,7 +5,7 @@ import { collection, onSnapshot, doc, setDoc, updateDoc, deleteDoc, addDoc, writ
 import { db } from '../../lib/firebase';
 import { useAuth } from '../../context/AuthContext';
 import {
-  FiUsers, FiUserPlus, FiUpload, FiDownload, FiBell, FiChevronDown,
+  FiUsers, FiUserPlus, FiUpload, FiDownload, FiChevronDown,
   FiSearch, FiFilter, FiPlus, FiEye, FiEdit2, FiTrash2, FiMoreVertical,
   FiX, FiCheck, FiClock, FiFileText, FiShield,
   FiMail, FiPhone, FiCalendar, FiDollarSign, FiCheckCircle, FiAlertCircle, FiMessageSquare
@@ -341,18 +341,6 @@ export default function EnrollmentManager() {
           >
             <FiDownload size={14} style={{ color: '#2563eb' }} /> Import Enrollments
           </button>
-
-          <div style={{
-            position: 'relative', width: '40px', height: '40px', borderRadius: '12px',
-            background: '#ffffff', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center',
-            justifyContent: 'center', color: '#475569', cursor: 'pointer' }}>
-            <FiBell size={18} />
-            <span style={{
-              position: 'absolute', top: '-4px', right: '-4px', width: '18px', height: '18px',
-              borderRadius: '50%', background: '#ef4444', color: '#ffffff', fontSize: '10px',
-              fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center' }}> 8
-            </span>
-          </div>
 
           <div style={{
             display: 'flex', alignItems: 'center', gap: '10px',

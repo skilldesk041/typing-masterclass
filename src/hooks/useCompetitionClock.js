@@ -17,7 +17,15 @@ export function useCompetitionClock(competitionId, status) {
 
     const now = useCallback(() => {
         const anchor = sample.current;
-        return anchor ? anchor.serverTimeMs + (performance.now() - anchor.monotonicMs) : NaN;
+        if (!anchor) return NaN;
+        const monotonicElapsed = performance.now() - anchor.monotonicMs;
+        const wallElapsed = Date.now() - anchor.wallMs;
+        // If monotonic clock froze (e.g. tab/device sleep), fall back to offset-corrected wall clock
+        // so the student's timer never lags behind the authoritative server deadline.
+        if (Math.abs(wallElapsed - monotonicElapsed) > 1500) {
+            return Date.now() + anchor.offsetMs;
+        }
+        return anchor.serverTimeMs + monotonicElapsed;
     }, []);
 
     const syncRef = useRef(async () => {});
@@ -50,6 +58,8 @@ export function useCompetitionClock(competitionId, status) {
                 sample.current = {
                     serverTimeMs: estimatedServerNow,
                     monotonicMs: after,
+                    wallMs: wallAfter,
+                    offsetMs,
                 };
                 setReady(true);
                 setDiagnostics({
@@ -74,14 +84,17 @@ export function useCompetitionClock(competitionId, status) {
         const onVisible = () => {
             if (!document.hidden) void sync();
         };
+        const syncIntervalMs = (status === 'active' || status === 'countdown') ? 15_000 : 60_000;
         void sync();
-        const interval = setInterval(onVisible, 60_000);
+        const interval = setInterval(onVisible, syncIntervalMs);
+        window.addEventListener('focus', sync);
         window.addEventListener('online', sync);
         window.addEventListener('pageshow', sync);
         document.addEventListener('visibilitychange', onVisible);
         return () => {
             disposed = true;
             clearInterval(interval);
+            window.removeEventListener('focus', sync);
             window.removeEventListener('online', sync);
             window.removeEventListener('pageshow', sync);
             document.removeEventListener('visibilitychange', onVisible);

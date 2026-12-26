@@ -61,8 +61,58 @@ export function calculateAuthoritativeTimer(startedAt, duration = 60, currentTim
     };
 }
 
-export const CONNECTION_STALE_MS = 30_000;
-export const TYPING_ACTIVITY_MS = 5_000;
+/**
+ * Resolves the authoritative shared end time (in epoch ms) from endsAt or startedAt + duration.
+ * Works with ISO strings, Firestore Timestamps, Date objects, and epoch numbers.
+ */
+export function resolveDeadlineMs(startedAt, duration = 60, endsAt = null) {
+    if (endsAt !== null && endsAt !== undefined && endsAt !== '') {
+        const endsAtMs = toEpochMilliseconds(endsAt);
+        if (Number.isFinite(endsAtMs)) return endsAtMs;
+    }
+    if (!startedAt) return NaN;
+    const startedAtMs = toEpochMilliseconds(startedAt);
+    if (!Number.isFinite(startedAtMs)) return NaN;
+    const parsedDuration = Number(duration);
+    const totalDurationSec = Number.isFinite(parsedDuration) && parsedDuration > 0 ? parsedDuration : 60;
+    return startedAtMs + totalDurationSec * 1000;
+}
+
+/**
+ * Single authoritative timer calculator anchored to the shared competition deadline.
+ * Uses Math.ceil(remainingMs / 1000) so all clients hit 00:00 simultaneously at the exact deadline.
+ */
+export function calculateDeadlineTimer(startedAt, duration = 60, endsAt = null, currentTime = Date.now()) {
+    const parsedDuration = Number(duration);
+    const totalDurationSec = Number.isFinite(parsedDuration) && parsedDuration > 0 ? parsedDuration : 60;
+    const deadlineMs = resolveDeadlineMs(startedAt, totalDurationSec, endsAt);
+    if (!Number.isFinite(deadlineMs) || !Number.isFinite(currentTime)) {
+        return {
+            timeLeft: totalDurationSec,
+            elapsed: 0,
+            isExpired: false,
+            progressPercent: 0,
+            deadlineMs: NaN,
+        };
+    }
+
+    const remainingMs = Math.max(0, deadlineMs - currentTime);
+    const timeLeft = remainingMs <= 0 ? 0 : Math.ceil(remainingMs / 1000);
+    const elapsedSec = Math.max(0, Math.min(totalDurationSec, totalDurationSec - timeLeft));
+    const isExpired = remainingMs <= 0;
+    const progressPercent = Math.min(100, Math.max(0, Math.round(((totalDurationSec * 1000 - remainingMs) / (totalDurationSec * 1000)) * 100)));
+
+    return {
+        timeLeft,
+        elapsed: elapsedSec,
+        isExpired,
+        progressPercent,
+        deadlineMs,
+    };
+}
+
+export const CONNECTION_STALE_MS = 45_000;
+export const TYPING_ACTIVITY_MS = 10_000;
 
 /**
  * Determines whether a participant's telemetry is stale (>15 seconds by default since last heartbeat)
@@ -78,7 +128,7 @@ export function isParticipantStale(updatedAt, thresholdMs = 15000, currentTime =
  * Separates participant connection status from typing activity status.
  * Fresh telemetry counts as evidence of an active connection; pausing typing does not mark a participant offline.
  */
-export function classifyParticipantPresence(participant, currentTime = Date.now()) {
+export function classifyParticipantPresence(participant, currentTime = Date.now(), isRoundEnded = false) {
     if (!participant) {
         return { connection: 'Unknown', activity: 'Waiting' };
     }
@@ -95,6 +145,10 @@ export function classifyParticipantPresence(participant, currentTime = Date.now(
 
     if (participant.finished) {
         return { connection, activity: 'Finished' };
+    }
+
+    if (isRoundEnded) {
+        return { connection, activity: 'Time Up' };
     }
 
     if (connection === 'Offline') {

@@ -1,12 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { doc, setDoc, onSnapshot, collection, getDoc, addDoc, updateDoc, deleteDoc, arrayUnion, query, where, getDocs, deleteField } from 'firebase/firestore';
+import { doc, setDoc, onSnapshot, collection, getDoc, addDoc, updateDoc, deleteDoc, arrayUnion, query, where, getDocs, deleteField, serverTimestamp } from 'firebase/firestore';
 import { signInWithCustomToken, signOut } from 'firebase/auth';
 import { httpsCallable } from 'firebase/functions';
 import { db, auth, functions } from '../lib/firebase';
 import { hashPasswordWeb, verifyPasswordWeb } from '../lib/crypto';
 import { calculateWPM, calculateAccuracy, calculateFinalScore, formatTime } from '../lib/ranking';
 import { useCompetitionClock } from '../hooks/useCompetitionClock';
-import { calculateAuthoritativeTimer, calculateCountdownRemaining, toEpochMilliseconds } from '../lib/serverTimer';
+import { calculateAuthoritativeTimer, calculateDeadlineTimer, calculateCountdownRemaining, toEpochMilliseconds } from '../lib/serverTimer';
 import { RealtimeTelemetryBroadcaster } from '../lib/realtimeManager';
 import { AntiCheatTracker } from '../lib/antiCheatEngine';
 import { blockCopyPaste } from '../lib/antiCheat';
@@ -36,6 +36,8 @@ export default function Playground() {
     const typingRef = useRef(null);
     const currentCharRef = useRef(null);
     const broadcasterRef = useRef(null);
+    const resultsRef = useRef(null);
+    const hasAutoScrolledRef = useRef(false);
     const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
 
     // Network status listener
@@ -93,10 +95,10 @@ export default function Playground() {
     // Live rankings
     const [participants, setParticipants] = useState([]);
 
-    // Initialize telemetry broadcaster for student (500ms real-time sync for live spectator arena)
+    // Initialize telemetry broadcaster for student (2s throttle with retry for reliable live presence)
     useEffect(() => {
         if (!student?.id) return;
-        broadcasterRef.current = new RealtimeTelemetryBroadcaster(student.id, 3000);
+        broadcasterRef.current = new RealtimeTelemetryBroadcaster(student.id, 2000);
         return () => broadcasterRef.current?.destroy();
     }, [student?.id]);
 
@@ -453,7 +455,8 @@ export default function Playground() {
                 return undefined;
             }
             const updateCountdown = () => {
-                const remaining = calculateCountdownRemaining(settings.countdownStartedAt, settings.countdownSeconds || 10);
+                const nowMs = clockReady ? serverNow() : Date.now();
+                const remaining = calculateCountdownRemaining(settings.countdownStartedAt, settings.countdownSeconds || 10, nowMs);
                 setCountdown(remaining || null);
             };
             updateCountdown();
@@ -486,9 +489,8 @@ export default function Playground() {
                 }, 100);
                 return () => clearInterval(interval);
             }
-            const elapsed = Math.max(0, Math.floor((serverNow() - startedAtMs) / 1000));
-            const totalDuration = Number(settings.duration) || 60;
-            const remaining = Math.max(0, totalDuration - elapsed);
+            const timerCheck = calculateDeadlineTimer(settings.startedAt, settings.duration, settings.endsAt, serverNow());
+            const remaining = timerCheck.timeLeft;
 
             // Check student eligibility for targeted competitions
             const isEligible = !settings.selectedStudentIds ||
@@ -529,14 +531,14 @@ export default function Playground() {
             setFinished(true);
             setTimeLeft(0);
         }
-    }, [settings?.status, settings?.startedAt, settings?.countdownStartedAt, settings?.countdownSeconds, settings?.duration, settings?.paragraph, settings?.selectedStudentIds, student, roundStarted, clockReady, serverNow]);
+    }, [settings?.status, settings?.startedAt, settings?.endsAt, settings?.countdownStartedAt, settings?.countdownSeconds, settings?.duration, settings?.paragraph, settings?.selectedStudentIds, student, roundStarted, clockReady, serverNow]);
 
-    // Synchronized Authoritative Server Timer
+    // Synchronized Authoritative Server Timer (250ms tick anchored to shared endsAt deadline)
     useEffect(() => {
         if (!typingActive || !settings?.startedAt) return;
 
         const updateTimer = () => {
-            const { timeLeft: rem, isExpired } = calculateAuthoritativeTimer(settings.startedAt, settings.duration, serverNow());
+            const { timeLeft: rem, isExpired } = calculateDeadlineTimer(settings.startedAt, settings.duration, settings.endsAt, serverNow());
             setTimeLeft(rem);
             if (isExpired) {
                 setTypingActive(false);
@@ -545,9 +547,21 @@ export default function Playground() {
         };
 
         updateTimer();
-        const interval = setInterval(updateTimer, 1000);
+        const interval = setInterval(updateTimer, 250);
         return () => clearInterval(interval);
-    }, [typingActive, settings?.startedAt, settings?.duration, serverNow]);
+    }, [typingActive, settings?.startedAt, settings?.duration, settings?.endsAt, serverNow]);
+
+    // Auto-scroll smoothly to Results section when time is up / round finishes
+    useEffect(() => {
+        if (finished && !hasAutoScrolledRef.current) {
+            hasAutoScrolledRef.current = true;
+            setTimeout(() => {
+                resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 150);
+        } else if (!finished) {
+            hasAutoScrolledRef.current = false;
+        }
+    }, [finished]);
 
     const keystrokeLogRef = useRef([]);
     const wpmHistoryRef = useRef([]);
@@ -588,10 +602,11 @@ export default function Playground() {
         if (!typingActive || !student) return;
         broadcastCycleRef.current = 0;
         let previousSample = null;
-        const interval = setInterval(() => {
+        const sendTelemetry = (forceImmediate = false) => {
             const st = liveStatsRef.current;
             const sStart = st.studentStartTime || st.startTime || Date.now();
-            const elapsed = Math.max(0.5, (serverNow() - sStart) / 1000);
+            const nowMs = serverNow();
+            const elapsed = Math.max(0.5, (nowMs - sStart) / 1000);
             const liveWpm = st.totalTyped > 0 ? calculateWPM(st.correctChars, elapsed) : 0;
             const liveAcc = st.totalTyped > 0 ? calculateAccuracy(st.correctChars, st.totalTyped) : 100;
             const liveScore = calculateFinalScore(liveWpm, liveAcc);
@@ -599,9 +614,11 @@ export default function Playground() {
             setAccuracy(liveAcc);
             setScore(liveScore);
 
+            const { timeLeft: remSec, deadlineMs } = calculateDeadlineTimer(settings.startedAt, settings.duration, settings.endsAt, nowMs);
+
             // Record WPM velocity sample point
-            const sec = Math.floor((serverNow() - st.startTime) / 1000);
-            const progress = Math.min(100, Math.round(st.charIndex / settings.paragraph.length * 100));
+            const sec = Math.floor((nowMs - st.startTime) / 1000);
+            const progress = Math.min(100, Math.round(st.charIndex / Math.max(1, settings.paragraph.length) * 100));
             if (!previousSample || sec - previousSample.time >= 3) {
                 const rollingWpm = previousSample ? calculateWPM(Math.max(0, st.correctChars - previousSample.correctChars), sec - previousSample.time) : null;
                 previousSample = { time: sec, correctChars: st.correctChars };
@@ -619,8 +636,15 @@ export default function Playground() {
 
             const acReport = antiCheatTrackerRef.current?.getReport(keystrokeLogRef.current, liveWpm);
 
-            // Compact payload only (~200 bytes) — never ship huge raw charStates arrays to Firestore
+            // Compact error indices for live content view (only recent 120 chars window)
+            const states = charStatesRef.current;
+            const previewStart = Math.max(0, st.charIndex - 120);
+            const errorIndices = [];
+            for (let i = previewStart; i < st.charIndex; i++) {
+                if (states[i] === 'incorrect') errorIndices.push(i);
+            }
 
+            // Compact payload only — never ship huge raw charStates arrays to Firestore
             const payload = {
                 name: student.name,
                 studentId: student.id,
@@ -633,6 +657,9 @@ export default function Playground() {
                 totalTyped: st.totalTyped,
                 correctChars: st.correctChars,
                 charIndex: st.charIndex,
+                errorIndices,
+                timeLeft: remSec,
+                endsAt: Number.isFinite(deadlineMs) ? new Date(deadlineMs).toISOString() : (settings.endsAt || null),
                 wpmHistory: wpmHistoryRef.current,
                 accuracyHistory: accuracyHistoryRef.current,
                 peakWpm: peakWpmRef.current,
@@ -645,10 +672,14 @@ export default function Playground() {
                 antiCheatFlags: acReport?.antiCheatFlags || [],
             };
 
-            broadcasterRef.current?.queue(payload);
-        }, 700);
+            broadcasterRef.current?.queue(payload, forceImmediate);
+        };
+
+        // Immediately send initial heartbeat so student appears Online right away
+        sendTelemetry(true);
+        const interval = setInterval(() => sendTelemetry(false), 700);
         return () => clearInterval(interval);
-    }, [typingActive, student, settings?.paragraph, settings?.startedAt, serverNow]);
+    }, [typingActive, student, settings?.paragraph, settings?.startedAt, settings?.duration, settings?.endsAt, serverNow]);
 
     const antiCheatTrackerRef = useRef(null);
 
@@ -688,6 +719,9 @@ export default function Playground() {
                     roundStartedAt: settings?.startedAt || null,
                     serverVerified: false,
                     finished: true,
+                    timeLeft: 0,
+                    charIndex,
+                    updatedAt: serverTimestamp(),
                     finishedAt: new Date().toISOString(),
                     antiCheatRiskScore: acReport?.antiCheatRiskScore || 0,
                     antiCheatSeverity: acReport?.antiCheatSeverity || 'LOW',
@@ -817,7 +851,13 @@ export default function Playground() {
         if (e.key === 'Tab') { e.preventDefault(); return; }
 
         const ts = serverNow();
-        if (calculateAuthoritativeTimer(settings.startedAt, settings.duration, ts).isExpired) return;
+        if (calculateDeadlineTimer(settings.startedAt, settings.duration, settings.endsAt, ts).isExpired) {
+            setTimeLeft(0);
+            setTypingActive(false);
+            setFinished(true);
+            e.preventDefault();
+            return;
+        }
         const st = liveStatsRef.current;
         if (!st.studentStartTime) {
             st.studentStartTime = ts;
@@ -1325,7 +1365,7 @@ export default function Playground() {
                 const isWinner = myRank === 1;
                 const prize = settings?.prize || 0;
                 return (
-                    <div className="glass-card" style={{
+                    <div ref={resultsRef} className="glass-card" style={{
                         textAlign: 'center', padding: '40px', marginBottom: '24px',
                         border: isWinner ? '2px solid var(--rank-gold)' : '1px solid var(--bg-glass-border)',
                         background: isWinner ? 'linear-gradient(135deg, rgba(251,191,36,0.08), rgba(217,119,6,0.05))' : undefined,

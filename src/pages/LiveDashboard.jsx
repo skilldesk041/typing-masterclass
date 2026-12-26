@@ -7,7 +7,7 @@ import {
   FiUsers, FiZap, FiTarget, FiClock, FiAward, FiX, 
   FiActivity, FiTrendingUp, FiCheckCircle, FiRadio, 
   FiAlertCircle, FiWifi, FiWifiOff, FiChevronLeft, FiBarChart2,
-  FiBell, FiCalendar, FiFileText, FiArrowRight, FiCheck, FiPlay
+  FiCalendar, FiFileText, FiArrowRight, FiCheck, FiPlay
 } from 'react-icons/fi';
 import { Line } from 'react-chartjs-2';
 import { 
@@ -250,24 +250,6 @@ export default function LiveDashboard() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-          {/* Notification Bell */}
-          <div style={{ position: 'relative', cursor: 'pointer' }}>
-            <div style={{
-              width: '38px', height: '38px', borderRadius: '10px',
-              background: '#ffffff', border: '1px solid #e2e8f0',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#334155',
-            }}>
-              <FiBell size={18} />
-            </div>
-            <span style={{
-              position: 'absolute', top: '-4px', right: '-4px',
-              background: '#ef4444', color: '#ffffff', fontSize: '10px', fontWeight: 600,
-              width: '16px', height: '16px', borderRadius: '50%',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}> 8
-            </span>
-          </div>
-
           {/* Date & Time pill */}
           <div style={{
             background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '10px',

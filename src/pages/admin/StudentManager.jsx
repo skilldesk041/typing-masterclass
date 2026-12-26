@@ -52,6 +52,7 @@ export default function StudentManager() {
   const [students, setStudents] = useState([]);
   const [batches, setBatches] = useState([]);
   const [events, setEvents] = useState([]);
+  const [enrollments, setEnrollments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [actionMsg, setActionMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -77,14 +78,14 @@ export default function StudentManager() {
   const [importing, setImporting] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // Add / Edit Form State
+  // Add / Edit Form State (no hardcoded batch fallbacks)
   const [formState, setFormState] = useState({
     name: '',
     studentId: '',
     email: '',
     phone: '',
     competition: '',
-    batch: 'Batch A - Morning',
+    batch: '',
     status: 'Active',
     password: '' });
 
@@ -120,10 +121,15 @@ export default function StudentManager() {
       setEvents(snap.docs.map(d => ({ id: d.id, ...d.data() })));
     }, () => {});
 
+    const unsubEnrollments = onSnapshot(collection(db, 'event_enrollments'), (snap) => {
+      setEnrollments(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    }, () => {});
+
     return () => {
       unsubStudents();
       unsubBatches();
       unsubEvents();
+      unsubEnrollments();
     };
   }, []);
 
@@ -144,9 +150,31 @@ export default function StudentManager() {
     const set = new Set();
     batches.forEach(b => b.name && set.add(b.name));
     students.forEach(s => s.batch && set.add(s.batch));
-    if (set.size === 0) set.add('Batch A - Morning');
     return Array.from(set).sort();
   }, [batches, students]);
+
+  // Real enrollments map keyed by studentId/email/phone
+  const enrollmentsByStudent = useMemo(() => {
+    const map = {};
+    enrollments.forEach(enr => {
+      if (enr.studentId) {
+        if (!map[enr.studentId]) map[enr.studentId] = [];
+        map[enr.studentId].push(enr);
+      }
+    });
+    return map;
+  }, [enrollments]);
+
+  const getStudentEnrollments = (s) => {
+    const byDocId = enrollmentsByStudent[s.id] || [];
+    const byStuId = s.studentId && s.studentId !== s.id ? (enrollmentsByStudent[s.studentId] || []) : [];
+    const seen = new Set();
+    return [...byDocId, ...byStuId].filter(e => {
+      if (seen.has(e.id)) return false;
+      seen.add(e.id);
+      return true;
+    });
+  };
 
   // Save / Update Student in Firestore
   const handleSaveStudent = async (e) => {
@@ -163,8 +191,8 @@ export default function StudentManager() {
         studentId: normalizedId,
         email: formState.email.trim(),
         phone: formState.phone.trim(),
-        competition: formState.competition || competitionOptions[0] || '',
-        batch: formState.batch || 'Batch A - Morning',
+        competition: formState.competition || '',
+        batch: formState.batch || '',
         status: formState.status || 'Active',
         instituteId,
         updatedAt: new Date().toISOString(),
@@ -181,13 +209,21 @@ export default function StudentManager() {
         await updateDoc(doc(db, 'students', editingStudent.id), studentData);
         notify(`Updated ${studentData.name}.`);
       } else {
+        const duplicate = students.some(s =>
+          (s.studentId || '').toUpperCase() === normalizedId ||
+          (studentData.email && (s.email || '').toLowerCase() === studentData.email.toLowerCase())
+        );
+        if (duplicate) {
+          notify('A student with this Student ID or Email already exists.', true);
+          setSaving(false);
+          return;
+        }
         const now = new Date();
         studentData.createdAt = now.toISOString();
         studentData.joinedDate = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
         studentData.joinedTime = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-        studentData.lastActive = 'Just joined';
-        studentData.wpm = 0;
-        studentData.accuracy = 100;
+        studentData.wpm = null;
+        studentData.accuracy = null;
         studentData.testsCompleted = 0;
         await addDoc(collection(db, 'students'), studentData);
         notify(`Created ${studentData.name} (ID: ${normalizedId}).`);
@@ -201,14 +237,27 @@ export default function StudentManager() {
     setSaving(false);
   };
 
-  // Delete single student
+  // Delete single student (with audit log & explicit warning)
   const handleDeleteStudent = async (student) => {
-    if (!await confirmDialog(`Delete ${student.name || student.studentId}?`)) return;
+    const linkedCount = getStudentEnrollments(student).length;
+    const msg = linkedCount > 0
+      ? `Permanently delete "${student.name || student.studentId}"? This student has ${linkedCount} event registration(s) — historical event records will be preserved. Consider marking Inactive instead if you only want to disable login.`
+      : `Permanently delete "${student.name || student.studentId}"? This cannot be undone.`;
+    if (!await confirmDialog(msg, { title: 'Delete Student', confirmText: 'Delete Permanently', danger: true })) return;
     try {
       await deleteDoc(doc(db, 'students', student.id));
+      await addDoc(collection(db, 'adminLogs'), {
+        action: 'DELETE_STUDENT',
+        actorUid: userData?.uid || userData?.id || null,
+        studentDocId: student.id,
+        studentId: student.studentId || student.id,
+        studentName: student.name || '',
+        linkedRegistrationsPreserved: linkedCount,
+        timestamp: new Date().toISOString(),
+      }).catch(() => {});
       setSelectedIds(prev => prev.filter(id => id !== student.id));
       if (viewingStudent?.id === student.id) setViewingStudent(null);
-      notify('Student removed.');
+      notify(`Deleted ${student.name || student.studentId}.`);
     } catch (err) {
       notify('Error removing student: ' + err.message, true);
     }
@@ -267,7 +316,9 @@ export default function StudentManager() {
       ...filteredStudents.map(s => [
         escape(s.name), escape(s.studentId || s.id), escape(s.email), escape(s.phone),
         escape(s.competition), escape(s.batch), escape(s.status),
-        escape(s.wpm || 0), escape(s.accuracy || 100), escape(s.joinedDate || '')
+        escape(s.wpm > 0 ? s.wpm : 'Not attempted'),
+        escape(s.wpm > 0 && s.accuracy !== null && s.accuracy !== undefined ? s.accuracy : 'Not attempted'),
+        escape(s.joinedDate || '')
       ].join(','))
     ];
     const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
@@ -314,7 +365,10 @@ export default function StudentManager() {
 
       const defaultPwd = await hashPasswordWeb('Student@123');
       const now = new Date();
+      const existingIds = new Set(students.map(s => (s.studentId || '').toUpperCase()).filter(Boolean));
+      const existingEmails = new Set(students.map(s => (s.email || '').toLowerCase()).filter(Boolean));
       let importedCount = 0;
+      let skippedDuplicates = 0;
 
       for (let i = 1; i < lines.length; i++) {
         const cols = parseCsvLine(lines[i]);
@@ -323,26 +377,34 @@ export default function StudentManager() {
 
         const rawId = idIdx !== -1 ? (cols[idIdx] || '').trim() : '';
         const studentId = rawId ? rawId.toUpperCase() : `STU${Math.floor(1000000 + Math.random() * 9000000)}`;
+        const email = emailIdx !== -1 ? (cols[emailIdx] || '').trim() : '';
+
+        if (existingIds.has(studentId) || (email && existingEmails.has(email.toLowerCase()))) {
+          skippedDuplicates++;
+          continue;
+        }
+        existingIds.add(studentId);
+        if (email) existingEmails.add(email.toLowerCase());
+
         const rawPass = passIdx !== -1 ? (cols[passIdx] || '').trim() : '';
         const pwdObj = rawPass ? await hashPasswordWeb(rawPass) : defaultPwd;
 
         await addDoc(collection(db, 'students'), {
           name,
           studentId,
-          email: emailIdx !== -1 ? (cols[emailIdx] || '').trim() : '',
+          email,
           phone: phoneIdx !== -1 ? (cols[phoneIdx] || '').trim() : '',
-          batch: batchIdx !== -1 && cols[batchIdx] ? cols[batchIdx].trim() : 'Batch A - Morning',
-          competition: compIdx !== -1 && cols[compIdx] ? cols[compIdx].trim() : (competitionOptions[0] || ''),
+          batch: batchIdx !== -1 && cols[batchIdx] ? cols[batchIdx].trim() : '',
+          competition: compIdx !== -1 && cols[compIdx] ? cols[compIdx].trim() : '',
           status: 'Active',
           passwordHash: pwdObj.hash,
           passwordSalt: pwdObj.salt,
           instituteId,
-          wpm: 0,
-          accuracy: 100,
+          wpm: null,
+          accuracy: null,
           testsCompleted: 0,
           joinedDate: now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
           joinedTime: now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
-          lastActive: 'Imported',
           createdAt: now.toISOString(),
           updatedAt: now.toISOString(),
         });
@@ -352,7 +414,8 @@ export default function StudentManager() {
       setShowImportModal(false);
       setImportFile(null);
       if (csvInputRef.current) csvInputRef.current.value = '';
-      notify(`Imported ${importedCount} student(s) into Firestore. Default password: Student@123 (if blank).`);
+      const skipNote = skippedDuplicates > 0 ? ` Skipped ${skippedDuplicates} duplicate(s).` : '';
+      notify(`Imported ${importedCount} student(s) into Firestore.${skipNote}`);
     } catch (err) {
       notify('CSV import failed: ' + err.message, true);
     }
@@ -411,15 +474,16 @@ export default function StudentManager() {
     setSelectedIds(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]);
   };
 
-  // Real KPIs
+  // Real KPIs — Top Performer requires valid WPM > 0
   const kpiMetrics = useMemo(() => {
     const totalEnrolled = students.length;
     const activeStudents = students.filter(s => s.status === 'Active' || s.status === 'In Progress').length;
-    const pendingStudents = students.filter(s => s.status === 'Pending' || s.status === 'Registered').length;
+    const pendingStudents = students.filter(s => s.status === 'Pending' || s.status === 'Registered' || s.status === 'Pending Approval').length;
     const completedStudents = students.filter(s => s.status === 'Completed').length;
-    const inactiveStudents = students.filter(s => s.status === 'Inactive').length;
-    const topPerformer = students.length > 0
-      ? [...students].sort((a, b) => (Number(b.wpm) || 0) - (Number(a.wpm) || 0))[0]
+    const inactiveStudents = students.filter(s => s.status === 'Inactive' || s.status === 'Suspended').length;
+    const scoredStudents = students.filter(s => Number(s.wpm) > 0);
+    const topPerformer = scoredStudents.length > 0
+      ? [...scoredStudents].sort((a, b) => (Number(b.wpm) || 0) - (Number(a.wpm) || 0))[0]
       : null;
     return { totalEnrolled, activeStudents, pendingStudents, completedStudents, inactiveStudents, totalCompetitions: events.length, topPerformer };
   }, [students, events]);
@@ -440,12 +504,15 @@ export default function StudentManager() {
     };
   }, [kpiMetrics]);
 
-  // Real Competition breakdown
+  // Real Competition breakdown from actual event_enrollments (excludes deleted events)
   const competitionBreakdown = useMemo(() => {
+    const eventTitles = new Map(events.map(e => [e.id, e.title || e.id]));
     const counts = {};
-    students.forEach(s => {
-      const key = s.competition || 'Unassigned';
-      counts[key] = (counts[key] || 0) + 1;
+    enrollments.forEach(enr => {
+      if (enr.eventId && eventTitles.has(enr.eventId)) {
+        const name = eventTitles.get(enr.eventId);
+        counts[name] = (counts[name] || 0) + 1;
+      }
     });
     const list = Object.entries(counts)
       .map(([name, count]) => ({ name, count }))
@@ -453,7 +520,7 @@ export default function StudentManager() {
       .slice(0, 5);
     const max = list[0]?.count || 1;
     return list.map(item => ({ ...item, pct: Math.round((item.count / max) * 100) }));
-  }, [students]);
+  }, [events, enrollments]);
 
   // Real Recent Activity from Firestore students
   const recentStudents = useMemo(() => {
@@ -489,8 +556,8 @@ export default function StudentManager() {
       studentId: '',
       email: '',
       phone: '',
-      competition: competitionOptions[0] || '',
-      batch: batchOptions[0] || 'Batch A - Morning',
+      competition: '',
+      batch: batchOptions[0] || '',
       status: 'Active',
       password: '' });
     setShowAddModal(true);
@@ -567,7 +634,7 @@ export default function StudentManager() {
           { icon: <FiUserPlus size={18} />, label: 'Active Students', value: kpiMetrics.activeStudents, sub: 'Can log in' },
           { icon: <FiClock size={18} />, label: 'Pending / Reg.', value: kpiMetrics.pendingStudents, sub: 'Awaiting review' },
           { icon: <FiAward size={18} />, label: 'Events', value: kpiMetrics.totalCompetitions, sub: 'Total created' },
-          { icon: <FiBarChart2 size={18} />, label: 'Top Performer', value: kpiMetrics.topPerformer ? `${kpiMetrics.topPerformer.wpm || 0} WPM` : '—', sub: kpiMetrics.topPerformer?.name || 'No scores yet' },
+          { icon: <FiBarChart2 size={18} />, label: 'Top Performer', value: kpiMetrics.topPerformer ? `${kpiMetrics.topPerformer.wpm} WPM` : 'No data', sub: kpiMetrics.topPerformer?.name || 'No performance data' },
         ].map((item, i) => (
           <div key={i} style={{ ...cardStyle, padding: '16px 18px', display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div style={{
@@ -765,8 +832,12 @@ export default function StudentManager() {
                           <div style={{ color: 'var(--text-muted)', fontSize: '11.5px' }}>{s.phone || '—'}</div>
                         </td>
                         <td style={{ fontSize: '12.5px' }}>
-                          <div style={{ color: 'var(--text-primary)' }}>{s.batch || 'General'}</div>
-                          <div style={{ color: 'var(--text-muted)', fontSize: '11.5px' }}>{s.competition || '—'}</div>
+                          <div style={{ color: 'var(--text-primary)' }}>{s.batch || '—'}</div>
+                          <div style={{ color: 'var(--text-muted)', fontSize: '11.5px' }}>
+                            {getStudentEnrollments(s).length > 0
+                              ? `${getStudentEnrollments(s).length} event(s)`
+                              : (s.competition || '—')}
+                          </div>
                         </td>
                         <td>
                           <button
@@ -779,8 +850,8 @@ export default function StudentManager() {
                             {s.status || 'Active'}
                           </button>
                         </td>
-                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '12.5px', fontWeight: 500, color: 'var(--text-primary)' }}>
-                          {s.wpm || 0} WPM
+                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '12.5px', fontWeight: 500, color: Number(s.wpm) > 0 ? 'var(--text-primary)' : 'var(--text-muted)' }}>
+                          {Number(s.wpm) > 0 ? `${s.wpm} WPM` : 'Not attempted'}
                         </td>
                         <td style={{ textAlign: 'right' }}>
                           <div style={{ display: 'inline-flex', gap: '6px', position: 'relative' }}>
@@ -794,7 +865,7 @@ export default function StudentManager() {
                                   email: s.email || '',
                                   phone: s.phone || '',
                                   competition: s.competition || '',
-                                  batch: s.batch || 'Batch A - Morning',
+                                  batch: s.batch || '',
                                   status: s.status || 'Active',
                                   password: '' });
                                 setShowAddModal(true);
@@ -872,35 +943,43 @@ export default function StudentManager() {
           {/* Status Overview */}
           <div style={{ ...cardStyle, padding: '20px' }}>
             <h3 style={{ fontSize: '15px', fontWeight: 600, margin: '0 0 14px', color: 'var(--text-primary)' }}>Status Overview</h3>
-            <div style={{ position: 'relative', width: '146px', height: '146px', margin: '0 auto 14px' }}>
-              <Doughnut data={donutData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }} />
-              <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
-                <span style={{ fontSize: '20px', fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1 }}>{kpiMetrics.totalEnrolled}</span>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>Total</span>
+            {kpiMetrics.totalEnrolled === 0 ? (
+              <div style={{ padding: '28px 12px', textAlign: 'center', fontSize: '13px', color: 'var(--text-muted)' }}>
+                No data available
               </div>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12.5px' }}>
-              {[
-                { label: 'Active', count: kpiMetrics.activeStudents, color: '#059669' },
-                { label: 'Completed', count: kpiMetrics.completedStudents, color: '#2563eb' },
-                { label: 'Pending / Reg.', count: kpiMetrics.pendingStudents, color: '#d97706' },
-                { label: 'Inactive', count: kpiMetrics.inactiveStudents, color: '#64748b' },
-              ].map((row, i) => (
-                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', color: 'var(--text-secondary)' }}>
-                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: row.color }} /> {row.label}
-                  </span>
-                  <strong style={{ color: 'var(--text-primary)' }}>{row.count}</strong>
+            ) : (
+              <>
+                <div style={{ position: 'relative', width: '146px', height: '146px', margin: '0 auto 14px' }}>
+                  <Doughnut data={donutData} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }} />
+                  <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
+                    <span style={{ fontSize: '20px', fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1 }}>{kpiMetrics.totalEnrolled}</span>
+                    <span style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>Total</span>
+                  </div>
                 </div>
-              ))}
-            </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12.5px' }}>
+                  {[
+                    { label: 'Active', count: kpiMetrics.activeStudents, color: '#059669' },
+                    { label: 'Completed', count: kpiMetrics.completedStudents, color: '#2563eb' },
+                    { label: 'Pending / Reg.', count: kpiMetrics.pendingStudents, color: '#d97706' },
+                    { label: 'Inactive', count: kpiMetrics.inactiveStudents, color: '#64748b' },
+                  ].map((row, i) => (
+                    <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', color: 'var(--text-secondary)' }}>
+                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: row.color }} /> {row.label}
+                      </span>
+                      <strong style={{ color: 'var(--text-primary)' }}>{row.count}</strong>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
 
           {/* Real Competition Breakdown */}
           <div style={{ ...cardStyle, padding: '20px' }}>
             <h3 style={{ fontSize: '15px', fontWeight: 600, margin: '0 0 14px', color: 'var(--text-primary)' }}>By Competition</h3>
             {competitionBreakdown.length === 0 ? (
-              <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>No student data yet.</div>
+              <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>No registrations available.</div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 {competitionBreakdown.map((item, i) => (
@@ -1063,11 +1142,15 @@ export default function StudentManager() {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
               <div style={{ padding: '14px', borderRadius: '10px', background: 'var(--bg-input)', border: '1px solid var(--bg-glass-border)' }}>
                 <div style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)' }}>SPEED</div>
-                <div style={{ fontSize: '20px', fontWeight: 600, color: 'var(--accent-primary)', fontFamily: 'var(--font-mono)' }}>{viewingStudent.wpm || 0} WPM</div>
+                <div style={{ fontSize: '18px', fontWeight: 600, color: Number(viewingStudent.wpm) > 0 ? 'var(--accent-primary)' : 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                  {Number(viewingStudent.wpm) > 0 ? `${viewingStudent.wpm} WPM` : 'Not attempted'}
+                </div>
               </div>
               <div style={{ padding: '14px', borderRadius: '10px', background: 'var(--bg-input)', border: '1px solid var(--bg-glass-border)' }}>
                 <div style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)' }}>ACCURACY</div>
-                <div style={{ fontSize: '20px', fontWeight: 600, color: 'var(--accent-success)', fontFamily: 'var(--font-mono)' }}>{viewingStudent.accuracy || 100}%</div>
+                <div style={{ fontSize: '18px', fontWeight: 600, color: Number(viewingStudent.wpm) > 0 ? 'var(--accent-success)' : 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                  {Number(viewingStudent.wpm) > 0 && viewingStudent.accuracy !== null && viewingStudent.accuracy !== undefined ? `${viewingStudent.accuracy}%` : 'Not attempted'}
+                </div>
               </div>
             </div>
             <div style={{ padding: '16px', borderRadius: '10px', background: 'var(--bg-input)', border: '1px solid var(--bg-glass-border)', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px' }}>
