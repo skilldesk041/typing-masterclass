@@ -35,8 +35,14 @@ export function useCompetitionClock(competitionId, status) {
         let disposed = false;
         let pending = false;
 
+        const syncRefLocal = { retryTimer: null, retryCount: 0 };
+
         const sync = async () => {
             if (disposed || pending || (typeof navigator !== 'undefined' && !navigator.onLine)) return;
+            if (syncRefLocal.retryTimer) {
+                clearTimeout(syncRefLocal.retryTimer);
+                syncRefLocal.retryTimer = null;
+            }
             pending = true;
             const before = performance.now();
             const wallBefore = Date.now();
@@ -46,6 +52,7 @@ export function useCompetitionClock(competitionId, status) {
                 const wallAfter = Date.now();
                 if (disposed || !Number.isFinite(data?.serverTimeMs)) return;
 
+                syncRefLocal.retryCount = 0;
                 const rttMs = Math.max(0, after - before);
                 const estimatedServerNow = data.serverTimeMs + rttMs / 2;
                 const previousEstimate = sample.current
@@ -73,27 +80,26 @@ export function useCompetitionClock(competitionId, status) {
                 if (!disposed) {
                     const message = error.code || error.message || 'sync_failed';
                     console.warn('Competition clock sync failed:', message);
-                    // Graceful fallback so users are never stuck on "Synchronizing clock..." if the
-                    // callable function is unreachable/blocked by CORS before deployment.
-                    if (!sample.current) {
-                        const fallbackNow = Date.now();
-                        sample.current = {
-                            serverTimeMs: fallbackNow,
-                            monotonicMs: performance.now(),
-                            wallMs: fallbackNow,
-                            offsetMs: 0,
-                            isFallback: true,
-                        };
-                        setReady(true);
-                    }
                     setDiagnostics(prev => ({ ...prev, syncError: message }));
+                    // Controlled retry with exponential backoff (2s, 4s, 8s, 16s, max 30s; cap at 5 retries)
+                    if (syncRefLocal.retryCount < 5 && (typeof navigator === 'undefined' || navigator.onLine)) {
+                        const delayMs = Math.min(30_000, 2000 * (2 ** syncRefLocal.retryCount));
+                        syncRefLocal.retryCount += 1;
+                        syncRefLocal.retryTimer = setTimeout(() => {
+                            syncRefLocal.retryTimer = null;
+                            void sync();
+                        }, delayMs);
+                    }
                 }
             } finally {
                 pending = false;
             }
         };
 
-        syncRef.current = sync;
+        syncRef.current = () => {
+            syncRefLocal.retryCount = 0;
+            return sync();
+        };
         const onVisible = () => {
             if (!document.hidden) void sync();
         };
@@ -106,6 +112,10 @@ export function useCompetitionClock(competitionId, status) {
         document.addEventListener('visibilitychange', onVisible);
         return () => {
             disposed = true;
+            if (syncRefLocal.retryTimer) {
+                clearTimeout(syncRefLocal.retryTimer);
+                syncRefLocal.retryTimer = null;
+            }
             clearInterval(interval);
             window.removeEventListener('focus', sync);
             window.removeEventListener('online', sync);
