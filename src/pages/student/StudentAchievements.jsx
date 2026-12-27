@@ -17,7 +17,7 @@ export default function StudentAchievements() {
 
         const loadBadges = async () => {
             try {
-                const snap = await getDoc(doc(db, 'students', student.id));
+                const snap = await getDoc(doc(db, 'student_sessions', student.id));
                 if (snap.exists()) {
                     setEarnedBadges(snap.data().badges || []);
                 }

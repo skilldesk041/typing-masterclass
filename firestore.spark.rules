@@ -1,0 +1,132 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function staff() {
+      return request.auth != null && hashing.sha256(request.auth.uid.toUtf8()).toHexString() in [
+        '883b806bfcdd9348a1976afbd4156568d1ac84213a1b852ef76f425969d56723',
+        '26da6bdadf7fb509e07445d76dc50f90cfb8af2996380d632d02dcda563a368b'
+      ];
+    }
+    function loginService() {
+      return request.auth != null && request.auth.uid == 'etnkIikRk6Qj6oU0zto3bCDRU7n1';
+    }
+    function ownsSession(id) {
+      let session = get(/databases/$(database)/documents/student_sessions/$(id)).data;
+      return request.auth != null && session.uid == request.auth.uid && request.time < session.expiresAt;
+    }
+    function ownsLog(id) {
+      let access = get(/databases/$(database)/documents/student_access/$(request.auth.uid)).data;
+      return id in [access.id, access.studentId] && ownsSession(access.id);
+    }
+
+    match /settings/{id} {
+      allow read: if true;
+      allow write: if staff();
+    }
+
+    match /playground_participants/{id} {
+      function validSample() {
+        let p = request.resource.data;
+        let round = get(/databases/$(database)/documents/settings/playground).data;
+        let elapsed = (request.time - round.startDeadlineAt).seconds() - 2;
+        let selected = round.get('selectedStudentIds', []);
+        return request.auth != null && ownsSession(id) &&
+          p.keys().hasOnly(['name','studentId','instituteId','wpm','accuracy','score','mistakes',
+            'backspaceCount','totalTyped','correctChars','charIndex','errorIndices','timeLeft',
+            'endsAt','wpmHistory','accuracyHistory','peakWpm','progress','roundStartedAt',
+            'serverVerified','finished','updatedAt','finishedAt','antiCheatRiskScore',
+            'antiCheatSeverity','antiCheatFlags']) &&
+          p.instituteId == get(/databases/$(database)/documents/student_sessions/$(id)).data.instituteId &&
+          p.wpmHistory.size() <= 600 && p.accuracyHistory.size() <= 600 &&
+          p.name == get(/databases/$(database)/documents/student_sessions/$(id)).data.studentName &&
+          p.studentId == id && p.roundStartedAt == round.startedAt &&
+          p.updatedAt == request.time && p.serverVerified == false &&
+          p.finished is bool && p.wpm is number && p.wpm >= 0 && p.wpm <= 600 &&
+          p.accuracy is number && p.accuracy >= 0 && p.accuracy <= 100 &&
+          p.score is number && p.score >= 0 && math.abs(p.score - p.wpm * p.accuracy / 100.0) <= 0.051 &&
+          (p.totalTyped == 0 || math.abs(p.accuracy - 100.0 * p.correctChars / p.totalTyped) <= 0.051) &&
+          p.progress is number && p.progress >= 0 && p.progress <= 100 &&
+          p.totalTyped is int && p.correctChars is int &&
+          p.correctChars >= 0 && p.correctChars <= p.totalTyped &&
+          p.totalTyped <= 1000000 &&
+          p.correctChars <= round.paragraph.size() &&
+          p.wpm <= 12.0 * p.correctChars / (elapsed > 0 ? elapsed : 0.5) + 0.1 &&
+          (selected.size() == 0 || id in selected ||
+            get(/databases/$(database)/documents/students/$(id)).data.studentId in selected) &&
+          request.time >= round.startDeadlineAt &&
+          ((round.status == 'active' && request.time < round.endDeadlineAt) ||
+            (p.finished && round.status in ['active', 'ended'] &&
+              request.time < round.endDeadlineAt + duration.value(30, 's')));
+      }
+      function canAdvance() {
+        return resource.data.get('roundStartedAt', '') != request.resource.data.roundStartedAt ||
+          (!resource.data.get('finished', false) && !resource.data.get('serverVerified', false) &&
+            (request.resource.data.finished ||
+              request.time >= resource.data.updatedAt + duration.value(3, 's')));
+      }
+      allow read: if true;
+      allow create: if staff() || validSample();
+      allow update: if staff() || (validSample() && canAdvance());
+      allow delete: if staff();
+    }
+
+    match /students/{id} {
+      allow read: if staff() || loginService();
+      allow write: if staff();
+    }
+
+    match /student_access/{uid} {
+      allow write: if loginService();
+    }
+
+    match /student_sessions/{student} {
+      allow get, delete: if staff() || loginService() ||
+        (request.auth != null && resource.data.uid == request.auth.uid);
+      allow list: if staff();
+      allow create, update: if staff() || loginService();
+    }
+    match /session_logs/{id} {
+      allow read: if staff() || (request.auth != null && ownsLog(resource.data.studentId));
+      function matchesFinish() {
+        let log = request.resource.data;
+        let result = get(/databases/$(database)/documents/playground_participants/$(log.studentId)).data;
+        return id == log.studentId + '_' + log.roundStartedAt && ownsSession(log.studentId) &&
+          result.finished && result.roundStartedAt == log.roundStartedAt &&
+          result.score == log.score && result.wpm == log.wpm && result.accuracy == log.accuracy;
+      }
+      allow create: if staff() || (request.auth != null && matchesFinish());
+      allow update, delete: if staff();
+    }
+    match /public_students/{id} {
+      allow read: if true;
+      allow delete: if staff();
+      allow create, update: if staff() && request.resource.data.keys().hasOnly(['name','studentId','wpm','accuracy']);
+    }
+    match /users/{uid}/practice_sessions/{id} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    match /{group}/{id} {
+      allow create: if group == 'payments' && request.resource.data.get('status', '') == 'pending';
+      allow read: if group == 'appConfig' && id != 'payment_private';
+      allow read: if group in ['announcements','batches','competition_history','competitions',
+        'events','institutes','winners','playground_rankings'];
+      allow create: if group in ['enrollments','event_enrollments'] &&
+        request.resource.data.get('status','pending') in ['pending','pending_verification','Pending','new'] &&
+        !request.resource.data.get('verified',false) &&
+        request.resource.data.get('paymentStatus','pending') != 'paid';
+      allow read: if group == 'event_enrollments' && request.auth != null &&
+        ownsLog(resource.data.studentId);
+      allow read, write: if staff() && group in ['adminLogs','announcements','appConfig',
+        'batches','competition_history','competitions','enrollments','event_enrollments',
+        'events','institutes','payments','users','winners','playground_rankings','superadminData'];
+    }
+    match /competitions/{competition}/participants/{participant} {
+      allow read: if true;
+      allow write: if staff() || (request.auth != null && request.auth.uid == participant && request.auth.token.get('role', '') == 'student');
+    }
+    match /institutes/{id}/{group}/{item} {
+      allow create: if group == 'payments' && request.resource.data.get('status', '') == 'pending';
+      allow read, write: if staff() && group in ['settings','payments'];
+    }
+  }
+}

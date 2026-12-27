@@ -35,7 +35,7 @@ export function StudentAuthProvider({ children }) {
         if (cleanRemote && studentIdToClean) {
             await deleteDoc(doc(db, 'student_sessions', studentIdToClean)).catch(() => {});
         }
-        await signOut(auth).catch(() => {});
+        if (auth.currentUser?.isAnonymous) await signOut(auth).catch(() => {});
     }, []);
 
     // Load and validate student session from localStorage
@@ -131,7 +131,9 @@ export function StudentAuthProvider({ children }) {
                 // Session superseded by another device
                 studentLogout(false);
             }
-        }, () => {});
+        }, error => {
+            if (error.code === 'permission-denied') studentLogout(false);
+        });
 
         return () => unsub();
     }, [student?.id, deviceToken, studentLogout]);

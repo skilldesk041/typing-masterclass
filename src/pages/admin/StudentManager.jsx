@@ -44,6 +44,16 @@ function parseCsvLine(line) {
   return result;
 }
 
+// Never publish account credentials or contact fields in the public rankings.
+function saveStudent(ref, data, editing = false) {
+  const batch = writeBatch(db);
+  batch.set(ref, data, { merge: editing });
+  const profile = { name: data.name, studentId: data.studentId };
+  if (!editing) Object.assign(profile, { wpm: 0, accuracy: 0 });
+  batch.set(doc(db, 'public_students', ref.id), profile, { merge: true });
+  return batch.commit();
+}
+
 export default function StudentManager() {
   const navigate = useNavigate();
   const { userData } = useAuth();
@@ -206,7 +216,7 @@ export default function StudentManager() {
       }
 
       if (editingStudent) {
-        await updateDoc(doc(db, 'students', editingStudent.id), studentData);
+        await saveStudent(doc(db, 'students', editingStudent.id), studentData, true);
         notify(`Updated ${studentData.name}.`);
       } else {
         const duplicate = students.some(s =>
@@ -225,7 +235,7 @@ export default function StudentManager() {
         studentData.wpm = null;
         studentData.accuracy = null;
         studentData.testsCompleted = 0;
-        await addDoc(collection(db, 'students'), studentData);
+        await saveStudent(doc(collection(db, 'students')), studentData);
         notify(`Created ${studentData.name} (ID: ${normalizedId}).`);
       }
 
@@ -245,7 +255,11 @@ export default function StudentManager() {
       : `Permanently delete "${student.name || student.studentId}"? This cannot be undone.`;
     if (!await confirmDialog(msg, { title: 'Delete Student', confirmText: 'Delete Permanently', danger: true })) return;
     try {
-      await deleteDoc(doc(db, 'students', student.id));
+      const batch = writeBatch(db);
+      batch.delete(doc(db, 'students', student.id));
+      batch.delete(doc(db, 'public_students', student.id));
+      batch.delete(doc(db, 'student_sessions', student.id));
+      await batch.commit();
       await addDoc(collection(db, 'adminLogs'), {
         action: 'DELETE_STUDENT',
         actorUid: userData?.uid || userData?.id || null,
@@ -299,7 +313,11 @@ export default function StudentManager() {
     if (!await confirmDialog(`Delete ${selectedIds.length} selected student(s)?`)) return;
     try {
       const batch = writeBatch(db);
-      selectedIds.forEach(id => batch.delete(doc(db, 'students', id)));
+      selectedIds.forEach(id => {
+        batch.delete(doc(db, 'students', id));
+        batch.delete(doc(db, 'public_students', id));
+        batch.delete(doc(db, 'student_sessions', id));
+      });
       await batch.commit();
       notify(`Deleted ${selectedIds.length} student(s).`);
       setSelectedIds([]);
@@ -389,7 +407,7 @@ export default function StudentManager() {
         const rawPass = passIdx !== -1 ? (cols[passIdx] || '').trim() : '';
         const pwdObj = rawPass ? await hashPasswordWeb(rawPass) : defaultPwd;
 
-        await addDoc(collection(db, 'students'), {
+        await saveStudent(doc(collection(db, 'students')), {
           name,
           studentId,
           email,

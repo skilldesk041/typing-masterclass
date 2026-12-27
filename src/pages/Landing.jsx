@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { doc, onSnapshot, collection, addDoc, query, where, orderBy, limit } from 'firebase/firestore';
+import { doc, onSnapshot, collection, getCountFromServer, addDoc, query, where, orderBy, limit } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
@@ -276,9 +276,10 @@ export default function Landing() {
             setLiveTop(top);
         });
 
-        const unsubStudents = onSnapshot(collection(db, 'students'), snap => {
-            setCounts(prev => ({ ...prev, students: snap.size }));
-        }, () => {});
+        let disposed = false;
+        getCountFromServer(collection(db, 'public_students')).then(snapshot => {
+            if (!disposed) setCounts(prev => ({ ...prev, students: snapshot.data().count }));
+        }).catch(() => {});
 
         const unsubWinners = onSnapshot(query(collection(db, 'winners'), where('winnerPublished', '==', true), limit(100)), snap => {
             setCounts(prev => ({ ...prev, winners: snap.size }));
@@ -288,7 +289,7 @@ export default function Landing() {
             unsubSettings();
             unsubEvents();
             unsubLive();
-            unsubStudents();
+            disposed = true;
             unsubWinners();
         };
     }, []);
@@ -341,7 +342,7 @@ export default function Landing() {
             let paymentId = null;
             let orderId = null;
             let paymentMethod = 'free';
-            let paymentStatus = 'paid';
+            let paymentStatus = 'free';
             let status = 'confirmed';
 
             if (selectedEvent && selectedFee > 0 && useRazorpay) {
@@ -371,7 +372,7 @@ export default function Landing() {
                     gateway: 'razorpay',
                     paymentId,
                     orderId,
-                    status: 'paid',
+                    status: 'pending',
                     createdAt: new Date().toISOString(),
                 };
                 if (selectedEvent.instituteId) {
@@ -396,10 +397,10 @@ export default function Landing() {
                 competition: eventTitle,
                 amount: selectedFee,
                 paymentMethod,
-                paymentStatus,
+                paymentStatus: paymentId ? 'pending_verification' : paymentStatus,
                 paymentId,
                 orderId,
-                status: status === 'confirmed' ? 'Approved' : 'Pending',
+                status: 'Pending',
                 createdAt: new Date().toISOString(),
             });
 

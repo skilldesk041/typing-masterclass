@@ -33,7 +33,7 @@ export function AuthProvider({ children }) {
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-            if (firebaseUser) {
+            if (firebaseUser && !firebaseUser.isAnonymous) {
                 setUser(firebaseUser);
                 try {
                     const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));

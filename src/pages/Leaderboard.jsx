@@ -29,7 +29,7 @@ function Rankings({ compId }) {
             setLoading(false);
         }, () => setLoading(false));
 
-        const unsubStudents = compId ? null : onSnapshot(collection(db, 'students'), (snap) => {
+        const unsubStudents = compId ? null : onSnapshot(collection(db, 'public_students'), (snap) => {
             setAllStudents(snap.docs.map(d => ({ id: d.id, ...d.data() })));
         }, () => {});
 

@@ -43,7 +43,7 @@ export default function StudentDashboard() {
                     .sort((a, b) => (b.completedAt || b.createdAt || b.loginAt || '').localeCompare(a.completedAt || a.createdAt || a.loginAt || ''));
 
                 // 2. Fetch student document for stored high scores
-                const studentDoc = await getDoc(doc(db, 'students', student.id));
+                const studentDoc = await getDoc(doc(db, 'student_sessions', student.id));
                 const studentData = studentDoc.exists() ? studentDoc.data() : {};
 
                 // 3. Fetch upcoming published tournament events with prize pools

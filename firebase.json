@@ -6,7 +6,7 @@
     }
   },
   "firestore": {
-    "rules": "firestore.rules",
+    "rules": "firestore.spark.rules",
     "indexes": "firestore.indexes.json"
   },
   "functions": [

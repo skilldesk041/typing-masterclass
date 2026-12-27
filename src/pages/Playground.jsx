@@ -1,12 +1,11 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { doc, setDoc, onSnapshot, collection, getDoc, addDoc, updateDoc, deleteDoc, arrayUnion, query, where, getDocs, deleteField, serverTimestamp } from 'firebase/firestore';
-import { signInWithCustomToken, signOut } from 'firebase/auth';
+import { doc, setDoc, onSnapshot, collection, getDoc, deleteDoc, query, where, serverTimestamp } from 'firebase/firestore';
+import { signInAnonymously, signInWithCustomToken, signOut } from 'firebase/auth';
 import { httpsCallable } from 'firebase/functions';
 import { db, auth, functions } from '../lib/firebase';
 
 const usePlaygroundFunctions = import.meta.env.MODE === 'emulator' ||
     (import.meta.env.DEV && import.meta.env.VITE_USE_FIREBASE_EMULATOR === 'true');
-import { hashPasswordWeb, verifyPasswordWeb } from '../lib/crypto';
 import { calculateWPM, calculateAccuracy, calculateFinalScore, formatTime } from '../lib/ranking';
 import { useCompetitionClock } from '../hooks/useCompetitionClock';
 import { calculateAuthoritativeTimer, calculateDeadlineTimer, calculateCountdownRemaining, toEpochMilliseconds } from '../lib/serverTimer';
@@ -20,20 +19,6 @@ import { checkNewBadges, getBadge } from '../lib/achievements';
 
 const SESSION_DURATION = 60 * 60 * 1000; // 1 hour in ms
 const SESSION_KEY = 'ztypers_student_session';
-
-// ---------- Utility: get user's approximate location (with fast 1.5s timeout) ----------
-async function getLocation() {
-    try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 1500);
-        const res = await fetch('https://ipapi.co/json/', { signal: controller.signal });
-        clearTimeout(timeoutId);
-        const data = await res.json();
-        return `${data.city || '?'}, ${data.region || '?'}, ${data.country_name || '?'} (${data.ip || '?'})`;
-    } catch {
-        return 'Unknown Location';
-    }
-}
 
 export default function Playground() {
     const typingRef = useRef(null);
@@ -114,7 +99,7 @@ export default function Playground() {
                 const elapsed = Date.now() - parsed.loginTime;
                 if (elapsed < SESSION_DURATION && parsed.deviceToken && parsed.student?.id) {
                     // Verify session is still active in Firestore
-                    getDoc(doc(db, 'student_sessions', parsed.student.id)).then(snap => {
+                    auth.authStateReady().then(() => getDoc(doc(db, 'student_sessions', parsed.student.id))).then(snap => {
                         if (snap.exists() && snap.data().deviceToken === parsed.deviceToken) {
                             setStudent(parsed.student);
                             setDeviceToken(parsed.deviceToken);
@@ -123,12 +108,7 @@ export default function Playground() {
                         } else {
                             localStorage.removeItem(SESSION_KEY);
                         }
-                    }).catch(() => {
-                        setStudent(parsed.student);
-                        setDeviceToken(parsed.deviceToken);
-                        setLoginTime(parsed.loginTime);
-                        setSessionTimeLeft(SESSION_DURATION - elapsed);
-                    });
+                    }).catch(() => localStorage.removeItem(SESSION_KEY));
                 } else {
                     localStorage.removeItem(SESSION_KEY);
                 }
@@ -155,6 +135,8 @@ export default function Playground() {
                     handleLogout(false);
                 }
             }
+        }, error => {
+            if (error.code === 'permission-denied') handleLogout(false);
         });
 
         return () => unsub();
@@ -183,25 +165,7 @@ export default function Playground() {
         return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
     };
 
-    // Detect browser & device from userAgent
-    const getDeviceInfo = () => {
-        const ua = navigator.userAgent || '';
-        const isMobile = /android|iphone|ipad|ipod|blackberry|windows phone/i.test(ua);
-        let browser = 'Other';
-        if (/Chrome/i.test(ua) && !/Edg/i.test(ua)) browser = 'Chrome';
-        else if (/Firefox/i.test(ua)) browser = 'Firefox';
-        else if (/Safari/i.test(ua) && !/Chrome/i.test(ua)) browser = 'Safari';
-        else if (/Edg/i.test(ua)) browser = 'Edge';
-        let os = 'Other';
-        if (/Windows/i.test(ua)) os = 'Windows';
-        else if (/Mac/i.test(ua)) os = 'Mac';
-        else if (/Android/i.test(ua)) os = 'Android';
-        else if (/iPhone|iPad/i.test(ua)) os = 'iOS';
-        else if (/Linux/i.test(ua)) os = 'Linux';
-        return { userAgent: ua, device: isMobile ? 'Mobile' : 'Desktop', browser, os, platform: navigator.platform || '' };
-    };
-
-    // Secure Login (Server-Side Cloud Function with Client Cryptographic Salted-Hash Fallback)
+    // Production checks the password on the server and binds the session to Firebase Auth.
     const handleLogin = async (forceOverride = false) => {
         if (loggingIn) return;
         setLoginError('');
@@ -217,184 +181,38 @@ export default function Playground() {
                 return;
             }
 
-            const devInfo = getDeviceInfo();
-            const locationPromise = getLocation();
+            await auth.authStateReady();
 
-            // ── Primary Path: Secure Cloud Function authentication (only when enabled on Blaze plan) ──
-            let loginSuccessful = false;
+            const credentials = { studentId: trimmedId, password: trimmedPassword, forceOverride };
+            let result;
             if (usePlaygroundFunctions) {
-                try {
-                    const location = await Promise.race([
-                        locationPromise,
-                        new Promise(resolve => setTimeout(() => resolve('Unknown Location'), 1200))
-                    ]);
-                    const loginFn = httpsCallable(functions, 'studentLogin');
-                    const res = await loginFn({
-                        studentId: trimmedId,
-                        password: trimmedPassword,
-                        forceOverride,
-                        deviceInfo: devInfo,
-                        location,
-                    });
-
-                    if (res.data?.success) {
-                        const { customToken, student: studentData, deviceToken: devTok, loginTime: lTime } = res.data;
-                        if (customToken) {
-                            await signInWithCustomToken(auth, customToken).catch(() => {});
-                        }
-                        setStudent(studentData);
-                        setDeviceToken(devTok);
-                        setLoginTime(lTime);
-                        setSessionTimeLeft(SESSION_DURATION);
-                        localStorage.setItem(SESSION_KEY, JSON.stringify({ student: studentData, loginTime: lTime, deviceToken: devTok }));
-                        window.dispatchEvent(new Event('ztypers-student-auth-change'));
-                        loginSuccessful = true;
-                    } else if (res.data?.duplicateDevice) {
-                        setForceLoginPrompt(true);
-                        setLoggingIn(false);
-                        return;
-                    } else if (res.data?.status === 'disabled' && res.data.disabledStudent) {
-                        setDisabledStudent(res.data.disabledStudent);
-                        setLoggingIn(false);
-                        return;
-                    }
-                } catch (fnErr) {
-                    console.warn('Server function login fallback to client-side crypto:', fnErr);
-                }
-            }
-
-            // ── Fallback Path: Client-Side Salted Hash Verification & Auto-Migration ──
-            if (!loginSuccessful) {
-                let studentDoc = null;
-                let studentDocId = null;
-
-                const directDoc = await getDoc(doc(db, 'students', trimmedId));
-                if (directDoc.exists()) {
-                    studentDoc = directDoc.data();
-                    studentDocId = directDoc.id;
-                } else {
-                    const q = query(collection(db, 'students'), where('studentId', '==', trimmedId));
-                    const snap = await getDocs(q);
-                    if (!snap.empty) {
-                        studentDoc = snap.docs[0].data();
-                        studentDocId = snap.docs[0].id;
-                    }
-                }
-
-                if (!studentDoc) {
-                    setLoginError('Student ID not found. Ask your admin for correct credentials.');
-                    setLoggingIn(false);
-                    return;
-                }
-
-                // Status check
-                const status = studentDoc.status || 'active';
-                if (status === 'disabled' || status === 'suspended') {
-                    if (studentDoc.disableUntil && new Date(studentDoc.disableUntil) <= new Date()) {
-                        await updateDoc(doc(db, 'students', studentDocId), { status: 'active', disableNote: '', disabledAt: null, disableUntil: null }).catch(() => {});
-                    } else {
-                        setDisabledStudent({
-                            disableNote: studentDoc.disableNote || 'Your account is disabled.',
-                            disabledAt: studentDoc.disabledAt || null,
-                            disableUntil: studentDoc.disableUntil || null,
-                            status,
-                        });
-                        setLoggingIn(false);
-                        return;
-                    }
-                }
-
-                // Password Verification (Salted Hash, Legacy Object Hash, or Plaintext Auto-Migration)
-                let pwdOk = false;
-                if (typeof studentDoc.passwordHash === 'string' && studentDoc.passwordSalt) {
-                    pwdOk = await verifyPasswordWeb(trimmedPassword, studentDoc.passwordHash, studentDoc.passwordSalt);
-                } else if (studentDoc.passwordHash && typeof studentDoc.passwordHash === 'object' && studentDoc.passwordHash.hash && studentDoc.passwordHash.salt) {
-                    pwdOk = await verifyPasswordWeb(trimmedPassword, studentDoc.passwordHash.hash, studentDoc.passwordHash.salt);
-                    if (pwdOk) {
-                        // Auto-migrate nested { hash, salt } object to flat string fields
-                        await updateDoc(doc(db, 'students', studentDocId), {
-                            passwordHash: studentDoc.passwordHash.hash,
-                            passwordSalt: studentDoc.passwordHash.salt,
-                            migratedAt: new Date().toISOString(),
-                        }).catch(() => {});
-                    }
-                } else if (studentDoc.password) {
-                    if (studentDoc.password.trim() === trimmedPassword) {
-                        pwdOk = true;
-                        // Auto-migrate legacy plaintext password to salted hash
-                        const { hash, salt } = await hashPasswordWeb(trimmedPassword);
-                        await updateDoc(doc(db, 'students', studentDocId), {
-                            passwordHash: hash,
-                            passwordSalt: salt,
-                            password: deleteField(),
-                            migratedAt: new Date().toISOString(),
-                        }).catch(() => {});
-                    }
-                }
-
-                if (!pwdOk) {
-                    setLoginError('Incorrect password.');
-                    setLoggingIn(false);
-                    return;
-                }
-
-                // Single device check
-                const sessionRef = doc(db, 'student_sessions', studentDocId);
-                const existingSession = await getDoc(sessionRef);
-                if (existingSession.exists() && !forceOverride) {
-                    const sesData = existingSession.data();
-                    const sesAge = Date.now() - (sesData.loginAt || 0);
-                    if (sesAge < SESSION_DURATION) {
-                        setForceLoginPrompt(true);
-                        setLoggingIn(false);
-                        return;
-                    }
-                }
-
-                const now = Date.now();
-                const devTok = `${now}_${Math.random().toString(36).slice(2, 10)}`;
-
-                await setDoc(sessionRef, {
-                    studentId: studentDoc.studentId || studentDocId,
-                    studentName: studentDoc.name,
-                    instituteId: studentDoc.instituteId || '',
-                    batch: studentDoc.batch || '',
-                    deviceToken: devTok,
-                    loginAt: now,
-                    device: devInfo.device,
-                    browser: devInfo.browser,
-                    updatedAt: new Date().toISOString(),
+                const login = httpsCallable(functions, 'studentLogin');
+                result = (await login(credentials)).data;
+                if (result.customToken) await signInWithCustomToken(auth, result.customToken);
+            } else {
+                const user = auth.currentUser || (await signInAnonymously(auth)).user;
+                const token = await user.getIdToken();
+                const response = await fetch('/api/student-login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ...credentials, token }),
+                    signal: AbortSignal.timeout(20000),
                 });
-
-                const sanitizedStudent = {
-                    id: studentDocId,
-                    studentId: studentDoc.studentId || studentDocId,
-                    name: studentDoc.name,
-                    instituteId: studentDoc.instituteId || '',
-                    batch: studentDoc.batch || '',
-                    status: 'active',
-                    role: 'student',
-                };
-
-                setStudent(sanitizedStudent);
-                setDeviceToken(devTok);
-                setLoginTime(now);
+                result = await response.json();
+                if (!response.ok && !result.duplicateDevice) throw new Error(result.error || 'Login failed.');
+            }
+            if (result.duplicateDevice) {
+                setForceLoginPrompt(true);
+            } else if (result.success) {
+                const { student: profile, deviceToken: sessionToken, loginTime: timestamp } = result;
+                setStudent(profile);
+                setDeviceToken(sessionToken);
+                setLoginTime(timestamp);
                 setSessionTimeLeft(SESSION_DURATION);
-                localStorage.setItem(SESSION_KEY, JSON.stringify({ student: sanitizedStudent, loginTime: now, deviceToken: devTok }));
+                localStorage.setItem(SESSION_KEY, JSON.stringify({ student: profile, loginTime: timestamp, deviceToken: sessionToken }));
                 window.dispatchEvent(new Event('ztypers-student-auth-change'));
-
-                // Telemetry log
-                try {
-                    await addDoc(collection(db, 'session_logs'), {
-                        studentId: sanitizedStudent.studentId,
-                        studentName: sanitizedStudent.name,
-                        instituteId: sanitizedStudent.instituteId || '',
-                        loginAt: new Date().toISOString(),
-                        location,
-                        ...devInfo,
-                        sessionDurationMs: SESSION_DURATION,
-                    });
-                } catch (e) {}
+            } else {
+                setLoginError('Login failed. Check your account status.');
             }
         } catch (err) {
             console.error('Student login error:', err);
@@ -411,7 +229,7 @@ export default function Playground() {
             } catch (e) { console.warn('Session cleanup failed:', e); }
         }
         try {
-            await signOut(auth);
+            if (auth.currentUser?.isAnonymous) await signOut(auth);
         } catch (e) {}
         setStudent(null);
         setDeviceToken(null);
@@ -739,14 +557,17 @@ export default function Playground() {
                     antiCheatRiskScore: acReport?.antiCheatRiskScore || 0,
                     antiCheatSeverity: acReport?.antiCheatSeverity || 'LOW',
                     antiCheatFlags: acReport?.antiCheatFlags || [],
-                }, { merge: true });
+                });
             } catch (writeErr) {
                 console.warn('Direct participant update error:', writeErr);
+                if (!usePlaygroundFunctions) return;
             }
 
             // 2. Also save to session_logs for student historical record
             try {
-                await addDoc(collection(db, 'session_logs'), {
+                const logId = student.id + '_' + settings.startedAt;
+                await setDoc(doc(db, 'session_logs', logId), {
+                    roundStartedAt: settings.startedAt,
                     studentId: student.id,
                     studentName: student.name,
                     type: 'competition',
