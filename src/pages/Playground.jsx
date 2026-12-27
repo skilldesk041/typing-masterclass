@@ -3,6 +3,9 @@ import { doc, setDoc, onSnapshot, collection, getDoc, addDoc, updateDoc, deleteD
 import { signInWithCustomToken, signOut } from 'firebase/auth';
 import { httpsCallable } from 'firebase/functions';
 import { db, auth, functions } from '../lib/firebase';
+
+const usePlaygroundFunctions = import.meta.env.MODE === 'emulator' ||
+    (import.meta.env.DEV && import.meta.env.VITE_USE_FIREBASE_EMULATOR === 'true');
 import { hashPasswordWeb, verifyPasswordWeb } from '../lib/crypto';
 import { calculateWPM, calculateAccuracy, calculateFinalScore, formatTime } from '../lib/ranking';
 import { useCompetitionClock } from '../hooks/useCompetitionClock';
@@ -218,7 +221,7 @@ export default function Playground() {
 
             // ── Primary Path: Secure Cloud Function authentication (only when enabled on Blaze plan) ──
             let loginSuccessful = false;
-            if (import.meta.env.VITE_ENABLE_CLOUD_FUNCTIONS === 'true') {
+            if (usePlaygroundFunctions) {
                 try {
                     const location = await Promise.race([
                         locationPromise,
@@ -755,7 +758,7 @@ export default function Playground() {
             }
 
             // 3. Server verification via Cloud Function only when Cloud Functions are enabled (Blaze plan)
-            if (import.meta.env.VITE_ENABLE_CLOUD_FUNCTIONS === 'true' && (settings?.roundStartedAt || import.meta.env.VITE_ENABLE_SERVER_SCORING === 'true')) {
+            if (usePlaygroundFunctions && (settings?.roundStartedAt || import.meta.env.VITE_ENABLE_SERVER_SCORING === 'true')) {
                 try {
                     const submitFn = httpsCallable(functions, 'submitPlaygroundResult');
                     const res = await submitFn({

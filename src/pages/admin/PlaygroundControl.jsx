@@ -5,6 +5,9 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { doc, setDoc, onSnapshot, collection, getDocs, addDoc, updateDoc, writeBatch, query, where } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../../lib/firebase';
+
+const usePlaygroundFunctions = import.meta.env.MODE === 'emulator' ||
+    (import.meta.env.DEV && import.meta.env.VITE_USE_FIREBASE_EMULATOR === 'true');
 import { useAuth } from '../../context/AuthContext';
 import { getShuffledParagraph, getParagraphForDuration, getTargetWordsForDuration, PARAGRAPH_CATEGORIES, PARAGRAPH_LENGTHS, countWords } from '../../constants/theme';
 import { calculateDeadlineTimer, calculateCountdownRemaining } from '../../lib/serverTimer';
@@ -172,14 +175,13 @@ export default function PlaygroundControl() {
             const paragraph = form.paragraph || getShuffledParagraph({
                 difficulty: form.difficulty, length: selectedLength, category: selectedCategory,
             });
-            const useCloudFunctions = import.meta.env.VITE_ENABLE_CLOUD_FUNCTIONS === 'true';
-
-            if (useCloudFunctions) {
+            if (usePlaygroundFunctions) {
                 const start = httpsCallable(functions, 'startPlaygroundRound');
                 await start({ ...form, paragraph, selectedStudentIds, delaySeconds });
             } else {
                 // Direct Firestore mode (Firebase Spark free plan — requires admin auth per firestore.rules)
-                const nowMs = Date.now();
+                if (!clockReady) throw new Error('Waiting for clock sync. Please retry in a moment.');
+                const nowMs = Math.round(serverNow());
                 const startMs = nowMs + delaySeconds * 1000;
                 const durationSec = Number(form.duration) || 60;
                 const startedAt = new Date(startMs).toISOString();
