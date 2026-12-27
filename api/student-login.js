@@ -41,6 +41,25 @@ async function verify(row, password) {
     return legacy.length === input.length && timingSafeEqual(legacy, input);
 }
 
+async function verifyIdentity(token) {
+    const identity = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + config.apiKey, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken: token }), signal: AbortSignal.timeout(8000),
+    });
+    if (identity.status >= 500 || identity.status === 429) throw new Error('Identity service unavailable');
+    return identity.ok ? (await identity.json()).users?.[0]?.localId : null;
+}
+
+async function ensureService() {
+    const auth = getAuth(app);
+    if (!auth.currentUser) {
+        const { email, password: secret } = JSON.parse(process.env.STUDENT_LOGIN_SERVICE);
+        signingIn ??= signInWithEmailAndPassword(auth, email, secret).finally(() => { signingIn = null; });
+        await signingIn;
+    }
+    if (auth.currentUser?.uid !== authServiceUid) throw new Error('Invalid service identity');
+}
+
 export default async function login(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
     if (req.method !== 'POST') return res.status(405).end();
@@ -55,26 +74,13 @@ export default async function login(req, res) {
         return res.status(429).json({ error: 'Too many attempts. Retry in one minute.' });
     }
     try {
-        const identity = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + config.apiKey, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ idToken: token }), signal: AbortSignal.timeout(8000),
-        });
-        const uid = (await identity.json()).users?.[0]?.localId;
-        if (!identity.ok || !uid || uid === authServiceUid) return res.status(401).json({ error: 'Session invalid.' });
+        const [uid] = await Promise.all([verifyIdentity(token), ensureService()]);
+        if (!uid || uid === authServiceUid) return res.status(401).json({ error: 'Session invalid.' });
 
-        const auth = getAuth(app);
-        if (!auth.currentUser) {
-            const { email, password: secret } = JSON.parse(process.env.STUDENT_LOGIN_SERVICE);
-            signingIn ??= signInWithEmailAndPassword(auth, email, secret).finally(() => { signingIn = null; });
-            const result = await signingIn;
-            if (result.user.uid !== authServiceUid) throw new Error('Invalid service identity');
-        }
-        let snap = await getDoc(doc(db, 'students', studentId));
-        if (!snap.exists()) {
-            const matches = await getDocs(query(collection(db, 'students'), where('studentId', '==', studentId), limit(1)));
-            snap = matches.docs[0];
-        }
-        if (!snap || !await verify(snap.data(), password.trim())) {
+        // Admin-created records use generated document IDs.
+        const matches = await getDocs(query(collection(db, 'students'), where('studentId', '==', studentId), limit(1)));
+        const snap = matches.docs[0] || await getDoc(doc(db, 'students', studentId));
+        if (!snap?.exists() || !await verify(snap.data(), password.trim())) {
             return res.status(401).json({ error: 'Incorrect student ID or password.' });
         }
         const row = snap.data();

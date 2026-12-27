@@ -20,6 +20,17 @@ import { checkNewBadges, getBadge } from '../lib/achievements';
 const SESSION_DURATION = 60 * 60 * 1000; // 1 hour in ms
 const SESSION_KEY = 'ztypers_student_session';
 
+let pendingIdentity;
+function prepareIdentity() {
+    if (!pendingIdentity) {
+        pendingIdentity = auth.authStateReady().then(async () => {
+            const user = auth.currentUser || (await signInAnonymously(auth)).user;
+            return user.getIdToken();
+        }).finally(() => { pendingIdentity = null; });
+    }
+    return pendingIdentity;
+}
+
 export default function Playground() {
     const typingRef = useRef(null);
     const currentCharRef = useRef(null);
@@ -165,6 +176,13 @@ export default function Playground() {
         return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
     };
 
+    const prepareLogin = () => {
+        if (!usePlaygroundFunctions && !auth.currentUser) {
+            // Retry a failed warm-up on submit.
+            void prepareIdentity().catch(() => {});
+        }
+    };
+
     // Production checks the password on the server and binds the session to Firebase Auth.
     const handleLogin = async (forceOverride = false) => {
         if (loggingIn) return;
@@ -181,8 +199,6 @@ export default function Playground() {
                 return;
             }
 
-            await auth.authStateReady();
-
             const credentials = { studentId: trimmedId, password: trimmedPassword, forceOverride };
             let result;
             if (usePlaygroundFunctions) {
@@ -190,8 +206,7 @@ export default function Playground() {
                 result = (await login(credentials)).data;
                 if (result.customToken) await signInWithCustomToken(auth, result.customToken);
             } else {
-                const user = auth.currentUser || (await signInAnonymously(auth)).user;
-                const token = await user.getIdToken();
+                const token = await prepareIdentity();
                 const response = await fetch('/api/student-login', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -215,8 +230,8 @@ export default function Playground() {
                 setLoginError('Login failed. Check your account status.');
             }
         } catch (err) {
-            console.error('Student login error:', err);
-            setLoginError('Error: ' + (err.message || 'Something went wrong. Please try again.'));
+            const timedOut = err.name === 'TimeoutError' || err.name === 'AbortError';
+            setLoginError(timedOut ? 'Connection is slow. Please retry joining.' : (err.message || 'Please try again.'));
         }
         setLoggingIn(false);
     };
@@ -899,7 +914,10 @@ export default function Playground() {
                                         className="input"
                                         placeholder="e.g., ZT1234"
                                         value={studentId}
-                                        onChange={e => setStudentId(e.target.value)}
+                                        onChange={e => {
+                                            if (!studentId && e.target.value) prepareLogin();
+                                            setStudentId(e.target.value);
+                                        }}
                                         onKeyDown={e => e.key === 'Enter' && handleLogin()}
                                         style={{ paddingLeft: '40px', height: '44px', borderRadius: '10px', fontFamily: 'var(--font-mono)' }}
                                     />

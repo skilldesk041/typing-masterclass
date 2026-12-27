@@ -33,7 +33,7 @@ export function AuthProvider({ children }) {
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-            if (firebaseUser && !firebaseUser.isAnonymous) {
+            if (firebaseUser && !firebaseUser.isAnonymous && firebaseUser.email) {
                 setUser(firebaseUser);
                 try {
                     const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
@@ -87,12 +87,11 @@ export function AuthProvider({ children }) {
                         setUserData(newData);
                     }
                 } catch (err) {
-                    console.error('Error fetching user data:', err);
-                    setUserData({
-                        name: firebaseUser.displayName || 'Admin',
-                        email: firebaseUser.email,
-                        role: 'admin',
-                    });
+                    if (auth.currentUser?.uid !== firebaseUser.uid) return;
+                    setUser(null);
+                    setUserData(null);
+                    setInstitute(null);
+                    if (err.code !== 'permission-denied') console.error('Admin profile unavailable:', err.code);
                 }
             } else {
                 setUser(null);
@@ -138,8 +137,9 @@ export function AuthProvider({ children }) {
                 setUserData(newData);
             }
         } catch (e) {
-            console.error('Error setting user data:', e);
-            setUserData({ name: result.user.displayName || 'Admin', email, role: 'admin' });
+            setUserData(null);
+            await signOut(auth);
+            throw e;
         }
         return result.user;
     };
