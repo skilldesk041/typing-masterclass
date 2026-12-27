@@ -48,6 +48,8 @@ export function useCompetitionClock(competitionId, status) {
         const syncRefLocal = { retryTimer: null, retryCount: 0 };
 
         const sync = async () => {
+            // Focus, pageshow and visibilitychange often fire together.
+            if (sample.current && performance.now() - sample.current.monotonicMs < 3000) return;
             if (disposed || pending || (typeof navigator !== 'undefined' && !navigator.onLine)) return;
             if (syncRefLocal.retryTimer) {
                 clearTimeout(syncRefLocal.retryTimer);
@@ -114,7 +116,7 @@ export function useCompetitionClock(competitionId, status) {
         const syncIntervalMs = (status === 'active' || status === 'countdown') ? 15_000 : 60_000;
         void sync();
         const interval = setInterval(onVisible, syncIntervalMs);
-        window.addEventListener('focus', sync);
+        window.addEventListener('focus', onVisible);
         window.addEventListener('online', sync);
         window.addEventListener('pageshow', sync);
         document.addEventListener('visibilitychange', onVisible);
@@ -126,7 +128,7 @@ export function useCompetitionClock(competitionId, status) {
                 syncRefLocal.retryTimer = null;
             }
             clearInterval(interval);
-            window.removeEventListener('focus', sync);
+            window.removeEventListener('focus', onVisible);
             window.removeEventListener('online', sync);
             window.removeEventListener('pageshow', sync);
             document.removeEventListener('visibilitychange', onVisible);

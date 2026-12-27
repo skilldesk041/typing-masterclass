@@ -11,6 +11,9 @@ export class RealtimeTelemetryBroadcaster {
     constructor(studentId, throttleIntervalMs = 500) {
         this.studentId = studentId;
         this.throttleIntervalMs = throttleIntervalMs;
+        this.generation = 0;
+        this.inFlight = false;
+        this.failures = 0;
         this.lastWriteTime = 0;
         this.pendingPayload = null;
         this.timer = null;
@@ -40,11 +43,13 @@ export class RealtimeTelemetryBroadcaster {
      * Queues telemetry and flushes adaptively to Firestore
      */
     queue(payload, forceImmediate = false) {
+        if (this.blocked) return;
         this.pendingPayload = {
             ...payload,
             updatedAt: serverTimestamp(),
         };
 
+        if (this.inFlight || !this.isOnline || this.failures) return;
         const now = Date.now();
         const timeSinceLast = now - this.lastWriteTime;
 
@@ -62,8 +67,10 @@ export class RealtimeTelemetryBroadcaster {
      * Flushes pending payload to Firestore
      */
     async flush() {
-        if (!this.pendingPayload || !this.studentId || !this.isOnline) return;
+        if (this.inFlight || !this.pendingPayload || !this.studentId || !this.isOnline) return;
 
+        const generation = this.generation;
+        this.inFlight = true;
         const payloadToSend = this.pendingPayload;
         this.pendingPayload = null;
         this.lastWriteTime = Date.now();
@@ -75,23 +82,42 @@ export class RealtimeTelemetryBroadcaster {
 
         try {
             await setDoc(doc(db, 'playground_participants', this.studentId), payloadToSend, { merge: true });
+            if (generation === this.generation) this.failures = 0;
         } catch (err) {
-            console.warn('Telemetry write buffered due to network:', err);
-            // Re-queue payload and schedule a retry so participant doesn't falsely turn Offline
+            if (generation !== this.generation) return;
+            if (!['unavailable', 'deadline-exceeded', 'aborted'].includes(err.code) || this.failures >= 3) {
+                this.blocked = true;
+                this.pendingPayload = null;
+                console.warn('Live updates paused:', err.code);
+                return;
+            }
+            this.failures++;
             this.pendingPayload ??= payloadToSend;
-            if (!this.timer && this.isOnline) {
+        } finally {
+            this.inFlight = false;
+            if (this.pendingPayload && this.isOnline) {
+                const delay = this.failures
+                    ? 2000 * 2 ** (this.failures - 1) + Math.random() * 1000
+                    : Math.max(0, this.lastWriteTime + this.throttleIntervalMs - Date.now());
                 this.timer = setTimeout(() => {
                     this.timer = null;
                     this.flush();
-                }, 2000);
+                }, delay);
             }
         }
     }
 
-    /**
-     * Cleanup listeners on unmount
-     */
+    cancelPending() {
+        this.generation++;
+        this.blocked = false;
+        this.failures = 0;
+        this.pendingPayload = null;
+        clearTimeout(this.timer);
+        this.timer = null;
+    }
+
     destroy() {
+        this.cancelPending();
         if (this.timer) {
             clearTimeout(this.timer);
             this.timer = null;

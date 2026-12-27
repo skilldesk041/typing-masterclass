@@ -73,7 +73,7 @@ export default function Playground() {
     const [settings, setSettings] = useState(null);
     const currentRoundRef = useRef(null);
     const [roundStarted, setRoundStarted] = useState(null);
-    const { now: serverNow, ready: clockReady } = useCompetitionClock('playground', settings?.status);
+    const { now: serverNow, ready: clockReady } = useCompetitionClock(student ? 'playground' : null, settings?.status);
 
     // Typing state
     const [charIndex, setCharIndex] = useState(0);
@@ -101,7 +101,7 @@ export default function Playground() {
     // Initialize telemetry broadcaster for student (2s throttle with retry for reliable live presence)
     useEffect(() => {
         if (!student?.id) return;
-        broadcasterRef.current = new RealtimeTelemetryBroadcaster(student.id, 2000);
+        broadcasterRef.current = new RealtimeTelemetryBroadcaster(student.id, 5000);
         return () => broadcasterRef.current?.destroy();
     }, [student?.id]);
 
@@ -203,6 +203,7 @@ export default function Playground() {
 
     // Secure Login (Server-Side Cloud Function with Client Cryptographic Salted-Hash Fallback)
     const handleLogin = async (forceOverride = false) => {
+        if (loggingIn) return;
         setLoginError('');
         setLoggingIn(true);
         setForceLoginPrompt(false);
@@ -572,7 +573,7 @@ export default function Playground() {
     const wpmHistoryRef = useRef([]);
     const accuracyHistoryRef = useRef([]);
     const peakWpmRef = useRef(0);
-    const broadcastCycleRef = useRef(0);
+
     const charStatesRef = useRef([]);
     const scrollRafRef = useRef(null);
     const liveStatsRef = useRef({
@@ -605,7 +606,7 @@ export default function Playground() {
     // Live stats update & Adaptive Telemetry Broadcaster (stable interval, zero churn on keypress)
     useEffect(() => {
         if (!typingActive || !student) return;
-        broadcastCycleRef.current = 0;
+        let lastActivity;
         let previousSample = null;
         const sendTelemetry = (forceImmediate = false) => {
             const st = liveStatsRef.current;
@@ -639,6 +640,10 @@ export default function Playground() {
 
             if (liveWpm > peakWpmRef.current) peakWpmRef.current = liveWpm;
 
+            // Refresh local stats every tick, but publish only changed typing data.
+            const activity = [st.totalTyped, st.backspaceCount, st.charIndex, st.mistakes].join(':');
+            if (!forceImmediate && activity === lastActivity) return;
+            lastActivity = activity;
             const acReport = antiCheatTrackerRef.current?.getReport(keystrokeLogRef.current, liveWpm);
 
             // Compact error indices for live content view (only recent 120 chars window)
@@ -683,7 +688,10 @@ export default function Playground() {
         // Immediately send initial heartbeat so student appears Online right away
         sendTelemetry(true);
         const interval = setInterval(() => sendTelemetry(false), 700);
-        return () => clearInterval(interval);
+        return () => {
+            clearInterval(interval);
+            broadcasterRef.current?.cancelPending();
+        };
     }, [typingActive, student, settings?.paragraph, settings?.startedAt, settings?.duration, settings?.endsAt, serverNow]);
 
     const antiCheatTrackerRef = useRef(null);
@@ -788,9 +796,13 @@ export default function Playground() {
         submitResult();
     }, [finished]);
 
-    // Listen to all participants (live rankings)
+    const showRankings = Boolean(student && (typingActive || finished));
     useEffect(() => {
-        const unsub = onSnapshot(collection(db, 'playground_participants'), (snap) => {
+        if (!showRankings) {
+            setParticipants([]);
+            return;
+        }
+        const unsub = onSnapshot(query(collection(db, 'playground_participants'), where('roundStartedAt', '==', settings?.startedAt ?? null)), (snap) => {
             const parts = snap.docs.map(d => ({ id: d.id, ...d.data() }))
                 .sort((a, b) => (b.score || 0) - (a.score || 0))
                 .map((p, i) => ({ ...p, rank: i + 1 }));
@@ -799,7 +811,7 @@ export default function Playground() {
             console.warn('Playground participants snapshot error:', err.message);
         });
         return () => unsub();
-    }, []);
+    }, [showRankings, settings?.startedAt]);
 
     // Anti-cheat 2.0 Listeners
     useEffect(() => {

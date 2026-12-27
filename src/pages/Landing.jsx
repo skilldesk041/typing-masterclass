@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { doc, onSnapshot, collection, addDoc, query, where, limit } from 'firebase/firestore';
+import { doc, onSnapshot, collection, addDoc, query, where, orderBy, limit } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
@@ -270,11 +270,9 @@ export default function Landing() {
             setNextEvent(list[0] || null);
         });
 
-        const unsubLive = onSnapshot(collection(db, 'playground_participants'), snap => {
+        const unsubLive = onSnapshot(query(collection(db, 'playground_participants'), orderBy('wpm', 'desc'), limit(4)), snap => {
             const top = snap.docs
-                .map(d => ({ id: d.id, ...d.data() }))
-                .sort((a, b) => (Number(b.wpm) || 0) - (Number(a.wpm) || 0))
-                .slice(0, 4);
+                .map(d => ({ id: d.id, ...d.data() }));
             setLiveTop(top);
         });
 
