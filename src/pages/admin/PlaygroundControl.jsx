@@ -1,8 +1,8 @@
-import { useCompetitionClock } from '../../hooks/useCompetitionClock';
+﻿import { useCompetitionClock } from '../../hooks/useCompetitionClock';
 import { useState, useEffect } from 'react';
 import { confirmDialog } from '../../components/ConfirmDialog';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { doc, setDoc, onSnapshot, collection, getDocs, addDoc, updateDoc, writeBatch, query, where } from 'firebase/firestore';
+import { doc, setDoc, onSnapshot, collection, getDocs, addDoc, updateDoc, writeBatch, query, where, arrayUnion } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../../lib/firebase';
 
@@ -33,7 +33,10 @@ export default function PlaygroundControl() {
         difficulty: 'medium',
         prize: 0,
         batchId: searchParams.get('batch') || '',
+        typingFont: "'Inter', system-ui, -apple-system, sans-serif",
+        typingFontSize: 20,
     });
+    const [pendingJoinRequests, setPendingJoinRequests] = useState([]);
     const [selectedLength, setSelectedLength] = useState('any');
     const [selectedCategory, setSelectedCategory] = useState('all');
     const [selectedStudentIds, setSelectedStudentIds] = useState([]);
@@ -75,6 +78,8 @@ export default function PlaygroundControl() {
                         difficulty: data.difficulty || prev.difficulty,
                         prize: data.prize || prev.prize,
                         batchId: data.batchId || prev.batchId,
+                        typingFont: data.typingFont || prev.typingFont,
+                        typingFontSize: data.typingFontSize || prev.typingFontSize,
                     }));
                 }
             }
@@ -123,6 +128,40 @@ export default function PlaygroundControl() {
         return () => unsub();
     }, []);
 
+    // Real-time listener for late-join approval requests during active competition
+    useEffect(() => {
+        const q = query(collection(db, 'playground_join_requests'), where('status', '==', 'pending'));
+        const unsub = onSnapshot(q, (snap) => {
+            const reqs = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                .filter(r => !settings?.roundStartedAt || !r.roundStartedAt || r.roundStartedAt === settings.roundStartedAt);
+            setPendingJoinRequests(reqs);
+        }, () => {});
+        return () => unsub();
+    }, [settings?.roundStartedAt]);
+
+    const handleJoinRequestDecision = async (req, approve) => {
+        try {
+            if (approve) {
+                await setDoc(doc(db, 'settings', 'playground'), {
+                    selectedStudentIds: arrayUnion(req.studentId || req.id),
+                    updatedAt: new Date().toISOString(),
+                }, { merge: true });
+            }
+            await updateDoc(doc(db, 'playground_join_requests', req.id), {
+                status: approve ? 'approved' : 'rejected',
+                decidedAt: new Date().toISOString(),
+            });
+            showActionNotice(
+                'success',
+                approve
+                    ? `Approved ${req.name || req.studentId} to join the live competition.`
+                    : `Rejected ${req.name || req.studentId}'s request to join.`
+            );
+        } catch (err) {
+            showActionNotice('error', err.message || 'Could not process join request.');
+        }
+    };
+
     useEffect(() => {
         if (!instituteId) return;
         const q1 = query(collection(db, 'batches'), where('instituteId', '==', instituteId));
@@ -162,7 +201,7 @@ export default function PlaygroundControl() {
         const label = delaySeconds > 0 ? `Start Countdown (${delaySeconds}s)` : 'Start Instantly';
         const durLabel = form.duration >= 60 ? `${Math.round(form.duration / 60)} min` : `${form.duration}s`;
         const ok = await confirmDialog(
-            `Start the live competition now?\nDuration: ${durLabel} • Difficulty: ${String(form.difficulty || 'medium').toUpperCase()} • ${selectedStudentIds.length > 0 ? `${selectedStudentIds.length} selected student(s)` : 'All students'}.`,
+            `Start the live competition now?\nDuration: ${durLabel} â€¢ Difficulty: ${String(form.difficulty || 'medium').toUpperCase()} â€¢ ${selectedStudentIds.length > 0 ? `${selectedStudentIds.length} selected student(s)` : 'All students'}.`,
             {
                 title: label,
                 confirmText: delaySeconds > 0 ? 'Start Countdown' : 'Start Now',
@@ -179,7 +218,7 @@ export default function PlaygroundControl() {
                 const start = httpsCallable(functions, 'startPlaygroundRound');
                 await start({ ...form, paragraph, selectedStudentIds, delaySeconds });
             } else {
-                // Direct Firestore mode (Firebase Spark free plan — requires admin auth per firestore.rules)
+                // Direct Firestore mode (Firebase Spark free plan â€” requires admin auth per firestore.rules)
                 if (!clockReady) throw new Error('Waiting for clock sync. Please retry in a moment.');
                 const nowMs = Math.round(serverNow());
                 const startMs = nowMs + delaySeconds * 1000;
@@ -204,6 +243,8 @@ export default function PlaygroundControl() {
                     difficulty: typeof form.difficulty === 'string' ? form.difficulty : 'medium',
                     prize: Number.isFinite(Number(form.prize)) ? Number(form.prize) : 0,
                     batchId: typeof form.batchId === 'string' ? form.batchId : '',
+                    typingFont: form.typingFont || "'Inter', system-ui, -apple-system, sans-serif",
+                    typingFontSize: Number(form.typingFontSize) || 20,
                     updatedAt: new Date().toISOString(),
                 }, { merge: true });
             }
@@ -303,7 +344,7 @@ export default function PlaygroundControl() {
             }));
 
             const selectedBatch = batches.find(b => b.id === form.batchId);
-            const compTitle = `Live Competition – ${selectedBatch?.name || 'Open'} – ${new Date().toLocaleDateString('en-IN')}`;
+            const compTitle = `Live Competition â€“ ${selectedBatch?.name || 'Open'} â€“ ${new Date().toLocaleDateString('en-IN')}`;
 
             // Create winner docs for top 3 (or fewer)
             const podiumCount = Math.min(3, sorted.length);
@@ -413,7 +454,7 @@ export default function PlaygroundControl() {
         );
     };
 
-    // ── Competition controls ──
+    // â”€â”€ Competition controls â”€â”€
     const adjustScore = async (participantId, delta) => {
         const p = participants.find(p => p.id === participantId);
         if (!p) return;
@@ -646,7 +687,7 @@ export default function PlaygroundControl() {
                         </select>
                     </div>
                     <div className="form-group">
-                        <label className="input-label"><FiDollarSign style={{ marginRight: '4px' }} /> Prize Amount (₹)</label>
+                        <label className="input-label"><FiDollarSign style={{ marginRight: '4px' }} /> Prize Amount (â‚¹)</label>
                         <input type="number" className="input" placeholder="e.g., 500 (0 = no prize)" value={form.prize} onChange={e => setForm({ ...form, prize: parseInt(e.target.value) || 0 })} />
                     </div>
                     <div className="form-group">
@@ -660,6 +701,43 @@ export default function PlaygroundControl() {
                                 {form.backspaceEnabled ? 'Allowed' : 'Disabled'}
                             </span>
                         </div>
+                    </div>
+
+                    <div className="form-group">
+                        <label className="input-label">Typing Content Font</label>
+                        <select
+                            className="input"
+                            value={form.typingFont || "'Inter', system-ui, -apple-system, sans-serif"}
+                            onChange={e => {
+                                const font = e.target.value;
+                                setForm(prev => ({ ...prev, typingFont: font }));
+                                updateSettings({ typingFont: font, updatedAt: new Date().toISOString() });
+                            }}
+                        >
+                            <option value="'Inter', system-ui, -apple-system, sans-serif">Inter (Clean Sans)</option>
+                            <option value="'Roboto', 'Segoe UI', Arial, sans-serif">Roboto (Modern Sans)</option>
+                            <option value="'Poppins', system-ui, sans-serif">Poppins (Smooth)</option>
+                            <option value="Georgia, 'Times New Roman', serif">Georgia (Classic Serif)</option>
+                            <option value="'JetBrains Mono', ui-monospace, monospace">JetBrains Mono (Code)</option>
+                            <option value="'Courier New', Courier, monospace">Courier New (Typewriter)</option>
+                        </select>
+                    </div>
+
+                    <div className="form-group">
+                        <label className="input-label">Typing Font Size</label>
+                        <select
+                            className="input"
+                            value={form.typingFontSize || 20}
+                            onChange={e => {
+                                const sz = Number(e.target.value) || 20;
+                                setForm(prev => ({ ...prev, typingFontSize: sz }));
+                                updateSettings({ typingFontSize: sz, updatedAt: new Date().toISOString() });
+                            }}
+                        >
+                            {[16, 18, 20, 22, 24, 26].map(sz => (
+                                <option key={sz} value={sz}>{sz}px</option>
+                            ))}
+                        </select>
                     </div>
                 </div>
 
@@ -735,13 +813,13 @@ export default function PlaygroundControl() {
                         className="input" value={form.paragraph}
                         onChange={e => setForm({ ...form, paragraph: e.target.value })}
                         placeholder={`Click  Shuffle New or type a custom paragraph...`}
-                        style={{ minHeight: '160px', flex: 1, lineHeight: 1.6, fontSize: '14px', fontFamily: 'var(--font-mono)' }}
+                        style={{ minHeight: '160px', flex: 1, lineHeight: 1.7, fontSize: `${Math.min(22, Number(form.typingFontSize) || 16)}px`, fontFamily: form.typingFont || "'Inter', system-ui, -apple-system, sans-serif" }}
                     />
 
                     {/* Live Word & Character Counter Footer */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px', fontSize: '12px', color: 'var(--text-muted)', flexWrap: 'wrap', gap: '8px' }}>
                         <span>
-                            <strong>{countWords(form.paragraph)}</strong> words • <strong>{form.paragraph ? form.paragraph.length : 0}</strong> characters
+                            <strong>{countWords(form.paragraph)}</strong> words â€¢ <strong>{form.paragraph ? form.paragraph.length : 0}</strong> characters
                         </span>
                         <span style={{ fontSize: '11.5px', color: countWords(form.paragraph) >= getTargetWordsForDuration(form.duration) * 0.85 ? 'var(--accent-success)' : 'var(--text-muted)' }}>
                             Target for {form.duration >= 60 ? `${Math.round(form.duration / 60)} min` : `${form.duration}s`}: ~{getTargetWordsForDuration(form.duration)} words
@@ -749,6 +827,48 @@ export default function PlaygroundControl() {
                     </div>
                 </div>
             </div>
+
+            {/* Live Late-Join Approval Popup */}
+            {pendingJoinRequests.length > 0 && (
+                <div style={{
+                    position: 'fixed', inset: 0, zIndex: 10000,
+                    background: 'rgba(15, 23, 42, 0.58)', backdropFilter: 'blur(4px)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px',
+                }}>
+                    <div className="glass-card" style={{ maxWidth: '460px', width: '100%', padding: '24px', borderRadius: '16px', boxShadow: '0 20px 45px rgba(0,0,0,0.22)' }}>
+                        <h3 style={{ margin: '0 0 6px', fontSize: '18px', fontWeight: 600 }}>
+                            Live Join Request ({pendingJoinRequests.length})
+                        </h3>
+                        <p style={{ margin: '0 0 16px', fontSize: '13px', color: 'var(--text-secondary)' }}>
+                            Student(s) tried to log in while the competition is live. Approve or reject access:
+                        </p>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '280px', overflowY: 'auto' }}>
+                            {pendingJoinRequests.map(req => (
+                                <div key={req.id} style={{
+                                    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px',
+                                    padding: '12px', borderRadius: '10px', background: 'var(--bg-input)',
+                                    border: '1px solid var(--bg-glass-border)',
+                                }}>
+                                    <div style={{ minWidth: 0 }}>
+                                        <div style={{ fontWeight: 600, fontSize: '14px' }}>{req.name || 'Student'}</div>
+                                        <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                                            ID: {req.studentId || req.id}
+                                        </div>
+                                    </div>
+                                    <div style={{ display: 'flex', gap: '6px', flexShrink: 0 }}>
+                                        <button type="button" onClick={() => handleJoinRequestDecision(req, true)} className="btn btn-sm btn-primary" style={{ background: '#059669', borderColor: '#059669' }}>
+                                            <FiCheck size={13} /> Approve
+                                        </button>
+                                        <button type="button" onClick={() => handleJoinRequestDecision(req, false)} className="btn btn-sm btn-danger">
+                                            <FiX size={13} /> Reject
+                                        </button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* Audit Modal */}
             {selectedAuditParticipant && (
@@ -928,7 +1048,7 @@ export default function PlaygroundControl() {
                 )}
             </div>
 
-            {/* ══════ Winner Declaration Panel (shown after competition ends) ══════ */}
+            {/* â•â•â•â•â•â• Winner Declaration Panel (shown after competition ends) â•â•â•â•â•â• */}
             {(settings?.status === 'ended' || winnerDeclareMode) && participants.length > 0 && (
                 <div className="glass-card" style={{ marginTop: '24px', border: '2px solid rgba(251,191,36,0.3)', background: 'linear-gradient(180deg, rgba(251,191,36,0.04) 0%, transparent 100%)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
@@ -968,7 +1088,7 @@ export default function PlaygroundControl() {
                                     <th>Accuracy</th>
                                     <th>Score</th>
                                     <th>Mistakes</th>
-                                    <th>Prize (₹)</th>
+                                    <th>Prize (â‚¹)</th>
                                     <th>Status</th>
                                 </tr>
                             </thead>
@@ -989,7 +1109,7 @@ export default function PlaygroundControl() {
                                             <td style={{ fontWeight: 600, color: 'var(--rank-gold)' }}>{p.score || 0}</td>
                                             <td style={{ fontFamily: 'var(--font-mono)', color: '#ef4444' }}>{p.mistakes || 0}</td>
                                             <td style={{ fontWeight: 600, color: prizeAmount > 0 ? 'var(--accent-success)' : 'var(--text-muted)' }}>
-                                                {prizeAmount > 0 ? `₹${prizeAmount}` : '—'}
+                                                {prizeAmount > 0 ? `â‚¹${prizeAmount}` : 'â€”'}
                                             </td>
                                             <td>
                                                 <span style={{

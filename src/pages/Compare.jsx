@@ -240,6 +240,25 @@ export default function Compare() {
     updateSelectedIds(selectedParticipantIds.filter(id => id !== idToRemove));
   };
 
+  // Add multiple participants at once (up to 10 total)
+  const handleAddMultiple = (list) => {
+    const existing = new Set(selectedParticipantIds);
+    const additions = [];
+    for (const p of list) {
+      const id = p.id || p.studentId;
+      if (!id || existing.has(id)) continue;
+      if (existing.size + additions.length >= 10) {
+        setLimitWarning('Maximum 10 participants can be compared at once.');
+        setTimeout(() => setLimitWarning(''), 3500);
+        break;
+      }
+      additions.push(id);
+    }
+    if (additions.length > 0) {
+      updateSelectedIds([...selectedParticipantIds, ...additions]);
+    }
+  };
+
   // Clear All Handler (Resets local selection only)
   const handleClearAll = () => {
     updateSelectedIds([]);
@@ -952,6 +971,48 @@ export default function Compare() {
                   {f.label}
                 </button>
               ))}
+            </div>
+
+            {/* Quick Multi-Select Bulk Add Bar */}
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', padding: '8px 10px', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+              <span style={{ fontSize: '11.5px', fontWeight: 600, color: '#475569' }}>
+                Bulk Add ({selectedParticipantIds.length}/10):
+              </span>
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => handleAddMultiple(modalContenderList)}
+                  disabled={modalContenderList.length === 0 || selectedParticipantIds.length >= 10}
+                  style={{ padding: '4px 10px', borderRadius: '7px', border: 'none', background: '#4f46e5', color: '#fff', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', opacity: (modalContenderList.length === 0 || selectedParticipantIds.length >= 10) ? 0.5 : 1 }}
+                >
+                  + Add All ({Math.min(10, modalContenderList.length)})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAddMultiple(modalContenderList.slice(0, 5))}
+                  disabled={modalContenderList.length === 0 || selectedParticipantIds.length >= 10}
+                  style={{ padding: '4px 10px', borderRadius: '7px', border: '1px solid #cbd5e1', background: '#fff', color: '#0f172a', fontSize: '11.5px', fontWeight: 500, cursor: 'pointer' }}
+                >
+                  Top 5
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAddMultiple(modalContenderList.slice(0, 3))}
+                  disabled={modalContenderList.length === 0 || selectedParticipantIds.length >= 10}
+                  style={{ padding: '4px 10px', borderRadius: '7px', border: '1px solid #cbd5e1', background: '#fff', color: '#0f172a', fontSize: '11.5px', fontWeight: 500, cursor: 'pointer' }}
+                >
+                  Top 3
+                </button>
+                {selectedParticipantIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleClearAll}
+                    style={{ padding: '4px 10px', borderRadius: '7px', border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', fontSize: '11.5px', fontWeight: 500, cursor: 'pointer' }}
+                  >
+                    Clear All
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Contender List */}

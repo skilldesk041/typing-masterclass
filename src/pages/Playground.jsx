@@ -80,6 +80,9 @@ export default function Playground() {
     const [countdown, setCountdown] = useState(null);
     const [typingActive, setTypingActive] = useState(false);
     const [finished, setFinished] = useState(false);
+    const [joinRequestStatus, setJoinRequestStatus] = useState(null); // null | 'pending' | 'approved' | 'rejected'
+    const [showLateJoinPrompt, setShowLateJoinPrompt] = useState(false);
+    const [sendingJoinRequest, setSendingJoinRequest] = useState(false);
 
     // Stats
     const [wpm, setWpm] = useState(0);
@@ -273,7 +276,51 @@ export default function Playground() {
         return () => unsub();
     }, []);
 
-    // Handle admin status changes (countdown, active, ended), Late Join, and Browser Refresh recovery
+    // Listen to student's late-join approval status during an active round
+    useEffect(() => {
+        if (!student?.id) {
+            setJoinRequestStatus(null);
+            return undefined;
+        }
+        const unsub = onSnapshot(doc(db, 'playground_join_requests', student.id), (snap) => {
+            if (!snap.exists()) {
+                setJoinRequestStatus(null);
+                return;
+            }
+            const req = snap.data();
+            if (settings?.roundStartedAt && req.roundStartedAt && req.roundStartedAt !== settings.roundStartedAt) {
+                setJoinRequestStatus(null);
+                return;
+            }
+            setJoinRequestStatus(req.status || null);
+            if (req.status === 'approved' || req.status === 'rejected') {
+                setShowLateJoinPrompt(false);
+            }
+        }, () => {});
+        return () => unsub();
+    }, [student?.id, settings?.roundStartedAt]);
+
+    const handleRequestLateJoin = async () => {
+        if (!student?.id || sendingJoinRequest) return;
+        setSendingJoinRequest(true);
+        try {
+            await setDoc(doc(db, 'playground_join_requests', student.id), {
+                studentId: student.id,
+                name: student.name || 'Student',
+                roundStartedAt: settings?.roundStartedAt || settings?.startedAt || null,
+                status: 'pending',
+                requestedAt: new Date().toISOString(),
+            });
+            setJoinRequestStatus('pending');
+            setShowLateJoinPrompt(false);
+        } catch (err) {
+            console.warn('Join request error:', err);
+        } finally {
+            setSendingJoinRequest(false);
+        }
+    };
+
+    // Handle admin status changes (countdown, active, ended), Late Join approval, and Browser Refresh recovery
     useEffect(() => {
         if (!settings || !student) return;
 
@@ -331,13 +378,22 @@ export default function Playground() {
             const timerCheck = calculateDeadlineTimer(settings.startedAt, settings.duration, settings.endsAt, serverNow());
             const remaining = timerCheck.timeLeft;
 
-            // Check student eligibility for targeted competitions
-            const isEligible = !settings.selectedStudentIds ||
-                settings.selectedStudentIds.length === 0 ||
+            // Check student eligibility:
+            // - If explicitly listed in selectedStudentIds -> eligible
+            // - If joinRequestStatus === 'approved' -> eligible
+            // - If round started after student logged in (loginTime <= startedAtMs + 5000) and selectedStudentIds is empty -> eligible
+            // - Otherwise, student logged in LATE during an active competition -> ask student & require admin approval!
+            const inSelectedList = Array.isArray(settings.selectedStudentIds) && settings.selectedStudentIds.length > 0 && (
                 settings.selectedStudentIds.includes(student.id) ||
-                settings.selectedStudentIds.includes(student.studentId);
+                settings.selectedStudentIds.includes(student.studentId)
+            );
+            const openRoundNoFilter = !settings.selectedStudentIds || settings.selectedStudentIds.length === 0;
+            const joinedBeforeRoundStart = loginTime && loginTime <= startedAtMs + 5000;
+            const isApprovedLateJoin = joinRequestStatus === 'approved';
+            const isEligible = inSelectedList || isApprovedLateJoin || (openRoundNoFilter && joinedBeforeRoundStart);
 
             if (isEligible) {
+                setShowLateJoinPrompt(false);
                 if (remaining > 0) {
                     setCountdown(null);
                     // If student refreshed or late-joined during active competition
@@ -362,15 +418,19 @@ export default function Playground() {
             } else {
                 setTypingActive(false);
                 setFinished(false);
+                if (remaining > 0 && joinRequestStatus !== 'pending' && joinRequestStatus !== 'rejected') {
+                    setShowLateJoinPrompt(true);
+                }
             }
         }
 
         if (settings.status === 'ended') {
+            setShowLateJoinPrompt(false);
             setTypingActive(false);
             setFinished(true);
             setTimeLeft(0);
         }
-    }, [settings?.status, settings?.startedAt, settings?.endsAt, settings?.countdownStartedAt, settings?.countdownSeconds, settings?.duration, settings?.paragraph, settings?.selectedStudentIds, student, roundStarted, clockReady, serverNow]);
+    }, [settings?.status, settings?.startedAt, settings?.endsAt, settings?.countdownStartedAt, settings?.countdownSeconds, settings?.duration, settings?.paragraph, settings?.selectedStudentIds, student, roundStarted, clockReady, serverNow, loginTime, joinRequestStatus]);
 
     // Synchronized Authoritative Server Timer (250ms tick anchored to shared endsAt deadline)
     useEffect(() => {
@@ -676,7 +736,8 @@ export default function Playground() {
         setTypingActive(false);
     };
 
-    // Auto-scroll throttled with requestAnimationFrame (prevents forced layout reflows)
+    // Proactive auto-scroll: keeps cursor near the upper-middle so student NEVER reaches the bottom line
+    // or needs to scroll manually with the mouse while typing.
     useEffect(() => {
         if (!typingActive || !currentCharRef.current || !typingRef.current) return;
         if (scrollRafRef.current) cancelAnimationFrame(scrollRafRef.current);
@@ -686,8 +747,11 @@ export default function Playground() {
             if (!container || !target) return;
             const containerRect = container.getBoundingClientRect();
             const targetRect = target.getBoundingClientRect();
-            if (targetRect.bottom > containerRect.bottom - 30 || targetRect.top < containerRect.top + 30) {
-                target.scrollIntoView({ behavior: 'auto', block: 'center', inline: 'nearest' });
+            const relativeTop = targetRect.top - containerRect.top;
+            const triggerZone = container.clientHeight * 0.55;
+            if (relativeTop > triggerZone || relativeTop < 16) {
+                const desiredScrollTop = container.scrollTop + relativeTop - container.clientHeight * 0.3;
+                container.scrollTo({ top: Math.max(0, desiredScrollTop), behavior: 'smooth' });
             }
         });
         return () => {
@@ -1127,6 +1191,58 @@ export default function Playground() {
                 </div>
             )}
 
+            {/* Late-Join Status Notice (Pending / Rejected) */}
+            {!typingActive && !finished && settings?.status === 'active' && (joinRequestStatus === 'pending' || joinRequestStatus === 'rejected') && (
+                <div className="glass-card" style={{ textAlign: 'center', padding: '44px 24px', marginBottom: '24px' }}>
+                    <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '20px', marginBottom: '8px', color: joinRequestStatus === 'rejected' ? 'var(--accent-danger)' : 'var(--accent-primary)' }}>
+                        {joinRequestStatus === 'pending'
+                            ? 'Waiting for Admin Approval...'
+                            : 'Join Request Declined'}
+                    </h2>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '14px', maxWidth: '460px', margin: '0 auto 16px' }}>
+                        {joinRequestStatus === 'pending'
+                            ? 'Your request to join the live competition has been sent to the admin. Once approved, typing will unlock automatically.'
+                            : 'The admin declined your request to join this active round. You can wait for the next competition to begin.'}
+                    </p>
+                </div>
+            )}
+
+            {/* Late-Join Confirmation Popup for Student */}
+            {showLateJoinPrompt && settings?.status === 'active' && !typingActive && !finished && (
+                <div style={{
+                    position: 'fixed', inset: 0, zIndex: 10000,
+                    background: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(4px)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px',
+                }}>
+                    <div className="glass-card" style={{ maxWidth: '440px', width: '100%', padding: '26px', borderRadius: '16px', textAlign: 'center', boxShadow: '0 20px 50px rgba(0,0,0,0.25)' }}>
+                        <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '19px', fontWeight: 600, margin: '0 0 8px' }}>
+                            Live Competition Running
+                        </h3>
+                        <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: '0 0 20px' }}>
+                            Typing is already in progress right now. Do you want to request admin approval to join anyway?
+                        </p>
+                        <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
+                            <button
+                                type="button"
+                                className="btn btn-secondary"
+                                onClick={() => setShowLateJoinPrompt(false)}
+                                disabled={sendingJoinRequest}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                className="btn btn-primary"
+                                onClick={handleRequestLateJoin}
+                                disabled={sendingJoinRequest}
+                            >
+                                {sendingJoinRequest ? 'Sending...' : 'Join Anyway'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* Timer & Stats */}
             {(typingActive || finished) && (
                 <>
@@ -1161,7 +1277,13 @@ export default function Playground() {
                     <div ref={typingRef} className="typing-area" tabIndex={0}
                         onKeyDown={handleKeyDown}
                         onClick={() => typingActive && typingRef.current?.focus()}
-                        style={{ marginBottom: '24px' }}>
+                        style={{
+                            marginBottom: '24px',
+                            fontFamily: settings?.typingFont || "'Inter', system-ui, -apple-system, sans-serif",
+                            fontSize: `${Number(settings?.typingFontSize) || 20}px`,
+                            lineHeight: 1.85,
+                            overflowY: 'auto',
+                        }}>
                         {(() => {
                             const states = charStatesRef.current;
                             const windowStart = Math.max(0, charIndex - 60);

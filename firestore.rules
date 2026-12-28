@@ -88,6 +88,13 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Playground join requests — late-join approval flow during active rounds
+    match /playground_join_requests/{studentId} {
+      allow read: if true;
+      allow create, update: if isAdmin() || (request.resource.data.status == 'pending' && request.resource.data.studentId == studentId);
+      allow delete: if isAdmin();
+    }
+
     // Playground rankings (for Live Viewer) — anyone can read, only authenticated admins can write
     match /playground_rankings/{rankId} {
       allow read: if true;
