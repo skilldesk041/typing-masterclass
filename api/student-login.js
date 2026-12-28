@@ -6,8 +6,8 @@ import { promisify } from 'node:util';
 
 const derive = promisify(pbkdf2);
 const config = {
-    projectId: process.env.VITE_FIREBASE_PROJECT_ID,
-    apiKey: process.env.VITE_FIREBASE_API_KEY,
+    projectId: process.env.VITE_FIREBASE_PROJECT_ID?.trim() || "ztypers-testing",
+    apiKey: process.env.VITE_FIREBASE_API_KEY?.trim() || "AIzaSyC5WVfLTx8LgF0HS2bTjqN85XREVMstNjU",
 };
 const app = initializeApp(config, 'student-login');
 const db = getFirestore(app);
