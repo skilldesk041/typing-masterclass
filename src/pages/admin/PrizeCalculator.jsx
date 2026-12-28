@@ -420,10 +420,6 @@ export default function PrizeCalculator() {
 
     return (
         <div className="page-container fade-in" style={{ maxWidth: '1280px' }}>
-            <button onClick={() => navigate('/admin')} className="btn btn-secondary" style={{ marginBottom: '20px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                <FiArrowLeft /> Back to Dashboard
-            </button>
-
             <div className="page-header" style={{ marginBottom: '24px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
                     <div>

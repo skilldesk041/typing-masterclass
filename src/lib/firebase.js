@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
+import { initializeFirestore, connectFirestoreEmulator } from 'firebase/firestore';
 import { getAuth, connectAuthEmulator } from 'firebase/auth';
 import { getAnalytics, isSupported } from 'firebase/analytics';
 import { getFunctions, connectFunctionsEmulator } from 'firebase/functions';
@@ -18,7 +18,9 @@ const emulatorMode = import.meta.env.MODE === "emulator" ||
     (import.meta.env.DEV && import.meta.env.VITE_USE_FIREBASE_EMULATOR === "true");
 const app = initializeApp(emulatorMode ? { projectId: "demo-ztypers", apiKey: "demo-key" } : firebaseConfig);
 const customDbId = emulatorMode ? undefined : import.meta.env.VITE_FIREBASE_DATABASE_ID;
-export const db = customDbId ? getFirestore(app, customDbId) : getFirestore(app);
+export const db = customDbId
+    ? initializeFirestore(app, { experimentalAutoDetectLongPolling: true, ignoreUndefinedProperties: true }, customDbId)
+    : initializeFirestore(app, { experimentalAutoDetectLongPolling: true, ignoreUndefinedProperties: true });
 export const auth = getAuth(app);
 export const functions = getFunctions(app, 'asia-south1');
 

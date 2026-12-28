@@ -510,15 +510,6 @@ export default function PlaygroundControl() {
     });
     return (
         <div className="page-container fade-in">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
-                <button onClick={() => navigate('/admin')} className="btn btn-secondary">
-                    <FiArrowLeft /> Back
-                </button>
-                <button onClick={() => navigate('/admin/winners')} className="btn btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <FiAward /> Winner Manager
-                </button>
-            </div>
-
             <div className="page-header">
                 <h1 className="page-title"> Playground Control</h1>
                 <p className="page-subtitle">Set up and control live typing for all students</p>

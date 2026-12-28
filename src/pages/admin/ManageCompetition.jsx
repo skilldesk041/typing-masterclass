@@ -63,8 +63,8 @@ export default function ManageCompetition() {
 
     return (
         <div className="page-container fade-in">
-            <button onClick={() => navigate('/admin')} className="btn btn-secondary" style={{ marginBottom: '24px' }}>
-                <FiArrowLeft /> Back
+            <button onClick={() => navigate('/admin/competitions')} className="btn btn-secondary" style={{ marginBottom: '20px' }}>
+                <FiArrowLeft /> All Competitions
             </button>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '32px', flexWrap: 'wrap', gap: '16px' }}>

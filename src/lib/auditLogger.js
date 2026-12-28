@@ -68,6 +68,13 @@ export const AUDIT_ACTIONS = {
     DUPLICATE_DEVICE: 'duplicate_device',
     ACCOUNT_LOCKED: 'account_locked',
 
+    // BATCH / EVENT / ENROLLMENT
+    BATCH_CREATED: 'batch_created',
+    BATCH_UPDATED: 'batch_updated',
+    EVENT_SCHEDULED: 'event_scheduled',
+    ENROLLMENT_APPROVED: 'enrollment_approved',
+    ENROLLMENT_REJECTED: 'enrollment_rejected',
+
     // SETTINGS
     INSTITUTE_SETTINGS_CHANGED: 'institute_settings_changed',
     PAYMENT_SETTINGS_CHANGED: 'payment_settings_changed',

@@ -2,6 +2,16 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    match /settings/home/versions/{version} {
+      function editor() { return isSuperAdmin(); }
+      allow get: if version == 'published' || editor();
+      allow create, update: if editor() && version in ['published','draft','previous']
+        && request.resource.data.keys().hasOnly(['json','updatedAt','by'])
+        && request.resource.data.json is string && request.resource.data.json.size() < 300000
+        && request.resource.data.updatedAt == request.time
+        && (version == 'published' ? !('by' in request.resource.data) : request.resource.data.by == request.auth.uid);
+      allow delete: if editor() && version == 'draft';
+    }
 
     // Helper functions
     function isAuthenticated() {
@@ -179,13 +189,25 @@ service cloud.firestore {
 
     // App Config — public read (except private config), superadmin write
     match /appConfig/{configId} {
-      allow read: if configId != "payment_private";
-      allow write: if isSuperAdmin();
+      allow read: if (configId != "payment_private" && configId != "developer_profile_draft") || isAdmin();
+      allow write: if (configId in ["developer_profile_public", "developer_profile_draft"] && isAdmin()) || isSuperAdmin();
     }
 
     // App Config Private — superadmin read/write only
     match /appConfig/payment_private {
       allow read, write: if isSuperAdmin();
+    }
+
+    // Developer contact & collaboration inquiries — validated public create, admin read/manage
+    match /developer_inquiries/{inquiryId} {
+      allow create: if request.resource.data.keys().hasOnly(['name', 'email', 'category', 'subject', 'message', 'status', 'source', 'createdAt']) &&
+        request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 100 &&
+        request.resource.data.email is string && request.resource.data.email.size() >= 5 && request.resource.data.email.size() <= 160 &&
+        request.resource.data.category in ['Project Feedback', 'Software Inquiry', 'Educational Collaboration', 'Technical Suggestion', 'Business Inquiry'] &&
+        request.resource.data.subject is string && request.resource.data.subject.size() >= 3 && request.resource.data.subject.size() <= 160 &&
+        request.resource.data.message is string && request.resource.data.message.size() >= 10 && request.resource.data.message.size() <= 3000 &&
+        request.resource.data.status == 'new';
+      allow read, update, delete: if isAdmin();
     }
 
     // Root Payments collection — only authenticated admins

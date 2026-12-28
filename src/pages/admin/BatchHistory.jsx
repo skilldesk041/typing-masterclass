@@ -58,9 +58,6 @@ export default function BatchHistory() {
     if (!selectedBatch) {
         return (
             <div className="page-container fade-in">
-                <button onClick={() => navigate('/admin')} className="btn btn-secondary" style={{ marginBottom: '24px' }}>
-                    <FiArrowLeft /> Back to Dashboard
-                </button>
                 <div className="page-header" style={{ marginBottom: '24px' }}>
                     <h1 className="page-title"> Batch History</h1>
                     <p className="page-subtitle">View competition history organized by batches</p>

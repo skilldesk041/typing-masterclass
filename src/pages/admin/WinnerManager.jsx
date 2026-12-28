@@ -343,10 +343,6 @@ export default function WinnerManager() {
 
     return (
         <div className="page-container fade-in" style={{ maxWidth: '1240px' }}>
-            <button onClick={() => navigate('/admin')} className="btn btn-secondary" style={{ marginBottom: '20px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                <FiArrowLeft /> Back to Dashboard
-            </button>
-
             <div className="page-header" style={{ marginBottom: '24px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
                     <div>
@@ -383,14 +379,27 @@ export default function WinnerManager() {
                     <select
                         className="input" style={{ flex: 1 }}
                         value={selectedCompId}
+                        disabled={competitions.length === 0}
                         onChange={e => setSelectedCompId(e.target.value)}>
-                        {competitions.map(c => (
+                        {competitions.length === 0 ? (
+                            <option value="">No completed competitions yet</option>
+                        ) : competitions.map(c => (
                             <option key={c.id} value={c.id}>
                                 {c.title || 'Untitled'} {c.winnerPublished ? '✓ [Published]' : '[Draft]'} ({c.date || 'No Date'})
                             </option>
                         ))}
                     </select>
                 </div>
+
+                {competitions.length === 0 && (
+                    <button
+                        type="button"
+                        onClick={() => navigate('/admin/competitions')}
+                        className="btn btn-primary btn-sm"
+                    >
+                        Manage Competitions
+                    </button>
+                )}
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <label style={{ fontWeight: 500, fontSize: '12px', whiteSpace: 'nowrap' }}> Payout Date:</label>

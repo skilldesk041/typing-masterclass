@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { collection, query, where, onSnapshot, addDoc } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { auth, db, functions } from '../lib/firebase';
@@ -153,20 +153,35 @@ export default function UpcomingEvents() {
         return () => unsub();
     }, []);
 
+    const openEnrollModal = useCallback((event) => {
+        setEnrollTarget(event);
+        setEnrollForm({
+            name: student?.name || '',
+            phone: student?.phone || '',
+            email: student?.email || '',
+            studentId: student?.studentId || student?.id || '',
+            utrNumber: '',
+            screenshotUrl: '',
+        });
+        setEnrollError('');
+    }, [student]);
+    const opened = useRef(null);
     // Auto-open modal when ?register= is passed; show clear notice if event was deleted/unavailable
     useEffect(() => {
-        if (!registerParam || loading || enrollTarget) return;
+        if (!registerParam) { opened.current = null; return; }
+        if (loading || enrollTarget || opened.current === registerParam) return;
         let target = events.find(e => e.id === registerParam);
         if (!target && (registerParam === 'true' || registerParam === 'open')) {
             target = events.find(e => e.status !== 'completed' && e.status !== 'cancelled') || events[0];
         }
         if (target) {
             setUnavailableEventMsg('');
+            opened.current = registerParam;
             openEnrollModal(target);
         } else if (registerParam !== 'true' && registerParam !== 'open') {
             setUnavailableEventMsg('The event link you opened is no longer available (it may have been deleted, cancelled, or unpublished).');
         }
-    }, [registerParam, events, loading]);
+    }, [registerParam, events, loading, enrollTarget, openEnrollModal]);
 
     // 2. Subscribe to student enrollments
     useEffect(() => {
@@ -204,18 +219,7 @@ export default function UpcomingEvents() {
         return () => clearInterval(id);
     }, [events]);
 
-    const openEnrollModal = (event) => {
-        setEnrollTarget(event);
-        setEnrollForm({
-            name: student?.name || '',
-            phone: student?.phone || '',
-            email: student?.email || '',
-            studentId: student?.studentId || student?.id || '',
-            utrNumber: '',
-            screenshotUrl: '',
-        });
-        setEnrollError('');
-    };
+
 
     const handleScreenshotUpload = (e) => {
         const file = e.target.files?.[0];
@@ -381,10 +385,11 @@ export default function UpcomingEvents() {
         return events.filter(ev => {
             if (filterDifficulty !== 'All' && ev.difficulty !== filterDifficulty) return false;
             if (filterStatus !== 'all' && (ev.status || EVENT_STATES.PUBLISHED) !== filterStatus) return false;
+            if (searchParams.get('event') && ev.id !== searchParams.get('event')) return false;
             if (searchQuery && !ev.title?.toLowerCase().includes(searchQuery.toLowerCase())) return false;
             return true;
         });
-    }, [events, filterDifficulty, filterStatus, searchQuery]);
+    }, [events, filterDifficulty, filterStatus, searchQuery, searchParams]);
 
     const liveCount = events.filter(e => e.status === EVENT_STATES.LIVE).length;
     const openCount = events.filter(e => e.status === EVENT_STATES.REGISTRATION_OPEN || e.status === EVENT_STATES.PUBLISHED).length;
@@ -557,6 +562,7 @@ export default function UpcomingEvents() {
                 </div>
             ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))', gap: '20px' }}>
+                    {searchParams.has('event') && <Link to="/events">See all events</Link>}
                     {filteredEvents.map(ev => {
                         const isEnrolled = enrolledIds.has(ev.id);
                         const isLive = ev.status === EVENT_STATES.LIVE;

@@ -1,6 +1,16 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    match /settings/home/versions/{version} {
+      function editor() { return staff(); }
+      allow get: if version == 'published' || editor();
+      allow create, update: if editor() && version in ['published','draft','previous']
+        && request.resource.data.keys().hasOnly(['json','updatedAt','by'])
+        && request.resource.data.json is string && request.resource.data.json.size() < 300000
+        && request.resource.data.updatedAt == request.time
+        && (version == 'published' ? !('by' in request.resource.data) : request.resource.data.by == request.auth.uid);
+      allow delete: if editor() && version == 'draft';
+    }
     function staff() {
       return request.auth != null && request.auth.uid in [
         'fbh7oQoPK0XbeMuZH87HiG6K5mC2',
@@ -105,9 +115,19 @@ service cloud.firestore {
     match /users/{uid}/practice_sessions/{id} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
+    match /developer_inquiries/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['name', 'email', 'category', 'subject', 'message', 'status', 'source', 'createdAt']) &&
+        request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 100 &&
+        request.resource.data.email is string && request.resource.data.email.size() >= 5 && request.resource.data.email.size() <= 160 &&
+        request.resource.data.category in ['Project Feedback', 'Software Inquiry', 'Educational Collaboration', 'Technical Suggestion', 'Business Inquiry'] &&
+        request.resource.data.subject is string && request.resource.data.subject.size() >= 3 && request.resource.data.subject.size() <= 160 &&
+        request.resource.data.message is string && request.resource.data.message.size() >= 10 && request.resource.data.message.size() <= 3000 &&
+        request.resource.data.status == 'new';
+      allow read, update, delete: if staff();
+    }
     match /{group}/{id} {
       allow create: if group == 'payments' && request.resource.data.get('status', '') == 'pending';
-      allow read: if group == 'appConfig' && id != 'payment_private';
+      allow read: if group == 'appConfig' && ((id != 'payment_private' && id != 'developer_profile_draft') || staff());
       allow read: if group in ['announcements','batches','competition_history','competitions',
         'events','institutes','winners','playground_rankings'];
       allow create: if group in ['enrollments','event_enrollments'] &&

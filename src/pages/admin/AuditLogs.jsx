@@ -113,10 +113,6 @@ export default function AuditLogs() {
 
     return (
         <div className="page-container fade-in" style={{ maxWidth: '1200px' }}>
-            <button onClick={() => navigate('/admin')} className="btn btn-secondary" style={{ marginBottom: '20px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                <FiArrowLeft /> Back to Dashboard
-            </button>
-
             <div className="page-header" style={{ marginBottom: '24px' }}>
                 <h1 className="page-title"> Security Center & Immutable Audit Logs</h1>
                 <p className="page-subtitle">Centralized chronological security feed, anti-cheat adjudication, and tamper-proof administrative trail</p>

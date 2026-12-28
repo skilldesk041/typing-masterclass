@@ -1,67 +1,72 @@
-import { useState, useEffect } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { lazy, Suspense, useState, useEffect } from 'react';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { doc, getDoc } from 'firebase/firestore';
 import { db } from './lib/firebase';
 import { useAuth } from './context/AuthContext';
 import { useSuperAdmin } from './context/SuperAdminContext';
 import Navbar from './components/Navbar';
 import ScrollToTop from './components/ScrollToTop';
 import Landing from './pages/Landing';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import Compete from './pages/Compete';
-import Leaderboard from './pages/Leaderboard';
-import Profile from './pages/Profile';
-import Compare from './pages/Compare';
-import Results from './pages/Results';
-import Practice from './pages/Practice';
-import Playground from './pages/Playground';
-import LiveViewer from './pages/LiveViewer';
-import LiveDashboard from './pages/LiveDashboard';
-import Winners from './pages/Winners';
-import About from './pages/About';
-import Enroll from './pages/Enroll';
-import UpcomingEvents from './pages/UpcomingEvents';
-import PaymentPage from './pages/PaymentPage';
-import AdminDashboard from './pages/admin/Dashboard';
-import AdminCreate from './pages/admin/CreateCompetition';
-import AdminManage from './pages/admin/ManageCompetition';
-import AdminPerformance from './pages/admin/Performance';
-import AdminDisputes from './pages/admin/Disputes';
-import StudentManager from './pages/admin/StudentManager';
-import PlaygroundControl from './pages/admin/PlaygroundControl';
-import BatchManager from './pages/admin/BatchManager';
-import EnrollmentManager from './pages/admin/EnrollmentManager';
-import BatchHistory from './pages/admin/BatchHistory';
-import SessionHistory from './pages/admin/SessionHistory';
-import Analytics from './pages/admin/Analytics';
-import AdminProfile from './pages/admin/AdminProfile';
-import EventManager from './pages/admin/EventManager';
-import EventAnalytics from './pages/admin/EventAnalytics';
-import SuperAdminLogin from './pages/admin/SuperAdminLogin';
-import SuperAdminDashboard from './pages/admin/SuperAdminDashboard';
+const Login = lazy(() => import('./pages/Login'));
+const Register = lazy(() => import('./pages/Register'));
+const Compete = lazy(() => import('./pages/Compete'));
+const Leaderboard = lazy(() => import('./pages/Leaderboard'));
+const Profile = lazy(() => import('./pages/Profile'));
+const Compare = lazy(() => import('./pages/Compare'));
+const Results = lazy(() => import('./pages/Results'));
+const Practice = lazy(() => import('./pages/Practice'));
+const Playground = lazy(() => import('./pages/Playground'));
+const LiveViewer = lazy(() => import('./pages/LiveViewer'));
+const LiveDashboard = lazy(() => import('./pages/LiveDashboard'));
+const Winners = lazy(() => import('./pages/Winners'));
+const AboutDeveloper = lazy(() => import('./pages/AboutDeveloper'));
+const Enroll = lazy(() => import('./pages/Enroll'));
+const UpcomingEvents = lazy(() => import('./pages/UpcomingEvents'));
+const PaymentPage = lazy(() => import('./pages/PaymentPage'));
+const AdminDashboard = lazy(() => import('./pages/admin/Dashboard'));
+const CompetitionsList = lazy(() => import('./pages/admin/CompetitionsList'));
+const AdminCreate = lazy(() => import('./pages/admin/CreateCompetition'));
+const AdminManage = lazy(() => import('./pages/admin/ManageCompetition'));
+const AdminPerformance = lazy(() => import('./pages/admin/Performance'));
+const AdminDisputes = lazy(() => import('./pages/admin/Disputes'));
+const StudentManager = lazy(() => import('./pages/admin/StudentManager'));
+const PlaygroundControl = lazy(() => import('./pages/admin/PlaygroundControl'));
+const BatchManager = lazy(() => import('./pages/admin/BatchManager'));
+const EnrollmentManager = lazy(() => import('./pages/admin/EnrollmentManager'));
+const BatchHistory = lazy(() => import('./pages/admin/BatchHistory'));
+const SessionHistory = lazy(() => import('./pages/admin/SessionHistory'));
+const Analytics = lazy(() => import('./pages/admin/Analytics'));
+const AdminProfile = lazy(() => import('./pages/admin/AdminProfile'));
+const SystemHealth = lazy(() => import('./pages/admin/SystemHealth'));
+const EventManager = lazy(() => import('./pages/admin/EventManager'));
+const EventAnalytics = lazy(() => import('./pages/admin/EventAnalytics'));
+const SuperAdminLogin = lazy(() => import('./pages/admin/SuperAdminLogin'));
+const SuperAdminDashboard = lazy(() => import('./pages/admin/SuperAdminDashboard'));
 import { StudentAuthProvider } from './context/StudentAuthContext';
-import StudentDashboard from './pages/student/StudentDashboard';
-import PracticeHistory from './pages/student/PracticeHistory';
-import CompetitionHistory from './pages/student/CompetitionHistory';
-import StudentAnalytics from './pages/student/StudentAnalytics';
-import StudentAchievements from './pages/student/StudentAchievements';
-import StudentProfile from './pages/student/StudentProfile';
-import PrizeCalculator from './pages/admin/PrizeCalculator';
-import AuditLogs from './pages/admin/AuditLogs';
-import CompetitionReports from './pages/admin/CompetitionReports';
-import FinanceManager from './pages/admin/FinanceManager';
-import WinnerManager from './pages/admin/WinnerManager';
-import CompetitionDetail from './pages/admin/CompetitionDetail';
-import PublicCertificateVerification from './pages/PublicCertificateVerification';
+const StudentDashboard = lazy(() => import('./pages/student/StudentDashboard'));
+const PracticeHistory = lazy(() => import('./pages/student/PracticeHistory'));
+const CompetitionHistory = lazy(() => import('./pages/student/CompetitionHistory'));
+const StudentAnalytics = lazy(() => import('./pages/student/StudentAnalytics'));
+const StudentAchievements = lazy(() => import('./pages/student/StudentAchievements'));
+const StudentProfile = lazy(() => import('./pages/student/StudentProfile'));
+const PrizeCalculator = lazy(() => import('./pages/admin/PrizeCalculator'));
+const AuditLogs = lazy(() => import('./pages/admin/AuditLogs'));
+const CompetitionReports = lazy(() => import('./pages/admin/CompetitionReports'));
+const FinanceManager = lazy(() => import('./pages/admin/FinanceManager'));
+const WinnerManager = lazy(() => import('./pages/admin/WinnerManager'));
+const CompetitionDetail = lazy(() => import('./pages/admin/CompetitionDetail'));
+const PublicCertificateVerification = lazy(() => import('./pages/PublicCertificateVerification'));
+const DownloadApp = lazy(() => import('./pages/DownloadApp'));
 import MaintenancePage from './pages/MaintenancePage';
 import ConfirmDialogHost from './components/ConfirmDialog';
+import PWABanner from './components/PWABanner';
+const AdminLayout = lazy(() => import('./components/admin/AdminLayout'));
 
 function AdminRoute({ children }) {
   const { user, isAdmin, loading } = useAuth();
   if (loading) return <div className="page-container" style={{ textAlign: 'center', paddingTop: '100px' }}><div className="timer">Loading...</div></div>;
   if (!user || !isAdmin()) return <Navigate to="/login" />;
-  return children;
+  return <AdminLayout>{children}</AdminLayout>;
 }
 
 function SuperAdminRoute({ children }) {
@@ -74,18 +79,23 @@ function SuperAdminRoute({ children }) {
 export default function App() {
   const { user, isAdmin } = useAuth();
   const { isSuperAdmin } = useSuperAdmin();
+  const location = useLocation();
   const [maintenance, setMaintenance] = useState({ enabled: false, message: '' });
+  const isAdminPath = location.pathname === '/admin' || location.pathname.startsWith('/admin/');
 
-  // Listen for maintenance mode in real-time
+  // Check maintenance mode safely without holding an unnecessary global watch stream
   useEffect(() => {
-    const unsub = onSnapshot(doc(db, 'appConfig', 'maintenance'), snap => {
-      if (snap.exists()) {
-        setMaintenance(snap.data());
-      }
-    }, (err) => {
-      // Gracefully ignore or log maintenance error
-    });
-    return () => unsub();
+    let active = true;
+    getDoc(doc(db, 'appConfig', 'maintenance'))
+      .then((snap) => {
+        if (active && snap.exists()) {
+          setMaintenance(snap.data());
+        }
+      })
+      .catch(() => {
+        // Gracefully ignore maintenance read errors
+      });
+    return () => { active = false; };
   }, []);
 
   // Show maintenance page for non-superadmin users
@@ -97,8 +107,9 @@ export default function App() {
     <StudentAuthProvider>
       <ScrollToTop />
       <ConfirmDialogHost />
-      <Navbar />
-      <Routes>
+      <PWABanner />
+      {!isAdminPath && <Navbar />}
+      <Suspense fallback={<div role="status" className="page-container">Loading…</div>}><Routes>
         {/* Public routes */}
         <Route path="/" element={<Landing />} />
         <Route path="/practice" element={<Practice />} />
@@ -113,7 +124,9 @@ export default function App() {
         <Route path="/compare" element={<Compare />} />
         <Route path="/winners" element={<Winners />} />
         <Route path="/verify/:certificateId" element={<PublicCertificateVerification />} />
-        <Route path="/about" element={<About />} />
+        <Route path="/download" element={<DownloadApp />} />
+        <Route path="/about-developer" element={<AboutDeveloper />} />
+        <Route path="/about" element={<AboutDeveloper />} />
         <Route path="/enroll" element={<Enroll />} />
         <Route path="/events" element={<UpcomingEvents />} />
         <Route path="/payment/:eventId" element={<PaymentPage />} />
@@ -136,6 +149,7 @@ export default function App() {
 
         {/* Admin Routes */}
         <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
+        <Route path="/admin/competitions" element={<AdminRoute><CompetitionsList /></AdminRoute>} />
         <Route path="/admin/create" element={<AdminRoute><AdminCreate /></AdminRoute>} />
         <Route path="/admin/manage/:compId" element={<AdminRoute><AdminManage /></AdminRoute>} />
         <Route path="/admin/competition/:compId" element={<AdminRoute><CompetitionDetail /></AdminRoute>} />
@@ -149,6 +163,7 @@ export default function App() {
         <Route path="/admin/session-history" element={<AdminRoute><SessionHistory /></AdminRoute>} />
         <Route path="/admin/analytics" element={<AdminRoute><Analytics /></AdminRoute>} />
         <Route path="/admin/profile" element={<AdminRoute><AdminProfile /></AdminRoute>} />
+        <Route path="/admin/system-health" element={<AdminRoute><SystemHealth /></AdminRoute>} />
         <Route path="/admin/events" element={<AdminRoute><EventManager /></AdminRoute>} />
         <Route path="/admin/event-analytics/:eventId" element={<AdminRoute><EventAnalytics /></AdminRoute>} />
         <Route path="/admin/prize-calculator" element={<AdminRoute><PrizeCalculator /></AdminRoute>} />
@@ -161,7 +176,7 @@ export default function App() {
         {/* Super Admin (Supabase Auth) */}
         <Route path="/SU" element={<SuperAdminLogin />} />
         <Route path="/SU/dashboard" element={<SuperAdminRoute><SuperAdminDashboard /></SuperAdminRoute>} />
-      </Routes>
+      </Routes></Suspense>
     </StudentAuthProvider>
   );
 }

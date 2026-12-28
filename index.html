@@ -3,14 +3,18 @@
 
 <head>
   <meta charset="UTF-8" />
-  <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16.png" />
+  <link rel="shortcut icon" href="/favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
   <!-- Primary SEO -->
-  <title>Z Typers — India's Best Live Typing Platform | Built by Vinkal Prajapati</title>
-  <meta name="description"
-    content="Z Typers is India's most transparent live typing competition platform. Compete in real-time, track WPM, accuracy, and rank against others. Developed by Vinkal Prajapati for typing enthusiasts and institutes." />
-  <meta name="keywords"
+  <title>Typing Practice, Live Competitions &amp; Performance Tracking | Z Typers</title>
+  <meta data-rh="true" name="description"
+    content="Improve your typing speed and accuracy with Z Typers. Practice typing, participate in competitions, explore events, and track your performance." />
+  <meta data-rh="true" name="keywords"
     content="typing competition, typing test, WPM test, speed typing, Z Typers, live typing competition, online typing test, typing speed test, typing practice, typing game, India typing competition, Vinkal Prajapati, Vinkal Prajapati Typing, best typing platform India, ZTypers, Z-Typers" />
   <meta name="author" content="Vinkal Prajapati" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
@@ -19,25 +23,25 @@
   <meta name="revisit-after" content="1 days" />
   <meta name="distribution" content="web" />
   <meta name="rating" content="general" />
-  <link rel="canonical" href="https://ztypers.vercel.app/" />
+  <link data-rh="true" rel="canonical" href="https://ztypers.vercel.app/" />
 
   <!-- Open Graph / Facebook -->
   <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://ztypers.vercel.app/" />
-  <meta property="og:title" content="Z Typers — India's #1 Live Typing Platform | Vinkal Prajapati" />
-  <meta property="og:description"
-    content="Compete in real-time typing challenges. Track your WPM, accuracy, and rank. India's most transparent typing competition platform by Vinkal Prajapati." />
-  <meta property="og:image" content="https://ztypers.vercel.app/og-image.png" />
+  <meta data-rh="true" property="og:url" content="https://ztypers.vercel.app/" />
+  <meta data-rh="true" property="og:title" content="Typing Practice, Live Competitions &amp; Performance Tracking | Z Typers" />
+  <meta data-rh="true" property="og:description"
+    content="Improve your typing speed and accuracy with Z Typers. Practice typing, participate in competitions, explore events, and track your performance." />
+  <meta data-rh="true" property="og:image" content="https://ztypers.vercel.app/typing-1440.webp" />
   <meta property="og:site_name" content="Z Typers" />
   <meta property="og:locale" content="en_IN" />
 
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:url" content="https://ztypers.vercel.app/" />
-  <meta name="twitter:title" content="Z Typers — Live Typing Competition by Vinkal Prajapati" />
-  <meta name="twitter:description"
-    content="India's most transparent live typing competition platform. Compete, practice, and improve your typing speed." />
-  <meta name="twitter:image" content="https://ztypers.vercel.app/og-image.png" />
+  <meta data-rh="true" name="twitter:title" content="Typing Practice, Live Competitions &amp; Performance Tracking | Z Typers" />
+  <meta data-rh="true" name="twitter:description"
+    content="Improve your typing speed and accuracy with Z Typers. Practice typing, participate in competitions, explore events, and track your performance." />
+  <meta data-rh="true" name="twitter:image" content="https://ztypers.vercel.app/typing-1440.webp" />
 
   <!-- Theme Color -->
   <meta name="theme-color" content="#2563eb" />
@@ -54,7 +58,7 @@
         "@type": "WebApplication",
         "name": "Z Typers",
         "url": "https://ztypers.vercel.app/",
-        "description": "India's most transparent live typing competition platform with real-time ranking, anti-cheat, and practice tools.",
+        "description": "Typing practice, live competition rankings and performance tracking.",
         "applicationCategory": "EducationalApplication",
         "operatingSystem": "Web",
         "author": {
@@ -73,7 +77,7 @@
         "@type": "Organization",
         "name": "Z Typers",
         "url": "https://ztypers.vercel.app/",
-        "logo": "https://ztypers.vercel.app/vite.svg",
+        "logo": "https://ztypers.vercel.app/icons/icon-512.png",
         "founder": {
           "@type": "Person",
           "name": "Vinkal Prajapati",
@@ -100,12 +104,13 @@
     ]
   </script>
 
-  <!-- Fonts (only weights actually used, non-blocking swap) -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600&display=swap"
-    rel="stylesheet">
+  <link rel="preload" href="/outfit.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" as="image" fetchpriority="high" imagesrcset="/typing-720.webp 720w, /typing-840.webp 840w, /typing-1440.webp 1440w" imagesizes="(max-width: 760px) 100vw, 56vw">
+  <style>
+    @font-face{font-family:Outfit;src:url('/outfit.woff2') format('woff2');font-weight:100 900;font-display:swap}
+    @font-face{font-family:Inter;src:url('/inter.woff2') format('woff2');font-weight:100 900;font-display:swap}
+  </style>
 </head>
 
 <body>

@@ -141,12 +141,6 @@ export default function FinanceManager() {
                 </div>
             )}
 
-            <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
-                <button onClick={() => navigate('/admin')} className="btn btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                    <FiArrowLeft /> Back to Dashboard
-                </button>
-            </div>
-
             <div className="page-header no-print" style={{ marginBottom: '24px' }}>
                 <h1 className="page-title"> Professional Finance, Payments & Reconciliation</h1>
                 <p className="page-subtitle">Authoritative payment logs, prize payout lifecycle, and automated reconciliation audit</p>

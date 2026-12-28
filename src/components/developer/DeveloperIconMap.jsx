@@ -1,0 +1,95 @@
+import {
+  FiAward,
+  FiBarChart2,
+  FiBookOpen,
+  FiBox,
+  FiBriefcase,
+  FiCode,
+  FiDatabase,
+  FiGitBranch,
+  FiGlobe,
+  FiHeart,
+  FiLayers,
+  FiLayout,
+  FiLock,
+  FiMail,
+  FiSend,
+  FiServer,
+  FiShield,
+  FiSmartphone,
+  FiTrendingUp,
+  FiUsers,
+  FiZap,
+} from 'react-icons/fi';
+import {
+  SiCss3,
+  SiFirebase,
+  SiGit,
+  SiGithub,
+  SiHashnode,
+  SiHtml5,
+  SiInstagram,
+  SiJavascript,
+  SiLinkedin,
+  SiNextdotjs,
+  SiNodedotjs,
+  SiReact,
+  SiTailwindcss,
+  SiTypescript,
+  SiVercel,
+  SiX,
+  SiYoutube,
+} from 'react-icons/si';
+
+const ICON_MAP = {
+  // Mission / general / project icons
+  rocket: { Icon: FiSend, color: '#2563eb' },
+  award: { Icon: FiAward, color: '#4f46e5' },
+  users: { Icon: FiUsers, color: '#0284c7' },
+  heart: { Icon: FiHeart, color: '#e11d48' },
+  zap: { Icon: FiZap, color: '#2563eb' },
+  book: { Icon: FiBookOpen, color: '#059669' },
+  chart: { Icon: FiBarChart2, color: '#d97706' },
+  trending: { Icon: FiTrendingUp, color: '#c026d3' },
+  box: { Icon: FiBox, color: '#0d9488' },
+  briefcase: { Icon: FiBriefcase, color: '#2563eb' },
+  code: { Icon: FiCode, color: '#2563eb' },
+  shield: { Icon: FiShield, color: '#059669' },
+  globe: { Icon: FiGlobe, color: '#2563eb' },
+  mail: { Icon: FiMail, color: '#2563eb' },
+
+  // Technology icons
+  react: { Icon: SiReact, color: '#06b6d4' },
+  nextjs: { Icon: SiNextdotjs, color: 'currentColor' },
+  typescript: { Icon: SiTypescript, color: '#3178c6' },
+  javascript: { Icon: SiJavascript, color: '#eab308' },
+  html: { Icon: SiHtml5, color: '#e34f26' },
+  css: { Icon: SiCss3, color: '#264de4' },
+  tailwind: { Icon: SiTailwindcss, color: '#06b6d4' },
+  nodejs: { Icon: SiNodedotjs, color: '#16a34a' },
+  firebase: { Icon: SiFirebase, color: '#f59e0b' },
+  firestore: { Icon: FiDatabase, color: '#f59e0b' },
+  auth: { Icon: FiLock, color: '#2563eb' },
+  database: { Icon: FiDatabase, color: '#0284c7' },
+  api: { Icon: FiServer, color: '#4f46e5' },
+  git: { Icon: SiGit, color: '#f05032' },
+  github: { Icon: SiGithub, color: 'currentColor' },
+  vercel: { Icon: SiVercel, color: 'currentColor' },
+  pwa: { Icon: FiSmartphone, color: '#7c3aed' },
+  layers: { Icon: FiLayers, color: '#2563eb' },
+  layout: { Icon: FiLayout, color: '#0d9488' },
+  branch: { Icon: FiGitBranch, color: '#f05032' },
+
+  // Social icons
+  linkedin: { Icon: SiLinkedin, color: '#0a66c2' },
+  youtube: { Icon: SiYoutube, color: '#ff0000' },
+  hashnode: { Icon: SiHashnode, color: '#2962ff' },
+  x: { Icon: SiX, color: 'currentColor' },
+  instagram: { Icon: SiInstagram, color: '#e4405f' },
+};
+
+export function DeveloperIcon({ name, size = 18, color, className }) {
+  const entry = ICON_MAP[String(name || '').toLowerCase()] || ICON_MAP.code;
+  const Icon = entry.Icon;
+  return <Icon size={size} style={{ color: color || entry.color }} className={className} aria-hidden="true" />;
+}

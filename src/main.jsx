@@ -6,8 +6,11 @@ import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { SuperAdminProvider } from './context/SuperAdminContext';
 import { GlobalSettingsProvider } from './context/GlobalSettingsContext';
+import { PWAProvider } from './context/PWAContext';
+import ErrorBoundary from './components/ErrorBoundary';
 import App from './App';
 import './index.css';
+import './styles/responsive.css';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
@@ -17,7 +20,11 @@ createRoot(document.getElementById('root')).render(
           <ThemeProvider>
             <SuperAdminProvider>
               <GlobalSettingsProvider>
-                <App />
+                <PWAProvider>
+                  <ErrorBoundary>
+                    <App />
+                  </ErrorBoundary>
+                </PWAProvider>
               </GlobalSettingsProvider>
             </SuperAdminProvider>
           </ThemeProvider>

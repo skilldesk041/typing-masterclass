@@ -1,0 +1,275 @@
+/* =====================================================================
+   Z Typers — System Health & Infrastructure Monitoring Center
+   Full-width, neutral, technical SaaS monitoring UI (Light & Dark)
+   ===================================================================== */
+
+.sh-root {
+  width: 100%;
+  color: var(--adm-text);
+}
+
+.sh-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.sh-title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--adm-text);
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+.sh-sub {
+  font-size: 12.5px;
+  color: var(--adm-text-secondary);
+  margin: 3px 0 0;
+}
+
+.sh-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 5px;
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  border-radius: 11px;
+  margin-bottom: 16px;
+  scrollbar-width: none;
+}
+
+.sh-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.sh-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--adm-text-secondary);
+  font-family: var(--font-primary);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.sh-tab:hover {
+  background: var(--adm-surface-alt);
+  color: var(--adm-text);
+}
+
+.sh-tab.active {
+  background: var(--adm-primary);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.sh-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.sh-kpi {
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  border-radius: 11px;
+  padding: 14px 16px;
+  box-shadow: var(--adm-shadow);
+  min-width: 0;
+}
+
+.sh-kpi-lbl {
+  font-size: 11.5px;
+  color: var(--adm-text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sh-kpi-val {
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 700;
+  color: var(--adm-text);
+  margin-top: 6px;
+}
+
+.sh-kpi-sub {
+  font-size: 11px;
+  color: var(--adm-text-secondary);
+  margin-top: 3px;
+}
+
+.sh-card {
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  border-radius: 11px;
+  padding: 18px;
+  box-shadow: var(--adm-shadow);
+  margin-bottom: 14px;
+  min-width: 0;
+}
+
+.sh-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--adm-text);
+  margin: 0 0 3px;
+}
+
+.sh-card-sub {
+  font-size: 12px;
+  color: var(--adm-text-secondary);
+  margin: 0 0 14px;
+}
+
+.sh-service-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.sh-service-card {
+  padding: 13px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--adm-border);
+  background: var(--adm-surface-alt);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sh-service-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sh-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sh-status.healthy {
+  background: rgba(22, 163, 74, 0.12);
+  color: var(--adm-success);
+}
+
+.sh-status.degraded {
+  background: rgba(217, 119, 6, 0.14);
+  color: var(--adm-warning);
+}
+
+.sh-status.unavailable {
+  background: rgba(220, 38, 38, 0.12);
+  color: var(--adm-error);
+}
+
+.sh-status.unknown {
+  background: rgba(100, 116, 139, 0.14);
+  color: var(--adm-text-secondary);
+}
+
+.sh-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.sh-note {
+  padding: 11px 14px;
+  border-radius: 9px;
+  border: 1px solid rgba(37, 99, 235, 0.22);
+  background: rgba(37, 99, 235, 0.06);
+  color: var(--adm-text);
+  font-size: 12px;
+  line-height: 1.5;
+  margin-bottom: 14px;
+}
+
+.sh-note code {
+  font-family: var(--font-mono);
+  font-size: 11.2px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--adm-surface-alt);
+  border: 1px solid var(--adm-border);
+}
+
+.sh-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.sh-kv {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--adm-border);
+  font-size: 12.2px;
+}
+
+.sh-kv:last-child {
+  border-bottom: none;
+}
+
+.sh-console-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--adm-primary);
+  text-decoration: none;
+}
+
+.sh-console-link:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 1100px) {
+  .sh-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sh-service-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .sh-kpi-grid,
+  .sh-service-grid,
+  .sh-two-col {
+    grid-template-columns: 1fr;
+  }
+}

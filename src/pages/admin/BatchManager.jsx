@@ -239,9 +239,6 @@ export default function BatchManager() {
             <div className="page-header" style={{ marginBottom: '24px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
                     <div>
-                        <button onClick={() => navigate('/admin')} className="btn btn-secondary btn-sm" style={{ marginBottom: '8px' }}>
-                            <FiArrowLeft /> Back to Admin
-                        </button>
                         <h1 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                             <FiUsers /> Batch Management
                         </h1>

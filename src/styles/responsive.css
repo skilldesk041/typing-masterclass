@@ -1,0 +1,348 @@
+/* =====================================================================
+   Z Typers — Global Responsive, Accessibility & Print Layer
+   Applies cleanly across 320px–3840px viewports, touch, zoom & print
+   ===================================================================== */
+
+/* 1. Safe media & flex/grid child shrinking (prevents layout blowout) */
+img,
+video,
+svg,
+canvas {
+  max-width: 100%;
+}
+
+img {
+  height: auto;
+}
+
+.grid-2 > *,
+.grid-3 > *,
+.grid-4 > *,
+.stats-grid > *,
+.form-row > * {
+  min-width: 0;
+}
+
+/* 2. Modern dynamic viewport height support */
+#root {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* 3. Typing area & hard-drill word wrapping (never overflows viewport) */
+.typing-area {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* 4. Scrollable tabs container */
+.tabs-container {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.tabs-container::-webkit-scrollbar {
+  display: none;
+}
+
+.tab-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 5. Visible accessible focus ring */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid rgba(37, 99, 235, 0.55);
+  outline-offset: 2px;
+}
+
+/* 6. Modal viewport safety (fits short screens & mobile keyboards) */
+.modal-overlay {
+  padding: 16px;
+}
+
+.modal,
+.modal-content {
+  max-height: 92vh;
+  max-height: 92dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 7. Reusable responsive table wrapper */
+.table-scroll,
+.responsive-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 8. Ultra-wide & QHD/4K balance */
+@media (min-width: 1600px) {
+  .page-container {
+    max-width: 1380px;
+  }
+}
+
+/* 9. Tablet landscape navbar safety (769px–1024px) */
+@media (max-width: 1024px) {
+  .navbar {
+    padding: 10px 16px;
+  }
+  .navbar-desktop {
+    display: none !important;
+  }
+  .navbar-mobile {
+    display: flex !important;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+/* 10. Small tablet & large phone (<= 640px) */
+@media (max-width: 640px) {
+  /* Prevent unwanted iOS Safari auto-zoom on < 16px inputs */
+  input.input,
+  select.input,
+  textarea.input,
+  .adm-search-input,
+  .apc-input,
+  .apc-select,
+  .apc-textarea {
+    font-size: 16px !important;
+  }
+
+  /* Comfortable touch targets */
+  .btn {
+    min-height: 40px;
+  }
+  .btn-sm {
+    min-height: 36px;
+  }
+
+  /* Fluid headings & timer */
+  .page-title {
+    font-size: clamp(20px, 5.5vw, 24px);
+    line-height: 1.2;
+  }
+  .page-subtitle {
+    font-size: 13.5px;
+  }
+  .timer {
+    font-size: clamp(32px, 9vw, 42px);
+  }
+  .typing-area {
+    font-size: 15.5px;
+    line-height: 1.95;
+    padding: 16px;
+    min-height: 160px;
+  }
+
+  /* Compact leaderboard rows that never clip */
+  .leaderboard-row {
+    grid-template-columns: 38px minmax(0, 1fr) 64px 64px;
+    gap: 8px;
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+  .leaderboard-row > :nth-child(5) {
+    display: none;
+  }
+  .leaderboard-rank {
+    font-size: 17px;
+  }
+
+  /* Modals fit cleanly with safe-area padding */
+  .modal-overlay {
+    padding: 10px;
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+    align-items: flex-end;
+  }
+  .modal,
+  .modal-content {
+    border-radius: 16px 16px 12px 12px;
+    max-height: 90dvh;
+  }
+  .modal-header,
+  .modal-body,
+  .modal-footer {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
+/* 11. Extra-small mobile (<= 420px) */
+@media (max-width: 420px) {
+  .page-container {
+    padding: 12px;
+  }
+  .grid-4 {
+    grid-template-columns: 1fr !important;
+  }
+  .live-stats {
+    gap: 8px;
+    padding: 10px 12px;
+    justify-content: space-between;
+  }
+  .live-stat-item {
+    min-width: 56px;
+  }
+  .live-stat-value {
+    font-size: 19px;
+  }
+}
+
+/* 12. Reduced motion preference (WCAG 2.2 AA) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 15. Download Page Hero Alignment (Desktop & Mobile) */
+.dl-hero {
+  padding: 28px 26px;
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.dl-hero-main {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex: 1;
+  min-width: 0;
+}
+
+.dl-hero-icon {
+  width: 72px;
+  height: 72px;
+  border-radius: 18px;
+  flex-shrink: 0;
+  box-shadow: 0 8px 22px rgba(37, 99, 235, 0.28);
+}
+
+.dl-hero-info {
+  min-width: 0;
+}
+
+.dl-hero-badges {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.dl-hero-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 220px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  .dl-hero {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 24px 18px;
+    gap: 18px;
+  }
+  .dl-hero-main {
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+  }
+  .dl-hero-icon {
+    width: 78px;
+    height: 78px;
+  }
+  .dl-hero-badges {
+    justify-content: center;
+  }
+  .dl-hero-actions {
+    width: 100%;
+  }
+}
+
+/* 14. Smooth Professional Animated Navbar & Topbar Icons */
+.navbar .nav-link svg,
+.adm-topnav-link svg,
+.theme-toggle svg,
+.adm-icon-btn svg,
+.adm-mobile-menu-btn svg {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s ease;
+  will-change: transform;
+}
+
+.navbar .nav-link:hover svg,
+.adm-topnav-link:hover svg {
+  transform: translateY(-2px) scale(1.12);
+  color: var(--accent-primary, #2563eb);
+}
+
+.navbar .nav-link.active svg,
+.adm-topnav-link.active svg {
+  transform: scale(1.06);
+}
+
+.theme-toggle:hover svg,
+.adm-icon-btn[aria-label*="theme"]:hover svg,
+.adm-icon-btn[aria-label*="Theme"]:hover svg {
+  transform: rotate(22deg) scale(1.12);
+}
+
+.adm-icon-btn[aria-label="Notifications"]:hover svg {
+  animation: ztBellRing 0.55s ease;
+}
+
+.adm-mobile-menu-btn:hover svg,
+.navbar-mobile .btn-icon:hover svg {
+  transform: scale(1.1);
+}
+
+@keyframes ztBellRing {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(14deg); }
+  45% { transform: rotate(-12deg); }
+  70% { transform: rotate(7deg); }
+  85% { transform: rotate(-4deg); }
+}
+
+/* 13. Dedicated print stylesheet (preserves certificates & reports) */
+@media print {
+  .navbar,
+  .adm-sidebar,
+  .adm-topbar,
+  .adm-mobile-overlay,
+  .no-print {
+    display: none !important;
+  }
+  .adm-main {
+    margin-left: 0 !important;
+  }
+  .adm-content,
+  .page-container {
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}

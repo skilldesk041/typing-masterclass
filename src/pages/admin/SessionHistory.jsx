@@ -54,10 +54,6 @@ export default function SessionHistory() {
 
     return (
         <div className="page-container fade-in">
-            <button onClick={() => navigate('/admin')} className="btn btn-secondary" style={{ marginBottom: '24px' }}>
-                <FiArrowLeft /> Back to Dashboard
-            </button>
-
             <div className="page-header">
                 <h1 className="page-title"> Session History</h1>
                 <p className="page-subtitle">Track which students logged in, when, and from where</p>

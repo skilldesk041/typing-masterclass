@@ -3,7 +3,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useStudentAuth } from '../context/StudentAuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { FiHome, FiAward, FiBarChart2, FiLogOut, FiSettings, FiType, FiRadio, FiSun, FiMoon, FiLogIn, FiMenu, FiX, FiUsers, FiPlay, FiUserPlus, FiPackage, FiClipboard, FiClock, FiActivity, FiCalendar, FiUser, FiFileText, FiShield, FiZap } from 'react-icons/fi';
+import { FiHome, FiAward, FiBarChart2, FiLogOut, FiSettings, FiType, FiRadio, FiSun, FiMoon, FiMenu, FiX, FiUsers, FiPlay, FiUserPlus, FiPackage, FiClipboard, FiActivity, FiCalendar, FiUser, FiFileText, FiShield } from 'react-icons/fi';
 
 export default function Navbar() {
     const { user, isAdmin, logout } = useAuth();
@@ -32,6 +32,17 @@ export default function Navbar() {
         { to: '/enroll', icon: <FiUserPlus size={15} />, label: 'Enroll Now' },
     ];
 
+    const account = !user && !student ? <>
+        <NavLink className="zt-auth zt-login" to="/login" onClick={closeSidebar}>Login</NavLink>
+        <NavLink className="zt-auth" to="/enroll" onClick={closeSidebar}>Sign Up</NavLink>
+    </> : <details style={{position:'relative'}}>
+        <summary style={{cursor:'pointer'}}>Account</summary>
+        <div style={{position:'absolute',right:0,background:'var(--bg-secondary)',padding:16,borderRadius:12,zIndex:4}}>
+          <NavLink onClick={closeSidebar} to={student?'/student/profile':'/profile'}>Profile</NavLink><br/>
+          <NavLink onClick={closeSidebar} to={student?'/student/dashboard':isAdmin()?'/admin':'/profile'}>Dashboard</NavLink>
+        </div>
+    </details>;
+
     const adminLinks = [
         { to: '/admin', icon: <FiSettings size={18} />, label: 'Dashboard' },
         { to: '/admin/students', icon: <FiUsers size={18} />, label: 'Students' },
@@ -48,48 +59,38 @@ export default function Navbar() {
         { to: '/admin/session-history', icon: <FiActivity size={18} />, label: 'Sessions' },
         { to: '/admin/profile', icon: <FiUser size={18} />, label: 'Profile' },
     ];
-    const adminMode = user && isAdmin();
+
 
     return (
         <>
             <nav className="navbar">
                 <NavLink to="/" className="navbar-brand" onClick={closeSidebar}>
-                    <span style={{
-                        width: '30px', height: '30px', borderRadius: '8px',
-                        background: 'var(--accent-primary)', color: '#fff',
-                        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                    }}>
-                        <FiZap size={16} />
-                    </span>
+                    <img
+                        src="/brand.webp"
+                        alt=""
+                        style={{
+                            width: '30px',
+                            height: '30px',
+                            borderRadius: '8px',
+                            objectFit: 'cover',
+                            flexShrink: 0,
+                        }}
+                    />
                     <span className="navbar-logo">Z Typers</span>
                 </NavLink>
 
                 {/* Desktop Links */}
                 <div className="navbar-links navbar-desktop">
-                    {links.filter(l => !(l.to === '/enroll' && adminMode)).map(l => (
+                    {links.filter(l => l.to !== '/enroll').map(l => (
                         <NavLink key={l.to} to={l.to} end={l.end} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-                            style={l.to === '/enroll' ? { background: 'var(--accent-primary)', color: '#fff', borderRadius: '8px', padding: '0 14px', marginLeft: '4px', fontWeight: 500, fontSize: '13px', height: '36px' } : undefined}>
+                            >
                             {l.icon}
                             <span className="nav-text">{l.label}</span>
                         </NavLink>
                     ))}
 
-                    {student && (
-                        <NavLink to="/student/dashboard" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-                            style={{ background: 'rgba(37,99,235,0.1)', color: 'var(--accent-primary)', borderRadius: 'var(--radius-full)', padding: '6px 14px', fontWeight: 500, fontSize: '12px' }}>
-                            <FiUser size={15} />
-                            <span className="nav-text">Portal ({student.name?.split(' ')[0]})</span>
-                        </NavLink>
-                    )}
-
-                    {user && isAdmin() && (
-                        <NavLink to="/admin" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-                            style={{ borderLeft: '1px solid var(--bg-glass-border)', borderRadius: '0 8px 8px 0', marginLeft: '6px', paddingLeft: '14px' }}>
-                            <FiSettings size={15} />
-                            <span className="nav-text">Admin</span>
-                        </NavLink>
-                    )}
-
+                    <NavLink className="nav-link" to="/download">Download</NavLink>
+                    {account}
                     <button type="button" onClick={toggleTheme} className="theme-toggle" title={isDark ? 'Light Mode' : 'Dark Mode'} aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}>
                         {isDark ? <FiSun size={17} /> : <FiMoon size={17} />}
                     </button>
@@ -118,16 +119,20 @@ export default function Navbar() {
             )}
 
             {/* Mobile Sidebar */}
-            <div className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
+            <div inert={!sidebarOpen} className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
                 <div className="sidebar-header">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <span style={{
-                            width: '28px', height: '28px', borderRadius: '8px',
-                            background: 'var(--accent-primary)', color: '#fff',
-                            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                        }}>
-                            <FiZap size={15} />
-                        </span>
+                        <img
+                            src="/brand.webp"
+                            alt=""
+                            style={{
+                                width: '28px',
+                                height: '28px',
+                                borderRadius: '8px',
+                                objectFit: 'cover',
+                                flexShrink: 0,
+                            }}
+                        />
                         <span className="navbar-logo">Z Typers</span>
                     </div>
                     <button type="button" onClick={closeSidebar} className="btn-icon" aria-label="Close navigation menu" style={{ border: 'none' }}>
@@ -136,10 +141,10 @@ export default function Navbar() {
                 </div>
 
                 <div className="sidebar-content">
-                    {links.filter(l => !(l.to === '/enroll' && adminMode)).map(l => (
+                    {links.filter(l => l.to !== '/enroll').map(l => (
                         <NavLink key={l.to} to={l.to} end={l.end} onClick={closeSidebar}
                             className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
-                            style={l.to === '/enroll' ? { background: 'var(--accent-primary)', color: '#fff', borderRadius: 'var(--radius-md)', fontWeight: 500 } : undefined}>
+                            >
                             {l.icon}
                             <span>{l.label}</span>
                         </NavLink>
@@ -160,7 +165,13 @@ export default function Navbar() {
                     )}
 
                     <div className="sidebar-divider" />
-                    <NavLink to="/about" onClick={closeSidebar}
+                    <NavLink to="/download" onClick={closeSidebar}
+                        className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
+                        <FiPlay size={18} />
+                        <span>Download App</span>
+                    </NavLink>
+                    {account}
+                    <NavLink to="/about-developer" onClick={closeSidebar}
                         className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
                         <FiUsers size={18} />
                         <span>About Developer</span>

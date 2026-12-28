@@ -4,11 +4,13 @@ import { collection, addDoc, onSnapshot, query, where } from 'firebase/firestore
 import { db } from '../../lib/firebase';
 import { useAuth } from '../../context/AuthContext';
 import { getParagraphForDuration } from '../../constants/theme';
-import { FiSave, FiArrowLeft, FiClock, FiDollarSign, FiFileText, FiType, FiDelete, FiUsers, FiFilter } from 'react-icons/fi';
+import { AUDIT_ACTIONS, AUDIT_CATEGORIES, AUDIT_SEVERITY } from '../../lib/auditLogger';
+import { logAdminAction } from '../../lib/logAdminAction';
+import { FiSave, FiClock, FiCreditCard, FiDollarSign, FiFileText, FiType, FiDelete, FiFilter } from 'react-icons/fi';
 
 export default function CreateCompetition() {
     const navigate = useNavigate();
-    const { userData } = useAuth();
+    const { user, userData } = useAuth();
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [form, setForm] = useState({
@@ -84,8 +86,17 @@ export default function CreateCompetition() {
                 targetStudents: targetMode === 'students' ? selectedStudents : [],
             };
             const docRef = await addDoc(collection(db, 'competitions'), compData);
-            console.log('Competition created with ID:', docRef.id);
-            navigate('/admin');
+            await logAdminAction({
+                user,
+                userData,
+                action: AUDIT_ACTIONS.COMPETITION_CREATED,
+                category: AUDIT_CATEGORIES.COMPETITION,
+                targetType: 'competition',
+                targetId: docRef.id,
+                severity: AUDIT_SEVERITY.LOW,
+                metadata: { title: compData.title, duration: compData.duration, prize: compData.prize },
+            });
+            navigate('/admin/competitions');
         } catch (err) {
             console.error('Error creating competition:', err);
             if (err.code === 'permission-denied') {
@@ -103,43 +114,36 @@ export default function CreateCompetition() {
 
     return (
         <div className="page-container fade-in" style={{ maxWidth: '960px', margin: '0 auto' }}>
-            <button onClick={() => navigate('/admin')} className="btn btn-secondary" style={{
-                marginBottom: '24px', background: '#ffffff', border: '1.5px solid #cbd5e1',
-                color: '#334155', borderRadius: '12px', padding: '10px 18px', fontWeight: 600
-            }}>
-                <FiArrowLeft /> Back to Dashboard
-            </button>
-
             <div style={{
-                background: '#ffffff',
-                border: '1px solid #e2e8f0',
-                borderRadius: '24px',
-                boxShadow: '0 20px 40px -15px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(15, 23, 42, 0.04)',
+                background: 'var(--bg-secondary)',
+                border: '1px solid var(--bg-glass-border)',
+                borderRadius: '16px',
+                boxShadow: 'var(--shadow-sm)',
                 overflow: 'hidden',
             }}>
                 {/* Header */}
                 <div style={{
-                    padding: '24px 32px',
-                    borderBottom: '1px solid #f1f5f9',
-                    background: '#ffffff',
+                    padding: '22px 28px',
+                    borderBottom: '1px solid var(--bg-glass-border)',
+                    background: 'var(--bg-secondary)',
                     display: 'flex', alignItems: 'center', gap: '16px',
                 }}>
                     <div style={{
                         width: '46px', height: '46px', borderRadius: '14px',
-                        background: 'linear-gradient(135deg, rgba(37, 99, 235, 0.1) 0%, rgba(79, 70, 229, 0.15) 100%)',
-                        border: '1px solid rgba(79, 70, 229, 0.2)',
+                        background: 'rgba(37, 99, 235, 0.12)',
+                        border: '1px solid rgba(37, 99, 235, 0.2)',
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        color: '#2563eb', flexShrink: 0,
+                        color: 'var(--accent-primary)', flexShrink: 0,
                     }}>
-                        <FiClock size={24} />
+                        <FiClock size={22} />
                     </div>
                     <div>
                         <h1 style={{
-                            fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '22px',
-                            color: '#0f172a', margin: 0, letterSpacing: '-0.02em',
-                        }}> Create Competition Challenge
+                            fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '21px',
+                            color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.02em',
+                        }}> Host New Competition Match
                         </h1>
-                        <p style={{ fontSize: '13.5px', color: '#64748b', margin: '3px 0 0 0', fontWeight: 500 }}> Set up a new typing challenge — when you start it, all students will compete simultaneously
+                        <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: '3px 0 0 0' }}> Set up a new typing challenge — start it anytime from Competitions
                         </p>
                     </div>
                 </div>
@@ -156,9 +160,9 @@ export default function CreateCompetition() {
                 )}
 
                 <form onSubmit={handleSubmit} style={{
-                    padding: '32px',
-                    display: 'flex', flexDirection: 'column', gap: '22px',
-                    background: '#ffffff',
+                    padding: '26px 28px',
+                    display: 'flex', flexDirection: 'column', gap: '20px',
+                    background: 'var(--bg-secondary)',
                 }}>
                     {/* Title */}
                     <div>
@@ -406,19 +410,12 @@ export default function CreateCompetition() {
                     </div>
 
                     {/* Actions */}
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '10px', paddingTop: '18px', borderTop: '1px solid #f1f5f9' }}>
-                        <button type="button" onClick={() => navigate('/admin')} className="btn btn-secondary" style={{
-                            height: '46px', padding: '0 24px', borderRadius: '12px', background: '#ffffff',
-                            border: '1.5px solid #cbd5e1', color: '#334155', fontWeight: 600
-                        }}> Cancel
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '10px', paddingTop: '18px', borderTop: '1px solid var(--bg-glass-border)' }}>
+                        <button type="button" onClick={() => navigate('/admin/competitions')} className="btn btn-secondary">
+                            Cancel
                         </button>
-                        <button type="submit" disabled={loading} style={{
-                            height: '46px', padding: '0 28px', borderRadius: '12px',
-                            background: 'linear-gradient(135deg, #2563eb 0%, #4f46e5 100%)',
-                            color: '#ffffff', fontSize: '15px', fontWeight: 500,
-                            border: 'none', cursor: loading ? 'not-allowed' : 'pointer',
-                            display: 'inline-flex', alignItems: 'center', gap: '8px',
-                            boxShadow: '0 4px 14px rgba(37, 99, 235, 0.35)',
+                        <button type="submit" disabled={loading} className="btn btn-primary" style={{
+                            height: '44px', padding: '0 26px', borderRadius: '10px', fontSize: '14px',
                         }}>
                             {loading ? 'Creating...' : <><FiSave /> Create Competition</>}
                         </button>

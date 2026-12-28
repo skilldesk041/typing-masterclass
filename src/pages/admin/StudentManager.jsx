@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { confirmDialog } from '../../components/ConfirmDialog';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { collection, deleteDoc, doc, onSnapshot, updateDoc, addDoc, writeBatch } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { useAuth } from '../../context/AuthContext';
@@ -56,6 +56,7 @@ function saveStudent(ref, data, editing = false) {
 
 export default function StudentManager() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { userData } = useAuth();
   const csvInputRef = useRef(null);
 
@@ -87,6 +88,43 @@ export default function StudentManager() {
   const [importFile, setImportFile] = useState(null);
   const [importing, setImporting] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  // Derive modal open state directly from URL ?action=add|import so clicking sidebar works even when already on /admin/students
+  const urlAction = searchParams.get('action');
+  const isAddModalOpen = showAddModal || urlAction === 'add';
+  const isImportModalOpen = showImportModal || urlAction === 'import';
+
+  const clearActionParam = () => {
+    if (searchParams.has('action')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('action');
+      setSearchParams(next, { replace: true });
+    }
+  };
+
+  const closeAddModal = () => {
+    setShowAddModal(false);
+    setEditingStudent(null);
+    clearActionParam();
+  };
+
+  const closeImportModal = () => {
+    setShowImportModal(false);
+    clearActionParam();
+  };
+
+  // Support deep link ?view=<studentDocId> from Topbar Quick View "Show More" button
+  useEffect(() => {
+    const viewId = searchParams.get('view');
+    if (!viewId || students.length === 0) return;
+    const found = students.find(s => s.id === viewId || s.studentId === viewId);
+    if (found) {
+      setViewingStudent(found);
+      const next = new URLSearchParams(searchParams);
+      next.delete('view');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams, students]);
 
   // Add / Edit Form State (no hardcoded batch fallbacks)
   const [formState, setFormState] = useState({
@@ -239,8 +277,7 @@ export default function StudentManager() {
         notify(`Created ${studentData.name} (ID: ${normalizedId}).`);
       }
 
-      setShowAddModal(false);
-      setEditingStudent(null);
+      closeAddModal();
     } catch (err) {
       notify('Error saving student: ' + err.message, true);
     }
@@ -429,7 +466,7 @@ export default function StudentManager() {
         importedCount++;
       }
 
-      setShowImportModal(false);
+      closeImportModal();
       setImportFile(null);
       if (csvInputRef.current) csvInputRef.current.value = '';
       const skipNote = skippedDuplicates > 0 ? ` Skipped ${skippedDuplicates} duplicate(s).` : '';
@@ -1068,17 +1105,17 @@ export default function StudentManager() {
       `}</style>
 
       {/* ADD / EDIT MODAL */}
-      {showAddModal && (
+      {isAddModalOpen && (
         <div
           style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(15,23,42,0.62)', backdropFilter: 'blur(4px)', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px' }}
-          onClick={() => setShowAddModal(false)}
+          onClick={closeAddModal}
         >
           <div onClick={e => e.stopPropagation()} style={{ maxWidth: '540px', width: '100%', maxHeight: '90vh', overflowY: 'auto', ...cardStyle, padding: 0, boxShadow: 'var(--shadow-lg)' }}>
             <div style={{ padding: '18px 22px', borderBottom: '1px solid var(--bg-glass-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h3 style={{ fontSize: '17px', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
                 {editingStudent ? 'Edit Student' : 'Add New Student'}
               </h3>
-              <button type="button" onClick={() => setShowAddModal(false)} className="btn btn-secondary btn-sm" style={{ padding: '6px' }}><FiX size={15} /></button>
+              <button type="button" onClick={closeAddModal} className="btn btn-secondary btn-sm" style={{ padding: '6px' }}><FiX size={15} /></button>
             </div>
             <form onSubmit={handleSaveStudent} style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
@@ -1133,7 +1170,7 @@ export default function StudentManager() {
                 <input type="password" required={!editingStudent} value={formState.password} onChange={e => setFormState({ ...formState, password: e.target.value })} placeholder="Password for student login" style={inputStyle} />
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', paddingTop: '12px', borderTop: '1px solid var(--bg-glass-border)' }}>
-                <button type="button" onClick={() => setShowAddModal(false)} className="btn btn-secondary">Cancel</button>
+                <button type="button" onClick={closeAddModal} className="btn btn-secondary">Cancel</button>
                 <button type="submit" disabled={saving} className="btn btn-primary">{saving ? 'Saving...' : editingStudent ? 'Update Student' : 'Create Student'}</button>
               </div>
             </form>
@@ -1188,15 +1225,15 @@ export default function StudentManager() {
       )}
 
       {/* REAL CSV IMPORT MODAL */}
-      {showImportModal && (
+      {isImportModalOpen && (
         <div
           style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(15,23,42,0.62)', backdropFilter: 'blur(4px)', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px' }}
-          onClick={() => !importing && setShowImportModal(false)}
+          onClick={() => !importing && closeImportModal()}
         >
           <div onClick={e => e.stopPropagation()} style={{ maxWidth: '460px', width: '100%', ...cardStyle, padding: '22px', boxShadow: 'var(--shadow-lg)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
               <h3 style={{ fontSize: '17px', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>Import Students CSV</h3>
-              <button type="button" onClick={() => setShowImportModal(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}><FiX size={17} /></button>
+              <button type="button" onClick={closeImportModal} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}><FiX size={17} /></button>
             </div>
             <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: '0 0 14px', lineHeight: 1.5 }}> Upload a UTF-8 CSV with columns: <strong>Name, Email, Phone, EnrollmentID, Batch, Competition, Password</strong>. If Password is empty, default is <code>Student@123</code>.
             </p>

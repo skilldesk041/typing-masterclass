@@ -192,11 +192,7 @@ export default function CompetitionReports() {
     return (
         <div className="page-container fade-in" style={{ maxWidth: '1140px', padding: '28px 20px 64px' }}>
             {/* Action Bar */}
-            <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '12px' }}>
-                <button type="button" onClick={() => navigate('/admin')} className="btn btn-secondary btn-sm" style={{ height: '38px' }}>
-                    <FiArrowLeft size={14} /> Back to Dashboard
-                </button>
-
+            <div className="no-print" style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '12px' }}>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                     <button type="button" onClick={handleExportCSV} disabled={participants.length === 0} className="btn btn-secondary btn-sm" style={{ height: '38px' }}>
                         <FiDownload size={14} /> Export CSV

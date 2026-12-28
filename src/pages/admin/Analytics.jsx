@@ -384,11 +384,7 @@ export default function Analytics() {
 
     return (
         <div className="page-container fade-in" style={{ maxWidth: '1280px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
-                <button onClick={() => navigate('/admin')} className="btn btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                    <FiArrowLeft /> Back to Dashboard
-                </button>
-
+            <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
                 {/* Date Range Filter Bar */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'var(--bg-secondary)', padding: '4px 8px', borderRadius: 'var(--radius-full)', border: '1px solid var(--bg-glass-border)' }}>
                     <FiCalendar style={{ color: 'var(--text-muted)', fontSize: '13px', marginLeft: '4px' }} />

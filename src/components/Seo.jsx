@@ -5,7 +5,7 @@ export default function Seo({
     description,
     keywords,
     canonicalUrl,
-    ogImage = "https://ztypers.vercel.app/og-image.png",
+    ogImage = "https://ztypers.vercel.app/typing-1440.webp",
     schema
 }) {
     const defaultTitle = "Z Typers — India's Best Live Typing Platform | Built by Vinkal Prajapati";
