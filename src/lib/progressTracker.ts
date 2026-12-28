@@ -2,15 +2,26 @@ export interface TestRecord {
   id: string;
   type: 'test' | 'lesson' | 'game' | 'drill' | 'exam';
   wpm: number;
+  grossWpm?: number;
+  netWpm?: number;
   cpm?: number;
+  kpm?: number;
   accuracy: number;
   errors?: number;
+  matraErrors?: number;
+  correctEntries?: number;
+  incorrectEntries?: number;
+  missingEntries?: number;
+  extraEntries?: number;
   timeSpent?: number;
   duration?: number;
   timestamp: number;
   title?: string;
   testType?: string;
   testName?: string;
+  language?: 'en' | 'hi';
+  layout?: string;
+  encoding?: string;
 }
 
 export interface ProgressData {
@@ -128,4 +139,30 @@ export const getAverageAccuracy = (): number => {
 export const getRecentTests = (limit: number = 10): TestRecord[] => {
   const progress = getProgressData();
   return progress.tests.slice(-limit).reverse();
+};
+
+export const getTestsByLanguage = (language: 'en' | 'hi', layout?: string): TestRecord[] => {
+  const progress = getProgressData();
+  return progress.tests.filter((t) => {
+    const recLang = t.language || 'en';
+    if (recLang !== language) return false;
+    if (layout && t.layout && t.layout !== layout) return false;
+    return true;
+  });
+};
+
+export const getLanguageStats = (language: 'en' | 'hi', layout?: string) => {
+  const tests = getTestsByLanguage(language, layout);
+  if (tests.length === 0) {
+    return { count: 0, avgWpm: 0, bestWpm: 0, avgAccuracy: 0, bestAccuracy: 0 };
+  }
+  const sumWpm = tests.reduce((a, t) => a + t.wpm, 0);
+  const sumAcc = tests.reduce((a, t) => a + t.accuracy, 0);
+  return {
+    count: tests.length,
+    avgWpm: Math.round(sumWpm / tests.length),
+    bestWpm: Math.max(...tests.map((t) => t.wpm)),
+    avgAccuracy: Math.round(sumAcc / tests.length),
+    bestAccuracy: Math.max(...tests.map((t) => t.accuracy)),
+  };
 };

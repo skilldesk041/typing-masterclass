@@ -11,6 +11,8 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useFont } from "@/contexts/FontContext";
+import { getFontCssFamily, segmentGraphemes, evaluateHindiInput, useHindiTypingInput } from "@/lib/hindi";
 import { trackMissedKeys } from "@/lib/missedKeysTracker";
 import { saveTestRecord } from "@/lib/progressTracker";
 import { useTypingSettings, getCaretClassName, getHighlightClassName } from "@/hooks/useTypingSettings";
@@ -213,6 +215,8 @@ const TIME_OPTIONS = [
 
 const FastTrack = () => {
   const { isHindi } = useLanguage();
+  const { hindiConfig } = useFont();
+  const hindiFontFamily = getFontCssFamily(hindiConfig.fontId);
   const typingSettings = useTypingSettings();
   const [text, setText] = useState("");
   const [userInput, setUserInput] = useState("");
@@ -240,25 +244,37 @@ const FastTrack = () => {
   const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>('easy');
   const wpmTrackingRef = useRef<WpmDataPoint[]>([]);
 
-  const generateParagraph = useCallback((wordCount: number = 150) => {
-    // Generate much longer text for extended typing
-    if (Math.random() < 0.3) {
-      const sentences = isHindi ? hindiSentences : englishSentences;
-      const numSentences = Math.min(sentences.length, Math.floor(Math.random() * 10) + 8);
-      const shuffled = [...sentences].sort(() => Math.random() - 0.5);
-      return shuffled.slice(0, numSentences).join(' ');
-    }
+  const getTargetWordCount = useCallback((seconds: number | null) => {
+    // Scale content at 100 words per minute so a 100 WPM typist finishes right on time
+    if (seconds === null) return 100;
+    return Math.max(20, Math.ceil((seconds / 60) * 100));
+  }, []);
+
+  const generateParagraph = useCallback((wordCount: number = 100) => {
     const words = isHindi ? hindiWords : englishWords;
     const pool = [...words.easy, ...(difficulty !== 'easy' ? words.medium : []), ...(difficulty === 'hard' ? words.hard : [])];
     const result: string[] = [];
+    if (wordCount >= 40 && Math.random() < 0.35) {
+      const sentences = isHindi ? hindiSentences : englishSentences;
+      const shuffled = [...sentences].sort(() => Math.random() - 0.5);
+      let sIdx = 0;
+      while (result.length < wordCount && sIdx < shuffled.length * 3) {
+        const parts = shuffled[sIdx % shuffled.length].split(/\s+/).filter(Boolean);
+        result.push(...parts);
+        sIdx++;
+      }
+      return result.slice(0, wordCount).join(' ');
+    }
     for (let i = 0; i < wordCount; i++) {
       result.push(pool[Math.floor(Math.random() * pool.length)]);
     }
     return result.join(' ');
   }, [isHindi, difficulty]);
 
-  const startNewTest = useCallback(() => {
-    setText(generateParagraph(150));
+  const startNewTest = useCallback((overrideTimer?: number | null) => {
+    const activeTimer = overrideTimer !== undefined ? overrideTimer : timerMode;
+    const wc = getTargetWordCount(activeTimer);
+    setText(generateParagraph(wc));
     setUserInput("");
     setStartTime(null);
     setIsActive(false);
@@ -266,9 +282,9 @@ const FastTrack = () => {
     wpmTrackingRef.current = [];
     setWpmHistory([]);
     setStats({ wpm: 0, cpm: 0, accuracy: 100, errors: 0, timeSpent: 0 });
-    setTimeRemaining(timerMode);
+    setTimeRemaining(activeTimer);
     setTimeout(() => inputRef.current?.focus(), 50);
-  }, [generateParagraph, timerMode]);
+  }, [generateParagraph, getTargetWordCount, timerMode]);
 
   useEffect(() => {
     startNewTest();
@@ -428,19 +444,32 @@ const FastTrack = () => {
 
   const handleSetTimer = (seconds: number | null) => {
     setTimerMode(seconds);
-    setTimeRemaining(seconds);
     setShowCustomInput(false);
-    // Restart test with new timer
-    setText(generateParagraph(150));
-    setUserInput("");
-    setStartTime(null);
-    setIsActive(false);
-    setShowResult(false);
-    wpmTrackingRef.current = [];
-    setWpmHistory([]);
-    setStats({ wpm: 0, cpm: 0, accuracy: 100, errors: 0, timeSpent: 0 });
-    setTimeout(() => inputRef.current?.focus(), 50);
+    startNewTest(seconds);
   };
+
+  const hindiEngine = useHindiTypingInput({
+    enabled: isHindi && !showResult,
+    layoutId: hindiConfig.layout,
+    value: userInput,
+    onChange: (nextVal) => {
+      if (!backspaceEnabled && nextVal.length < userInput.length) return;
+      if (nextVal.length > 0 && !startTime) {
+        setStartTime(Date.now());
+        setIsActive(true);
+      }
+      if (nextVal.length <= text.length) {
+        setUserInput(nextVal);
+      }
+      if (nextVal.length === text.length && timerMode === null && text.length > 0) {
+        finishTest();
+      }
+    },
+    maxLength: text.length,
+    disableBackspace: !backspaceEnabled,
+    stopOnError: typingSettings.stopOnError,
+    targetText: text,
+  });
 
   const handleCustomTimeSubmit = () => {
     const val = parseInt(customTime);
@@ -472,8 +501,8 @@ const FastTrack = () => {
       <SEO title="Fast Track Mode — Quick Typing Speed Builder" description="Fast Track typing mode with custom timer and instant restart shortcuts." keywords="fast track typing, quick typing speed" breadcrumbs={[{name:"Home",path:"/"},{name:"Fast Track",path:"/fast-track"}]} />
       <Navbar />
       <AdLayout>
-      <main className="container mx-auto px-4 py-8 flex-1 overflow-hidden">
-        <div className="max-w-4xl mx-auto overflow-hidden">
+      <main className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 flex-1">
+        <div className="max-w-6xl mx-auto w-full">
           {/* Header */}
           <div className="text-center mb-4">
             <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-2 flex items-center justify-center gap-2">
@@ -642,50 +671,93 @@ const FastTrack = () => {
           </div>
 
           {/* Typing Area */}
-          <Card 
-            className="p-8 mb-4 bg-card cursor-text overflow-hidden max-w-full"
+          <Card
+            className="relative p-6 sm:p-8 md:p-10 mb-5 bg-card cursor-text w-full shadow-sm border-border"
             onClick={() => inputRef.current?.focus()}
           >
-            <div 
+            <div
               ref={textDisplayRef}
-              className="text-2xl md:text-3xl leading-relaxed font-mono select-none mb-8 tracking-wide max-h-[300px] overflow-y-auto overflow-x-hidden whitespace-pre-wrap"
-              style={{ wordSpacing: '0.3em', overflowWrap: 'break-word', wordBreak: 'normal' }}
+              className={`text-2xl sm:text-3xl select-none min-h-[260px] max-h-[420px] overflow-y-auto overflow-x-hidden whitespace-pre-wrap pr-3 ${isHindi ? "" : "font-mono tracking-wide"}`}
+              style={{
+                fontFamily: isHindi ? hindiFontFamily : undefined,
+                lineHeight: isHindi ? 2.0 : 1.85,
+                wordSpacing: isHindi ? "0.1em" : "0.2em",
+                overflowWrap: "break-word",
+                wordBreak: "normal",
+              }}
             >
-              {text.split("").map((char, index) => (
-                <span 
-                  key={index}
-                  data-index={index}
-                  className={`${getCharacterClass(index)} ${getCaretClass(index)}`}
-                >
-                  {char}
-                </span>
-              ))}
+              {isHindi
+                ? (() => {
+                    const targetG = segmentGraphemes(text);
+                    const typedG = segmentGraphemes(userInput);
+                    return targetG.map((g, index) => {
+                      let cls = "text-muted-foreground/70";
+                      if (index < typedG.length) {
+                        cls =
+                          typedG[index] === g
+                            ? "text-foreground"
+                            : "text-destructive bg-destructive/15 rounded-sm";
+                      } else if (index === typedG.length) {
+                        cls = "text-foreground border-l-2 border-primary -ml-[2px] pl-0";
+                      }
+                      return (
+                        <span key={index} data-index={index} className={cls}>
+                          {g}
+                        </span>
+                      );
+                    });
+                  })()
+                : text.split("").map((char, index) => (
+                    <span
+                      key={index}
+                      data-index={index}
+                      className={`${getCharacterClass(index)} ${
+                        index === currentIndex
+                          ? "relative after:content-[''] after:absolute after:left-0 after:top-[10%] after:h-[80%] after:w-[2px] after:bg-primary"
+                          : ""
+                      }`}
+                    >
+                      {char}
+                    </span>
+                  ))}
             </div>
-            
+
             <textarea
               ref={inputRef}
               value={userInput}
-              onChange={handleInputChange}
-              onKeyDown={handleKeyDown}
-              className="absolute opacity-0 h-0 w-0 overflow-hidden"
-              style={{ pointerEvents: 'auto' }}
+              onChange={isHindi ? hindiEngine.handleChange : handleInputChange}
+              onKeyDown={(e) => {
+                if (e.key === "Tab") {
+                  e.preventDefault();
+                  startNewTest();
+                  return;
+                }
+                if (isHindi) {
+                  hindiEngine.handleKeyDown(e);
+                  return;
+                }
+                handleKeyDown(e);
+              }}
+              className="absolute inset-0 opacity-0 h-full w-full resize-none cursor-text"
               autoFocus
               spellCheck={false}
             />
 
             {!isActive && userInput.length === 0 && (
-              <div 
-                className="text-center text-muted-foreground cursor-pointer py-4"
+              <div
+                className="text-center text-sm text-muted-foreground cursor-pointer pt-4"
                 onClick={() => inputRef.current?.focus()}
               >
-                {isHindi ? "टाइप करना शुरू करें..." : "Click here or start typing..."}
+                {isHindi
+                  ? `टाइप करना शुरू करें... (${getTargetWordCount(timerMode)} शब्द · 100 WPM लक्ष्य)`
+                  : `Click here or start typing... (${getTargetWordCount(timerMode)} words · 100 WPM pace)`}
               </div>
             )}
           </Card>
 
           {/* Controls */}
           <div className="flex justify-center gap-4">
-            <Button onClick={startNewTest} variant="outline" size="lg">
+            <Button onClick={() => startNewTest()} variant="outline" size="lg">
               <RotateCcw className="h-5 w-5 mr-2" />
               {isHindi ? "नया (Tab)" : "New (Tab)"}
             </Button>

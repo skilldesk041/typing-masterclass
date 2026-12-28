@@ -8,6 +8,9 @@ import { FontProvider } from "./contexts/FontContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { AdminProvider } from "./contexts/AdminContext";
 import { StudentProvider } from "./contexts/StudentContext";
+import { PWAProvider } from "./contexts/PWAContext";
+import PWAUpdateBanner from "./components/pwa/PWAUpdateBanner";
+import DownloadApp from "./pages/DownloadApp";
 import { SidebarProvider } from "./components/ui/sidebar";
 import { AppSidebar } from "./components/AppSidebar";
 import ScrollToTop from "./components/ScrollToTop";
@@ -127,6 +130,7 @@ const AppRoutes = () => {
         <Route path="/checkout" element={<Checkout />} />
         <Route path="/profile" element={<StudentProfile />} />
         <Route path="/advanced-lab" element={<AdvancedLab />} />
+        <Route path="/download" element={<DownloadApp />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </GlobalAccessGuard>
@@ -141,20 +145,23 @@ const App = () => (
         <FontProvider>
           <AdminProvider>
             <StudentProvider>
-            <TooltipProvider>
-              <Toaster />
-              <Sonner />
-              <BrowserRouter>
-                <SidebarProvider defaultOpen={false}>
-                  <div className="min-h-screen flex w-full">
-                    <AppSidebar />
-                    <main className="flex-1 overflow-x-hidden">
-                      <AppRoutes />
-                    </main>
-                  </div>
-                </SidebarProvider>
-              </BrowserRouter>
-            </TooltipProvider>
+              <PWAProvider>
+                <TooltipProvider>
+                  <Toaster />
+                  <Sonner />
+                  <BrowserRouter>
+                    <SidebarProvider defaultOpen={false}>
+                      <div className="min-h-screen flex w-full">
+                        <AppSidebar />
+                        <main className="flex-1 overflow-x-hidden">
+                          <AppRoutes />
+                        </main>
+                      </div>
+                      <PWAUpdateBanner />
+                    </SidebarProvider>
+                  </BrowserRouter>
+                </TooltipProvider>
+              </PWAProvider>
             </StudentProvider>
           </AdminProvider>
         </FontProvider>

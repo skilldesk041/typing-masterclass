@@ -5,15 +5,28 @@ import Footer from "@/components/Footer";
 import AdLayout from "@/components/AdLayout";
 import AdBanner from "@/components/AdBanner";
 import { Button } from "@/components/ui/button";
-import { Play } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Play, Keyboard } from "lucide-react";
 import SEO from "@/components/SEO";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { useFont } from "@/contexts/FontContext";
+import { HINDI_LAYOUT_LIST, HindiLayoutId } from "@/lib/hindi";
 
 const HindiTypingTest = () => {
   const navigate = useNavigate();
+  const { setIsHindi } = useLanguage();
+  const { setHindiKeyboardLayout, updateHindiConfig } = useFont();
 
   useEffect(() => {
-    document.title = "Hindi Typing Test | हिंदी टाइपिंग टेस्ट - Krutidev & Mangal";
+    document.title = "Hindi Typing Test | हिंदी टाइपिंग टेस्ट - InScript, Remington, Kruti Dev";
   }, []);
+
+  const launchLayout = (layoutId: HindiLayoutId) => {
+    setHindiKeyboardLayout(layoutId);
+    updateHindiConfig({ configured: true });
+    setIsHindi(true);
+    navigate("/typing-test");
+  };
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -22,27 +35,44 @@ const HindiTypingTest = () => {
       <AdLayout>
         <main className="container mx-auto px-4 py-8 flex-1">
           <div className="text-center mb-10">
-            <h1 className="text-4xl font-bold text-foreground mb-4">हिंदी टाइपिंग टेस्ट | Hindi Typing Test</h1>
-            <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-              Practice Hindi typing with Krutidev and Mangal fonts. Prepare for CPCT, SSC, and other government typing exams.
+            <h1 className="text-3xl sm:text-4xl font-bold text-foreground mb-4">
+              हिंदी टाइपिंग टेस्ट | Hindi Typing Test
+            </h1>
+            <p className="text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto">
+              Type Hindi directly in your browser using your English keyboard — no software installation required. Choose any verified layout below and start immediately.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl mx-auto mb-10">
-            <div className="bg-card border border-border rounded-lg p-6 text-center">
-              <h2 className="text-xl font-bold mb-3">Krutidev Hindi Typing</h2>
-              <p className="text-muted-foreground mb-4">Practice with Krutidev font layout used in MP, RJ, UP government exams.</p>
-              <Button className="gap-2" onClick={() => navigate("/keyboard-guide")}>
-                <Play className="h-4 w-4" /> Start Krutidev Practice
-              </Button>
-            </div>
-            <div className="bg-card border border-border rounded-lg p-6 text-center">
-              <h2 className="text-xl font-bold mb-3">Mangal Hindi Typing</h2>
-              <p className="text-muted-foreground mb-4">Practice with Mangal (Unicode) font used in SSC and central government exams.</p>
-              <Button className="gap-2" onClick={() => navigate("/smart-practice")}>
-                <Play className="h-4 w-4" /> Start Mangal Practice
-              </Button>
-            </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 max-w-5xl mx-auto mb-10">
+            {HINDI_LAYOUT_LIST.map((layout) => (
+              <div
+                key={layout.id}
+                className="bg-card border border-border rounded-xl p-5 flex flex-col justify-between gap-4 hover:border-primary/50 transition-colors"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <div className="flex items-center gap-2">
+                      <Keyboard className="h-5 w-5 text-primary" />
+                      <h2 className="text-lg font-bold">{layout.shortName}</h2>
+                    </div>
+                    <Badge variant={layout.category === 'unicode' ? 'default' : 'secondary'}>
+                      {layout.category === 'unicode' ? 'Unicode' : 'Legacy'}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground mb-3">{layout.description}</p>
+                  <div className="flex flex-wrap gap-1">
+                    {layout.examSupport.map((ex) => (
+                      <Badge key={ex} variant="outline" className="text-[10px]">
+                        {ex}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+                <Button className="gap-2 w-full" onClick={() => launchLayout(layout.id)}>
+                  <Play className="h-4 w-4" /> Start {layout.shortName}
+                </Button>
+              </div>
+            ))}
           </div>
 
           <AdBanner slot="4000000002" format="horizontal" className="my-8" />
@@ -50,15 +80,11 @@ const HindiTypingTest = () => {
           <section className="max-w-4xl mx-auto prose prose-sm dark:prose-invert">
             <h2 className="text-2xl font-bold text-foreground mb-4">हिंदी टाइपिंग टेस्ट के बारे में</h2>
             <p className="text-muted-foreground mb-4">
-              Hindi typing is essential for government job aspirants in India. Most government departments require Hindi typing proficiency at 25-35 WPM. Our Hindi typing test supports both Krutidev and Mangal font layouts, which are the most commonly used fonts in government typing examinations.
-            </p>
-            <h3 className="text-xl font-semibold text-foreground mb-3">Krutidev vs Mangal Font</h3>
-            <p className="text-muted-foreground mb-4">
-              Krutidev is a non-Unicode font widely used in state government exams of Madhya Pradesh, Rajasthan, and Uttar Pradesh. Mangal is a Unicode-based font used in SSC, IBPS, and central government exams. Learning both layouts gives you maximum flexibility for competitive exams.
+              Our integrated browser-based Hindi typing engine lets you practice Remington GAIL, Remington CBI, Hindi InScript, InScript 2, Hindi Phonetic, Kruti Dev 010 and DevLys 010 using any standard English US keyboard.
             </p>
             <h3 className="text-xl font-semibold text-foreground mb-3">CPCT Hindi Typing Requirements</h3>
             <p className="text-muted-foreground mb-4">
-              The CPCT (Computer Proficiency Certification Test) requires candidates to type at least 30 WPM in Hindi with 90% accuracy. Regular practice with our Hindi typing test tool helps you achieve and exceed these benchmarks.
+              The CPCT (Computer Proficiency Certification Test) evaluates candidates in a 15-minute typing test with strict accuracy benchmarks. Use our Advanced Exam Mode and CPCT Mock to practice with real exam rules.
             </p>
           </section>
         </main>

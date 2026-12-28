@@ -1,1062 +1,936 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import AdLayout from "@/components/AdLayout";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { useFont, hindiKeyboardFonts, hindiKeyboardLayouts } from "@/contexts/FontContext";
-import { RotateCcw, Download } from "lucide-react";
+import { useFont } from "@/contexts/FontContext";
+import { Download, Search, RotateCcw, Printer, Keyboard } from "lucide-react";
 import HandPositionGuide from "@/components/HandPositionGuide";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
 import SEO from "@/components/SEO";
+import VirtualHindiKeyboard from "@/components/hindi/VirtualHindiKeyboard";
+import {
+  FINGER_LABELS,
+  HINDI_LAYOUT_LIST,
+  HindiLayoutId,
+  LEGACY_LAYOUT_LIST,
+  UNICODE_LAYOUT_LIST,
+  evaluateHindiInput,
+  findKeysForCharacter,
+  formatMatraForDisplay,
+  generateHindiLessonsForLayout,
+  getCompatibleFonts,
+  getEncodingLabel,
+  getFontCssFamily,
+  getLayoutDefinition,
+  getNextKeyHint,
+  segmentGraphemes,
+  useHindiTypingInput,
+} from "@/lib/hindi";
 
-interface KeyData {
+interface EnglishKeyData {
   char: string;
-  hindiChar?: string;
-  remingtonChar?: string;
   finger: string;
   width?: string;
 }
 
-interface DrillExercise {
+const ENGLISH_KEYBOARD_ROWS: EnglishKeyData[][] = [
+  [
+    { char: "`", finger: "leftPinky" },
+    { char: "1", finger: "leftPinky" },
+    { char: "2", finger: "leftRing" },
+    { char: "3", finger: "leftMiddle" },
+    { char: "4", finger: "leftIndex" },
+    { char: "5", finger: "leftIndex" },
+    { char: "6", finger: "rightIndex" },
+    { char: "7", finger: "rightIndex" },
+    { char: "8", finger: "rightMiddle" },
+    { char: "9", finger: "rightRing" },
+    { char: "0", finger: "rightPinky" },
+    { char: "-", finger: "rightPinky" },
+    { char: "=", finger: "rightPinky" },
+    { char: "Delete", finger: "rightPinky", width: "w-20" },
+  ],
+  [
+    { char: "Tab", finger: "leftPinky", width: "w-16" },
+    { char: "Q", finger: "leftPinky" },
+    { char: "W", finger: "leftRing" },
+    { char: "E", finger: "leftMiddle" },
+    { char: "R", finger: "leftIndex" },
+    { char: "T", finger: "leftIndex" },
+    { char: "Y", finger: "rightIndex" },
+    { char: "U", finger: "rightIndex" },
+    { char: "I", finger: "rightMiddle" },
+    { char: "O", finger: "rightRing" },
+    { char: "P", finger: "rightPinky" },
+    { char: "[", finger: "rightPinky" },
+    { char: "]", finger: "rightPinky" },
+    { char: "\\", finger: "rightPinky" },
+  ],
+  [
+    { char: "Caps", finger: "leftPinky", width: "w-20" },
+    { char: "A", finger: "leftPinky" },
+    { char: "S", finger: "leftRing" },
+    { char: "D", finger: "leftMiddle" },
+    { char: "F", finger: "leftIndex" },
+    { char: "G", finger: "leftIndex" },
+    { char: "H", finger: "rightIndex" },
+    { char: "J", finger: "rightIndex" },
+    { char: "K", finger: "rightMiddle" },
+    { char: "L", finger: "rightRing" },
+    { char: ";", finger: "rightPinky" },
+    { char: "'", finger: "rightPinky" },
+    { char: "Return", finger: "rightPinky", width: "w-24" },
+  ],
+  [
+    { char: "Shift", finger: "leftPinky", width: "w-28" },
+    { char: "Z", finger: "leftPinky" },
+    { char: "X", finger: "leftRing" },
+    { char: "C", finger: "leftMiddle" },
+    { char: "V", finger: "leftIndex" },
+    { char: "B", finger: "leftIndex" },
+    { char: "N", finger: "rightIndex" },
+    { char: "M", finger: "rightIndex" },
+    { char: ",", finger: "rightMiddle" },
+    { char: ".", finger: "rightRing" },
+    { char: "/", finger: "rightPinky" },
+    { char: "Shift", finger: "rightPinky", width: "w-28" },
+  ],
+  [
+    { char: "Control", finger: "leftPinky", width: "w-20" },
+    { char: "Alt", finger: "leftPinky", width: "w-16" },
+    { char: "Cmd", finger: "leftPinky", width: "w-16" },
+    { char: "Space", finger: "thumb", width: "flex-1" },
+    { char: "Alt", finger: "rightPinky", width: "w-16" },
+    { char: "Fn", finger: "rightPinky", width: "w-16" },
+    { char: "Control", finger: "rightPinky", width: "w-20" },
+  ],
+];
+
+const ENGLISH_FINGER_BG: Record<string, string> = {
+  leftPinky: "bg-rose-500/15 border-rose-400/70",
+  leftRing: "bg-orange-500/15 border-orange-400/70",
+  leftMiddle: "bg-amber-500/15 border-amber-400/70",
+  leftIndex: "bg-emerald-500/15 border-emerald-400/70",
+  rightIndex: "bg-cyan-500/15 border-cyan-400/70",
+  rightMiddle: "bg-blue-500/15 border-blue-400/70",
+  rightRing: "bg-violet-500/15 border-violet-400/70",
+  rightPinky: "bg-pink-500/15 border-pink-400/70",
+  thumb: "bg-muted border-border",
+};
+
+interface EnglishDrill {
   id: string;
-  name: string;
-  nameHindi: string;
+  title: string;
   description: string;
-  descriptionHindi: string;
   text: string;
-  textHindi: string;
-  category: string;
   finger: string;
 }
 
+const ENGLISH_DRILLS: EnglishDrill[] = [
+  {
+    id: "en-all-rows",
+    title: "All Rows Combined",
+    description: "Practice mixing all English keyboard rows together",
+    text: "the quick brown fox jumps over the lazy dog pack my box with five dozen liquor jugs",
+    finger: "All Fingers",
+  },
+  {
+    id: "en-home-row",
+    title: "Home Row (ASDF JKL;)",
+    description: "Master home row finger placement",
+    text: "asdf jkl; asdf jkl; aaa sss ddd fff jjj kkk lll ;;; fall jak lads flask salad",
+    finger: "leftPinky",
+  },
+  {
+    id: "en-top-row",
+    title: "Top Row (QWERT YUIOP)",
+    description: "Practice top row letter reach",
+    text: "qwert yuiop qqq www eee rrr ttt yyy uuu iii ooo ppp query power type writer quote",
+    finger: "leftIndex",
+  },
+  {
+    id: "en-bottom-row",
+    title: "Bottom Row (ZXCVBNM)",
+    description: "Practice bottom row letter reach",
+    text: "zxcv bnm zzz xxx ccc vvv bbb nnn mmm zoom box cave mint zone climb brown",
+    finger: "leftMiddle",
+  },
+  {
+    id: "en-numbers",
+    title: "Numbers Row (1-0)",
+    description: "Build accuracy on digits 0 through 9",
+    text: "123 456 789 000 111 222 333 444 555 666 777 888 999 2026 9876543210",
+    finger: "rightPinky",
+  },
+  {
+    id: "en-sentences",
+    title: "Full Sentences",
+    description: "Common English sentences for speed & rhythm",
+    text: "Practice makes perfect. Speed comes with time. Accuracy is key. Keep typing daily.",
+    finger: "All Fingers",
+  },
+];
+
+const MATRA_DEMOS = [
+  { label: "ा (aa)", example: "काम" },
+  { label: "ि (i)", example: "किस" },
+  { label: "ी (ee)", example: "कील" },
+  { label: "ु (u)", example: "कुल" },
+  { label: "ू (oo)", example: "कूल" },
+  { label: "ृ (ri)", example: "कृपा" },
+  { label: "े (e)", example: "केला" },
+  { label: "ै (ai)", example: "कैसा" },
+  { label: "ो (o)", example: "कोमल" },
+  { label: "ौ (au)", example: "कौन" },
+  { label: "ं (anusvara)", example: "अंग" },
+  { label: "ँ (chandrabindu)", example: "आँख" },
+];
+
+const SAMYUKT_DEMOS = [
+  { char: "क्ष", parts: "क + ् + ष", example: "कक्षा" },
+  { char: "त्र", parts: "त + ् + र", example: "मित्र" },
+  { char: "ज्ञ", parts: "ज + ् + ञ", example: "ज्ञान" },
+  { char: "श्र", parts: "श + ् + र", example: "श्रम" },
+  { char: "द्ध", parts: "द + ् + ध", example: "शुद्ध" },
+  { char: "क्र", parts: "क + ् + र", example: "क्रम" },
+];
+
 const KeyboardGuide = () => {
-  const { isHindi, t } = useLanguage();
-  const { hindiKeyboardFont, setHindiKeyboardFont, hindiKeyboardLayout, setHindiKeyboardLayout } = useFont();
+  const { isHindi } = useLanguage();
+  const { hindiConfig, setHindiKeyboardLayout, setHindiFontById, setVirtualKeyboardMode } = useFont();
+
+  // Local guide language defaults to global mode (English is first priority when EN mode is active)
+  const [guideLang, setGuideLang] = useState<"en" | "hi">(isHindi ? "hi" : "en");
+
+  useEffect(() => {
+    setGuideLang(isHindi ? "hi" : "en");
+  }, [isHindi]);
+
+  const showHindiGuide = guideLang === "hi";
+
   const [activeKey, setActiveKey] = useState<string>("");
-  const keyboardRef = useRef<HTMLDivElement>(null);
-  
-  // Practice mode states
-  const [selectedDrill, setSelectedDrill] = useState<DrillExercise | null>(null);
+  const [searchChar, setSearchChar] = useState("");
+  const [searchPhysKey, setSearchPhysKey] = useState("");
+  const [selectedDrillIdx, setSelectedDrillIdx] = useState(0);
   const [userInput, setUserInput] = useState("");
   const [startTime, setStartTime] = useState<number | null>(null);
-  const [accuracy, setAccuracy] = useState(100);
-  const [errors, setErrors] = useState(0);
-  const [wpm, setWpm] = useState(0);
+  const [activeCode, setActiveCode] = useState("");
+  const keyboardRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
-  // PDF Download Handler
+  const layoutDef = getLayoutDefinition(hindiConfig.layout);
+  const compatibleFonts = getCompatibleFonts(layoutDef.encoding);
+  const hindiFontFamily = getFontCssFamily(hindiConfig.fontId);
+  const hindiDrills = generateHindiLessonsForLayout(hindiConfig.layout);
+
+  const activeHindiDrill = hindiDrills[selectedDrillIdx] || hindiDrills[0];
+  const activeEnglishDrill = ENGLISH_DRILLS[selectedDrillIdx] || ENGLISH_DRILLS[0];
+  const currentDrillText = showHindiGuide ? activeHindiDrill.practiceText : activeEnglishDrill.text;
+
+  const charMatches = searchChar.trim()
+    ? findKeysForCharacter(hindiConfig.layout, searchChar.trim())
+    : [];
+
+  const physMatch = searchPhysKey.trim()
+    ? Object.values(layoutDef.mapping).find(
+        (m) => m.label.toLowerCase() === searchPhysKey.trim().toLowerCase()
+      )
+    : null;
+
+  const elapsedSec = startTime ? Math.max((Date.now() - startTime) / 1000, 1) : 0;
+
+  // Stats
+  const hindiEval = showHindiGuide
+    ? evaluateHindiInput(currentDrillText, userInput, elapsedSec)
+    : null;
+
+  let enErrors = 0;
+  if (!showHindiGuide) {
+    for (let i = 0; i < userInput.length; i++) {
+      if (userInput[i] !== currentDrillText[i]) enErrors++;
+    }
+  }
+  const enWpm =
+    !showHindiGuide && elapsedSec > 0
+      ? Math.round((userInput.trim().split(/\s+/).filter(Boolean).length) / (elapsedSec / 60))
+      : 0;
+  const enAccuracy =
+    !showHindiGuide && userInput.length > 0
+      ? Math.max(0, Math.round(((userInput.length - enErrors) / userInput.length) * 100))
+      : 100;
+
+  const displayWpm = showHindiGuide ? hindiEval?.grossWpm ?? 0 : enWpm;
+  const displayAccuracy = showHindiGuide ? hindiEval?.accuracy ?? 100 : enAccuracy;
+  const displayErrors = showHindiGuide ? hindiEval?.errors ?? 0 : enErrors;
+
+  const nextHint = showHindiGuide
+    ? getNextKeyHint(hindiConfig.layout, currentDrillText, userInput)
+    : null;
+
+  const hindiEngine = useHindiTypingInput({
+    enabled: showHindiGuide,
+    layoutId: hindiConfig.layout,
+    value: userInput,
+    onChange: (nextVal) => {
+      if (!startTime && nextVal.length > 0) setStartTime(Date.now());
+      setUserInput(nextVal);
+    },
+    targetText: currentDrillText,
+    onKeyFeedback: (code) => {
+      setActiveCode(code);
+      setTimeout(() => setActiveCode(""), 180);
+    },
+  });
+
   const handleDownloadPDF = async () => {
     if (!keyboardRef.current) return;
-    
     try {
-      const canvas = await html2canvas(keyboardRef.current, {
-        scale: 2,
-        backgroundColor: '#ffffff',
-      });
-      
-      const imgData = canvas.toDataURL('image/png');
+      const canvas = await html2canvas(keyboardRef.current, { scale: 2, backgroundColor: "#ffffff" });
+      const imgData = canvas.toDataURL("image/png");
       const pdf = new jsPDF({
-        orientation: 'landscape',
-        unit: 'px',
-        format: [canvas.width, canvas.height]
+        orientation: "landscape",
+        unit: "px",
+        format: [canvas.width, canvas.height],
       });
-      
-      pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
-      pdf.save(`${isHindi ? 'hindi' : 'english'}-keyboard-guide.pdf`);
+      pdf.addImage(imgData, "PNG", 0, 0, canvas.width, canvas.height);
+      pdf.save(showHindiGuide ? `${layoutDef.id}-keyboard-guide.pdf` : "english-keyboard-guide.pdf");
     } catch (error) {
-      console.error('Error generating PDF:', error);
-    }
-  };
-  
-  // Drill exercises
-  const drillExercises: DrillExercise[] = [
-    // Combined Row Drills
-    {
-      id: "combined-all-rows",
-      name: "All Rows Combined",
-      nameHindi: "सभी रो एक साथ",
-      description: "Practice mixing all keyboard rows together",
-      descriptionHindi: "सभी कीबोर्ड रो को एक साथ मिलाकर अभ्यास करें",
-      text: "the quick brown fox jumps over the lazy dog pack my box with five dozen liquor jugs",
-      textHindi: "एक चालाक भूरी लोमड़ी आलसी कुत्ते के ऊपर कूद गई सभी अक्षर अभ्यास करें यह वाक्य सब कुछ है",
-      category: "combined",
-      finger: "All Fingers"
-    },
-    {
-      id: "combined-words",
-      name: "Mixed Row Words",
-      nameHindi: "मिश्रित रो शब्द",
-      description: "Common words using all keyboard rows",
-      descriptionHindi: "सभी कीबोर्ड रो का उपयोग करके सामान्य शब्द",
-      text: "amazing computer keyboard practice typing skills improve everyday learning fast accurate",
-      textHindi: "अद्भुत कंप्यूटर कीबोर्ड अभ्यास टाइपिंग कौशल सुधार रोज सीखना तेज सटीक बेहतर",
-      category: "combined",
-      finger: "All Fingers"
-    },
-    {
-      id: "combined-sentences",
-      name: "Full Sentences Practice",
-      nameHindi: "पूरे वाक्य अभ्यास",
-      description: "Complete sentences mixing all rows",
-      descriptionHindi: "सभी रो को मिलाते हुए पूरे वाक्य",
-      text: "Practice makes perfect. Speed comes with time. Accuracy is key. Keep typing daily.",
-      textHindi: "अभ्यास से सिद्धि मिलती है। समय के साथ गति आती है। सटीकता जरूरी है। रोज टाइप करें।",
-      category: "combined",
-      finger: "All Fingers"
-    },
-    {
-      id: "combined-advanced",
-      name: "Advanced Pangrams",
-      nameHindi: "उन्नत पंगराम",
-      description: "Complex sentences using all letters",
-      descriptionHindi: "सभी अक्षरों का उपयोग करते हुए जटिल वाक्य",
-      text: "The job requires extra pluck and zeal from every young wage earner. Crazy Fredrick bought many very exquisite opal jewels.",
-      textHindi: "यह काम हर युवा वेतनभोगी से अतिरिक्त साहस और उत्साह की मांग करता है। पागल फ्रेडरिक ने कई बहुत ही सुंदर ओपल आभूषण खरीदे।",
-      category: "combined",
-      finger: "All Fingers"
-    },
-    
-    // Home Row - Left Hand
-    {
-      id: "home-left-pinky",
-      name: "Home Row - Left Pinky (A)",
-      nameHindi: "होम रो - बायीं छोटी उंगली (ो)",
-      description: "Practice 'A' key with left pinky",
-      descriptionHindi: "'ो' कुंजी का अभ्यास बायीं छोटी उंगली से",
-      text: "aaa aaa aaa aaa aaa aaa aaa aaa aaa aaa",
-      textHindi: "ोोो ोोो ोोो ोोो ोोो ोोो ोोो ोोो ोोो ोोो",
-      category: "homeRow",
-      finger: "leftPinky"
-    },
-    {
-      id: "home-left-ring",
-      name: "Home Row - Left Ring (S)",
-      nameHindi: "होम रो - बायीं अनामिका (े)",
-      description: "Practice 'S' key with left ring finger",
-      descriptionHindi: "'े' कुंजी का अभ्यास बायीं अनामिका से",
-      text: "sss sss sss sss sss sss sss sss sss sss",
-      textHindi: "ेेे ेेे ेेे ेेे ेेे ेेे ेेे ेेे ेेे ेेे",
-      category: "homeRow",
-      finger: "leftRing"
-    },
-    {
-      id: "home-left-middle",
-      name: "Home Row - Left Middle (D)",
-      nameHindi: "होम रो - बायीं मध्य उंगली (्)",
-      description: "Practice 'D' key with left middle finger",
-      descriptionHindi: "'्' कुंजी का अभ्यास बायीं मध्य उंगली से",
-      text: "ddd ddd ddd ddd ddd ddd ddd ddd ddd ddd",
-      textHindi: "््् ््् ््् ््् ््् ््् ््् ््् ््् ्््",
-      category: "homeRow",
-      finger: "leftMiddle"
-    },
-    {
-      id: "home-left-index",
-      name: "Home Row - Left Index (F, G)",
-      nameHindi: "होम रो - बायीं तर्जनी (ि, ु)",
-      description: "Practice 'F' and 'G' keys with left index finger",
-      descriptionHindi: "'ि' और 'ु' कुंजी का अभ्यास बायीं तर्जनी से",
-      text: "fff ggg fff ggg fff ggg fff ggg fff ggg",
-      textHindi: "ििि ुुु ििि ुुु ििि ुुु ििि ुुु ििि ुुु",
-      category: "homeRow",
-      finger: "leftIndex"
-    },
-    {
-      id: "home-right-index",
-      name: "Home Row - Right Index (H, J)",
-      nameHindi: "होम रो - दायीं तर्जनी (प, र)",
-      description: "Practice 'H' and 'J' keys with right index finger",
-      descriptionHindi: "'प' और 'र' कुंजी का अभ्यास दायीं तर्जनी से",
-      text: "hhh jjj hhh jjj hhh jjj hhh jjj hhh jjj",
-      textHindi: "पपप ररर पपप ररर पपप ररर पपप ररर पपप ररर",
-      category: "homeRow",
-      finger: "rightIndex"
-    },
-    {
-      id: "home-right-middle",
-      name: "Home Row - Right Middle (K)",
-      nameHindi: "होम रो - दायीं मध्य उंगली (क)",
-      description: "Practice 'K' key with right middle finger",
-      descriptionHindi: "'क' कुंजी का अभ्यास दायीं मध्य उंगली से",
-      text: "kkk kkk kkk kkk kkk kkk kkk kkk kkk kkk",
-      textHindi: "ककक ककक ककक ककक ककक ककक ककक ककक ककक ककक",
-      category: "homeRow",
-      finger: "rightMiddle"
-    },
-    {
-      id: "home-right-ring",
-      name: "Home Row - Right Ring (L)",
-      nameHindi: "होम रो - दायीं अनामिका (त)",
-      description: "Practice 'L' key with right ring finger",
-      descriptionHindi: "'त' कुंजी का अभ्यास दायीं अनामिका से",
-      text: "lll lll lll lll lll lll lll lll lll lll",
-      textHindi: "ततत ततत ततत ततत ततत ततत ततत ततत ततत ततत",
-      category: "homeRow",
-      finger: "rightRing"
-    },
-    {
-      id: "home-right-pinky",
-      name: "Home Row - Right Pinky (;)",
-      nameHindi: "होम रो - दायीं छोटी उंगली (च)",
-      description: "Practice ';' key with right pinky",
-      descriptionHindi: "'च' कुंजी का अभ्यास दायीं छोटी उंगली से",
-      text: ";;; ;;; ;;; ;;; ;;; ;;; ;;; ;;; ;;; ;;;",
-      textHindi: "चचच चचच चचच चचच चचच चचच चचच चचच चचच चचच",
-      category: "homeRow",
-      finger: "rightPinky"
-    },
-    
-    // Top Row
-    {
-      id: "top-left-pinky",
-      name: "Top Row - Left Pinky (Q)",
-      nameHindi: "टॉप रो - बायीं छोटी उंगली (औ)",
-      description: "Practice 'Q' key with left pinky",
-      descriptionHindi: "'औ' कुंजी का अभ्यास बायीं छोटी उंगली से",
-      text: "qqq qqq qqq qqq qqq qqq qqq qqq qqq qqq",
-      textHindi: "औऔऔ औऔऔ औऔऔ औऔऔ औऔऔ औऔऔ औऔऔ औऔऔ औऔऔ औऔऔ",
-      category: "topRow",
-      finger: "leftPinky"
-    },
-    {
-      id: "top-left-ring",
-      name: "Top Row - Left Ring (W)",
-      nameHindi: "टॉप रो - बायीं अनामिका (ै)",
-      description: "Practice 'W' key with left ring finger",
-      descriptionHindi: "'ै' कुंजी का अभ्यास बायीं अनामिका से",
-      text: "www www www www www www www www www www",
-      textHindi: "ैैै ैैै ैैै ैैै ैैै ैैै ैैै ैैै ैैै ैैै",
-      category: "topRow",
-      finger: "leftRing"
-    },
-    {
-      id: "top-left-middle",
-      name: "Top Row - Left Middle (E)",
-      nameHindi: "टॉप रो - बायीं मध्य उंगली (ा)",
-      description: "Practice 'E' key with left middle finger",
-      descriptionHindi: "'ा' कुंजी का अभ्यास बायीं मध्य उंगली से",
-      text: "eee eee eee eee eee eee eee eee eee eee",
-      textHindi: "ााा ााा ааа ааа ааа ааа ааа ааа ааа ааа",
-      category: "topRow",
-      finger: "leftMiddle"
-    },
-    {
-      id: "top-left-index",
-      name: "Top Row - Left Index (R, T)",
-      nameHindi: "टॉप रो - बायीं तर्जनी (ी, ू)",
-      description: "Practice 'R' and 'T' keys with left index finger",
-      descriptionHindi: "'ी' और 'ू' कुंजी का अभ्यास बायीं तर्जनी से",
-      text: "rrr ttt rrr ttt rrr ttt rrr ttt rrr ttt",
-      textHindi: "ीीी ूूू ीीी ूूू ीीी ूूू ीीी ूूू ीीी ूूू",
-      category: "topRow",
-      finger: "leftIndex"
-    },
-    {
-      id: "top-right-index",
-      name: "Top Row - Right Index (Y, U)",
-      nameHindi: "टॉप रो - दायीं तर्जनी (ब, ह)",
-      description: "Practice 'Y' and 'U' keys with right index finger",
-      descriptionHindi: "'ब' और 'ह' कुंजी का अभ्यास दायीं तर्जनी से",
-      text: "yyy uuu yyy uuu yyy uuu yyy uuu yyy uuu",
-      textHindi: "बबबब हहह बबबब हहह बबबब हहह बबबब हहह बबबब हहह",
-      category: "topRow",
-      finger: "rightIndex"
-    },
-    {
-      id: "top-right-middle",
-      name: "Top Row - Right Middle (I)",
-      nameHindi: "टॉप रो - दायीं मध्य उंगली (ग)",
-      description: "Practice 'I' key with right middle finger",
-      descriptionHindi: "'ग' कुंजी का अभ्यास दायीं मध्य उंगली से",
-      text: "iii iii iii iii iii iii iii iii iii iii",
-      textHindi: "गगग गगग गगग गगग गगग गगग गगग गगग गगग गगग",
-      category: "topRow",
-      finger: "rightMiddle"
-    },
-    {
-      id: "top-right-ring",
-      name: "Top Row - Right Ring (O)",
-      nameHindi: "टॉप रो - दायीं अनामिका (द)",
-      description: "Practice 'O' key with right ring finger",
-      descriptionHindi: "'द' कुंजी का अभ्यास दायीं अनामिका से",
-      text: "ooo ooo ooo ooo ooo ooo ooo ooo ooo ooo",
-      textHindi: "ददद ददद ददद ददद ददद ददद ददद ददद ददद ददद",
-      category: "topRow",
-      finger: "rightRing"
-    },
-    {
-      id: "top-right-pinky",
-      name: "Top Row - Right Pinky (P)",
-      nameHindi: "टॉप रो - दायीं छोटी उंगली (ज)",
-      description: "Practice 'P' key with right pinky",
-      descriptionHindi: "'ज' कुंजी का अभ्यास दायीं छोटी उंगली से",
-      text: "ppp ppp ppp ppp ppp ppp ppp ppp ppp ppp",
-      textHindi: "जजज जजज जजज जजज जजज जजज जजज जजज जजज जजज",
-      category: "topRow",
-      finger: "rightPinky"
-    },
-    
-    // Bottom Row
-    {
-      id: "bottom-left-pinky",
-      name: "Bottom Row - Left Pinky (Z)",
-      nameHindi: "बॉटम रो - बायीं छोटी उंगली (ं)",
-      description: "Practice 'Z' key with left pinky",
-      descriptionHindi: "'ं' कुंजी का अभ्यास बायीं छोटी उंगली से",
-      text: "zzz zzz zzz zzz zzz zzz zzz zzz zzz zzz",
-      textHindi: "ंंं ंंं ंंं ंंं ंंं ंंं ंंं ंंं ंंं ंंं",
-      category: "bottomRow",
-      finger: "leftPinky"
-    },
-    {
-      id: "bottom-left-ring",
-      name: "Bottom Row - Left Ring (X)",
-      nameHindi: "बॉटम रो - बायीं अनामिका (ँ)",
-      description: "Practice 'X' key with left ring finger",
-      descriptionHindi: "'ँ' कुंजी का अभ्यास बायीं अनामिका से",
-      text: "xxx xxx xxx xxx xxx xxx xxx xxx xxx xxx",
-      textHindi: "ँँँ ँँँ ँँँ ँँँ ँँँ ँँँ ँँँ ँँँ ँँँ ँँँ",
-      category: "bottomRow",
-      finger: "leftRing"
-    },
-    {
-      id: "bottom-left-middle",
-      name: "Bottom Row - Left Middle (C)",
-      nameHindi: "बॉटम रो - बायीं मध्य उंगली (म)",
-      description: "Practice 'C' key with left middle finger",
-      descriptionHindi: "'म' कुंजी का अभ्यास बायीं मध्य उंगली से",
-      text: "ccc ccc ccc ccc ccc ccc ccc ccc ccc ccc",
-      textHindi: "ममम ममम ममम ममम ममम ममम ममम ममम ममम ममम",
-      category: "bottomRow",
-      finger: "leftMiddle"
-    },
-    {
-      id: "bottom-left-index",
-      name: "Bottom Row - Left Index (V, B)",
-      nameHindi: "बॉटम रो - बायीं तर्जनी (न, व)",
-      description: "Practice 'V' and 'B' keys with left index finger",
-      descriptionHindi: "'न' और 'व' कुंजी का अभ्यास बायीं तर्जनी से",
-      text: "vvv bbb vvv bbb vvv bbb vvv bbb vvv bbb",
-      textHindi: "ननन ववव ननन ववव ननन ववव ननन ववव ननन ववव",
-      category: "bottomRow",
-      finger: "leftIndex"
-    },
-    {
-      id: "bottom-right-index",
-      name: "Bottom Row - Right Index (N, M)",
-      nameHindi: "बॉटम रो - दायीं तर्जनी (ल, स)",
-      description: "Practice 'N' and 'M' keys with right index finger",
-      descriptionHindi: "'ल' और 'स' कुंजी का अभ्यास दायीं तर्जनी से",
-      text: "nnn mmm nnn mmm nnn mmm nnn mmm nnn mmm",
-      textHindi: "ललल ससस ललल ससस ललल ससस ललल ससस ललल ससस",
-      category: "bottomRow",
-      finger: "rightIndex"
-    },
-    {
-      id: "bottom-right-middle",
-      name: "Bottom Row - Right Middle (,)",
-      nameHindi: "बॉटम रो - दायीं मध्य उंगली (,)",
-      description: "Practice ',' key with right middle finger",
-      descriptionHindi: "',' कुंजी का अभ्यास दायीं मध्य उंगली से",
-      text: ",,, ,,, ,,, ,,, ,,, ,,, ,,, ,,, ,,, ,,,",
-      textHindi: ",,, ,,, ,,, ,,, ,,, ,,, ,,, ,,, ,,, ,,,",
-      category: "bottomRow",
-      finger: "rightMiddle"
-    },
-    {
-      id: "bottom-right-ring",
-      name: "Bottom Row - Right Ring (.)",
-      nameHindi: "बॉटम रो - दायीं अनामिका (.)",
-      description: "Practice '.' key with right ring finger",
-      descriptionHindi: "'.' कुंजी का अभ्यास दायीं अनामिका से",
-      text: "... ... ... ... ... ... ... ... ... ...",
-      textHindi: "... ... ... ... ... ... ... ... ... ...",
-      category: "bottomRow",
-      finger: "rightRing"
-    },
-    {
-      id: "bottom-right-pinky",
-      name: "Bottom Row - Right Pinky (/)",
-      nameHindi: "बॉटम रो - दायीं छोटी उंगली (य)",
-      description: "Practice '/' key with right pinky",
-      descriptionHindi: "'य' कुंजी का अभ्यास दायीं छोटी उंगली से",
-      text: "/// /// /// /// /// /// /// /// /// ///",
-      textHindi: "ययय ययय ययय ययय ययय ययय ययय ययय ययय ययय",
-      category: "bottomRow",
-      finger: "rightPinky"
-    },
-    
-    // Numbers
-    {
-      id: "numbers-1-2",
-      name: "Numbers - 1, 2",
-      nameHindi: "नंबर - 1, 2",
-      description: "Practice numbers 1 and 2",
-      descriptionHindi: "नंबर 1 और 2 का अभ्यास",
-      text: "111 222 111 222 111 222 111 222 111 222",
-      textHindi: "१११ २२२ १११ २२२ १११ २२२ १११ २२२ १११ २२२",
-      category: "numbers",
-      finger: "leftPinky"
-    },
-    {
-      id: "numbers-3-4",
-      name: "Numbers - 3, 4",
-      nameHindi: "नंबर - 3, 4",
-      description: "Practice numbers 3 and 4",
-      descriptionHindi: "नंबर 3 और 4 का अभ्यास",
-      text: "333 444 333 444 333 444 333 444 333 444",
-      textHindi: "३३३ ४४४ ३३३ ४४४ ३३३ ४४४ ३३३ ४४४ ३३३ ४४४",
-      category: "numbers",
-      finger: "leftMiddle"
-    },
-    {
-      id: "numbers-5-6",
-      name: "Numbers - 5, 6",
-      nameHindi: "नंबर - 5, 6",
-      description: "Practice numbers 5 and 6",
-      descriptionHindi: "नंबर 5 और 6 का अभ्यास",
-      text: "555 666 555 666 555 666 555 666 555 666",
-      textHindi: "५५५ ६६६ ५५५ ६६६ ५५५ ६६६ ५५५ ६६६ ५५५ ६६६",
-      category: "numbers",
-      finger: "leftIndex"
-    },
-    {
-      id: "numbers-7-8",
-      name: "Numbers - 7, 8",
-      nameHindi: "नंबर - 7, 8",
-      description: "Practice numbers 7 and 8",
-      descriptionHindi: "नंबर 7 और 8 का अभ्यास",
-      text: "777 888 777 888 777 888 777 888 777 888",
-      textHindi: "७७७ ८८८ ७७७ ८८८ ७७७ ८८८ ७७७ ८८८ ७७७ ८८८",
-      category: "numbers",
-      finger: "rightIndex"
-    },
-    {
-      id: "numbers-9-0",
-      name: "Numbers - 9, 0",
-      nameHindi: "नंबर - 9, 0",
-      description: "Practice numbers 9 and 0",
-      descriptionHindi: "नंबर 9 और 0 का अभ्यास",
-      text: "999 000 999 000 999 000 999 000 999 000",
-      textHindi: "९९९ ००० ९९९ ००० ९९९ ००० ९९९ ००० ९९९ ०००",
-      category: "numbers",
-      finger: "rightPinky"
-    }
-  ];
-  
-  useEffect(() => {
-    if (userInput.length > 0 && !startTime) {
-      setStartTime(Date.now());
-    }
-
-    if (userInput.length > 0 && startTime && selectedDrill) {
-      const timeElapsed = (Date.now() - startTime) / 1000 / 60;
-      const wordsTyped = userInput.trim().split(/\s+/).length;
-      const currentErrors = calculateErrors();
-      const currentAccuracy = userInput.length > 0 
-        ? Math.max(0, ((userInput.length - currentErrors) / userInput.length) * 100)
-        : 100;
-
-      setWpm(timeElapsed > 0 ? Math.round(wordsTyped / timeElapsed) : 0);
-      setAccuracy(Math.round(currentAccuracy));
-      setErrors(currentErrors);
-    }
-  }, [userInput, startTime, selectedDrill]);
-
-  const calculateErrors = () => {
-    if (!selectedDrill) return 0;
-    let errorCount = 0;
-    const targetText = isHindi ? selectedDrill.textHindi : selectedDrill.text;
-    for (let i = 0; i < userInput.length; i++) {
-      if (userInput[i] !== targetText[i]) {
-        errorCount++;
-      }
-    }
-    return errorCount;
-  };
-
-  const handleDrillSelect = (drill: DrillExercise) => {
-    setSelectedDrill(drill);
-    setUserInput("");
-    setStartTime(null);
-    setAccuracy(100);
-    setErrors(0);
-    setWpm(0);
-    setTimeout(() => inputRef.current?.focus(), 100);
-  };
-
-  const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    if (!selectedDrill) return;
-    const value = e.target.value;
-    const targetText = isHindi ? selectedDrill.textHindi : selectedDrill.text;
-    
-    if (value.length <= targetText.length) {
-      setUserInput(value);
+      console.error("Error generating PDF:", error);
     }
   };
 
   const handleRestart = () => {
     setUserInput("");
     setStartTime(null);
-    setAccuracy(100);
-    setErrors(0);
-    setWpm(0);
+    hindiEngine.resetComposition();
     inputRef.current?.focus();
   };
 
-  const getCharacterClass = (index: number) => {
-    if (!selectedDrill) return "text-muted-foreground";
-    if (index >= userInput.length) return "text-muted-foreground";
-    const targetText = isHindi ? selectedDrill.textHindi : selectedDrill.text;
-    if (userInput[index] === targetText[index]) return "text-success";
-    return "text-destructive bg-destructive/10";
+  const switchGuideLanguage = (lang: "en" | "hi") => {
+    setGuideLang(lang);
+    setSelectedDrillIdx(0);
+    setUserInput("");
+    setStartTime(null);
+    setActiveKey("");
   };
 
-  const getCategoryName = (category: string) => {
-    const names: Record<string, { en: string; hi: string }> = {
-      combined: { en: "Combined Rows", hi: "मिश्रित रो" },
-      homeRow: { en: "Home Row", hi: "होम रो" },
-      topRow: { en: "Top Row", hi: "टॉप रो" },
-      bottomRow: { en: "Bottom Row", hi: "बॉटम रो" },
-      numbers: { en: "Numbers", hi: "नंबर" }
-    };
-    return isHindi ? names[category].hi : names[category].en;
-  };
-
-  const progress = selectedDrill 
-    ? (userInput.length / (isHindi ? selectedDrill.textHindi.length : selectedDrill.text.length)) * 100 
-    : 0;
-
-  const fingerColors: Record<string, string> = {
-    leftPinky: "bg-destructive/80",
-    leftRing: "bg-accent/80",
-    leftMiddle: "bg-accent",
-    leftIndex: "bg-success/80",
-    rightIndex: "bg-primary/80",
-    rightMiddle: "bg-secondary",
-    rightRing: "bg-primary/60",
-    rightPinky: "bg-destructive/60",
-    thumb: "bg-muted",
-  };
-
-  const fingerColorsBorder: Record<string, string> = {
-    leftPinky: "border-destructive",
-    leftRing: "border-accent-foreground/50",
-    leftMiddle: "border-accent-foreground/40",
-    leftIndex: "border-success",
-    rightIndex: "border-primary",
-    rightMiddle: "border-secondary-foreground/40",
-    rightRing: "border-primary/70",
-    rightPinky: "border-destructive/70",
-    thumb: "border-muted-foreground/50",
-  };
-
-  // Keyboard layout with rows
-  const keyboardRows: KeyData[][] = [
-    // Number row
-    [
-      { char: '`', remingtonChar: '़', finger: 'leftPinky' },
-      { char: '1', remingtonChar: '१', finger: 'leftPinky' },
-      { char: '2', remingtonChar: '२', finger: 'leftRing' },
-      { char: '3', remingtonChar: '३', finger: 'leftMiddle' },
-      { char: '4', remingtonChar: '४', finger: 'leftIndex' },
-      { char: '5', remingtonChar: '५', finger: 'leftIndex' },
-      { char: '6', remingtonChar: '६', finger: 'rightIndex' },
-      { char: '7', remingtonChar: '७', finger: 'rightIndex' },
-      { char: '8', remingtonChar: '८', finger: 'rightMiddle' },
-      { char: '9', remingtonChar: '९', finger: 'rightRing' },
-      { char: '0', remingtonChar: '०', finger: 'rightPinky' },
-      { char: '-', remingtonChar: '-', finger: 'rightPinky' },
-      { char: '=', remingtonChar: 'ृ', finger: 'rightPinky' },
-      { char: 'Delete', finger: 'rightPinky', width: 'w-20' },
-    ],
-    // QWERTY row
-    [
-      { char: 'Tab', finger: 'leftPinky', width: 'w-16' },
-      { char: 'Q', hindiChar: 'औ', remingtonChar: 'ौ', finger: 'leftPinky' },
-      { char: 'W', hindiChar: 'ै', remingtonChar: 'ै', finger: 'leftRing' },
-      { char: 'E', hindiChar: 'ा', remingtonChar: 'ा', finger: 'leftMiddle' },
-      { char: 'R', hindiChar: 'ी', remingtonChar: 'ी', finger: 'leftIndex' },
-      { char: 'T', hindiChar: 'ू', remingtonChar: 'ू', finger: 'leftIndex' },
-      { char: 'Y', hindiChar: 'ब', remingtonChar: 'ब', finger: 'rightIndex' },
-      { char: 'U', hindiChar: 'ह', remingtonChar: 'ह', finger: 'rightIndex' },
-      { char: 'I', hindiChar: 'ग', remingtonChar: 'ग', finger: 'rightMiddle' },
-      { char: 'O', hindiChar: 'द', remingtonChar: 'द', finger: 'rightRing' },
-      { char: 'P', hindiChar: 'ज', remingtonChar: 'ज', finger: 'rightPinky' },
-      { char: '[', finger: 'rightPinky' },
-      { char: ']', finger: 'rightPinky' },
-      { char: '\\', finger: 'rightPinky' },
-    ],
-    // ASDF row (Home row)
-    [
-      { char: 'Caps', finger: 'leftPinky', width: 'w-20' },
-      { char: 'A', hindiChar: 'ो', remingtonChar: 'ो', finger: 'leftPinky' },
-      { char: 'S', hindiChar: 'े', remingtonChar: 'े', finger: 'leftRing' },
-      { char: 'D', hindiChar: '्', remingtonChar: 'क', finger: 'leftMiddle' },
-      { char: 'F', hindiChar: 'ि', remingtonChar: 'ि', finger: 'leftIndex' },
-      { char: 'G', hindiChar: 'ु', remingtonChar: 'ु', finger: 'leftIndex' },
-      { char: 'H', hindiChar: 'प', remingtonChar: 'प', finger: 'rightIndex' },
-      { char: 'J', hindiChar: 'र', remingtonChar: 'र', finger: 'rightIndex' },
-      { char: 'K', hindiChar: 'क', remingtonChar: 'क', finger: 'rightMiddle' },
-      { char: 'L', hindiChar: 'त', remingtonChar: 'त', finger: 'rightRing' },
-      { char: ';', hindiChar: 'च', remingtonChar: 'च', finger: 'rightPinky' },
-      { char: "'", finger: 'rightPinky' },
-      { char: 'Return', finger: 'rightPinky', width: 'w-24' },
-    ],
-    // ZXCV row
-    [
-      { char: 'Shift', finger: 'leftPinky', width: 'w-28' },
-      { char: 'Z', hindiChar: 'ं', remingtonChar: 'ॅ', finger: 'leftPinky' },
-      { char: 'X', hindiChar: 'ँ', remingtonChar: 'ख', finger: 'leftRing' },
-      { char: 'C', hindiChar: 'म', remingtonChar: 'म', finger: 'leftMiddle' },
-      { char: 'V', hindiChar: 'न', remingtonChar: 'न', finger: 'leftIndex' },
-      { char: 'B', hindiChar: 'व', remingtonChar: 'व', finger: 'leftIndex' },
-      { char: 'N', hindiChar: 'ल', remingtonChar: 'ल', finger: 'rightIndex' },
-      { char: 'M', hindiChar: 'स', remingtonChar: 'स', finger: 'rightIndex' },
-      { char: ',', hindiChar: ',', remingtonChar: ',', finger: 'rightMiddle' },
-      { char: '.', hindiChar: '.', remingtonChar: '।', finger: 'rightRing' },
-      { char: '/', hindiChar: 'य', remingtonChar: 'य', finger: 'rightPinky' },
-      { char: 'Shift', finger: 'rightPinky', width: 'w-28' },
-    ],
-    // Space row
-    [
-      { char: 'Control', finger: 'leftPinky', width: 'w-20' },
-      { char: 'Alt', finger: 'leftPinky', width: 'w-16' },
-      { char: 'Cmd', finger: 'leftPinky', width: 'w-16' },
-      { char: 'Space', finger: 'thumb', width: 'flex-1' },
-      { char: 'Alt', finger: 'rightPinky', width: 'w-16' },
-      { char: 'Fn', finger: 'rightPinky', width: 'w-16' },
-      { char: 'Control', finger: 'rightPinky', width: 'w-20' },
-    ],
-  ];
-
-  const KeyCap = ({ keyData, showHindi, layout }: { keyData: KeyData; showHindi: boolean; layout: 'inscript' | 'remington' }) => {
-    let displayChar = keyData.char;
-    if (showHindi) {
-      if (layout === 'remington' && keyData.remingtonChar) {
-        displayChar = keyData.remingtonChar;
-      } else if (keyData.hindiChar) {
-        displayChar = keyData.hindiChar;
-      }
-    }
-    const baseWidth = keyData.width || 'w-12';
-    
-    return (
-      <div
-        className={`${baseWidth} h-12 m-0.5 rounded border-2 ${fingerColors[keyData.finger]} ${fingerColorsBorder[keyData.finger]} 
-        flex items-center justify-center text-xs font-bold text-foreground shadow-md hover:scale-105 transition-transform cursor-pointer`}
-        onMouseEnter={() =>
-      setActiveKey(keyData.char)}
-        onMouseLeave={() => setActiveKey("")}
-      >
-        <span className="text-center">{displayChar}</span>
-      </div>
-    );
-  };
-
-  const HandDiagram = () => (
-    <div className="mt-8">
-      <HandPositionGuide activeKey={activeKey} activeFinger={selectedDrill?.finger} />
-    </div>
-  );
+  const targetGraphemes = showHindiGuide ? segmentGraphemes(currentDrillText) : [];
+  const typedGraphemes = showHindiGuide ? segmentGraphemes(userInput) : [];
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
-      <SEO title="Keyboard Guide — English & Hindi Keyboard Layouts (Free PDF)" description="Free keyboard layout guides for English QWERTY, Hindi Inscript and Remington with downloadable PDF." keywords="keyboard guide, hindi keyboard layout, inscript layout, remington layout" breadcrumbs={[{name:"Home",path:"/"},{name:"Keyboard Guide",path:"/keyboard-guide"}]} />
+      <SEO
+        title="Keyboard Guide — English QWERTY & Hindi Keyboard Layouts (Free PDF)"
+        description="Free keyboard layout guides for English QWERTY, Hindi InScript, InScript 2, Remington GAIL, Remington CBI, Phonetic, Kruti Dev 010 and DevLys 010."
+        keywords="english keyboard guide, qwerty finger guide, hindi keyboard layout, inscript layout, remington gail layout, kruti dev chart"
+        breadcrumbs={[{ name: "Home", path: "/" }, { name: "Keyboard Guide", path: "/keyboard-guide" }]}
+      />
       <Navbar />
       <AdLayout>
-      
-      <main className="container mx-auto px-4 py-12 flex-1">
-        <h1 className="text-4xl font-bold text-center mb-8 text-foreground">
-          {isHindi ? "कीबोर्ड गाइड" : "Keyboard Guide"}
-        </h1>
+        <main className="container mx-auto px-4 py-8 flex-1 space-y-6">
+          <div className="text-center">
+            <h1 className="text-3xl sm:text-4xl font-bold text-foreground mb-2">
+              {showHindiGuide ? "हिंदी कीबोर्ड गाइड" : "Keyboard Guide"}
+            </h1>
+            <p className="text-sm sm:text-base text-muted-foreground">
+              {showHindiGuide
+                ? "इंटरैक्टिव चार्ट, कुंजी खोजक, मात्रा डेमो, लेआउट तुलना और लाइव अभ्यास।"
+                : "Color-coded English QWERTY finger guide, interactive practice & Hindi layout reference."}
+            </p>
+          </div>
 
-        <Tabs defaultValue="visual" className="w-full">
-          <TabsList className="grid w-full max-w-md mx-auto grid-cols-2">
-            <TabsTrigger value="visual">{isHindi ? "विज़ुअल गाइड" : "Visual Guide"}</TabsTrigger>
-            <TabsTrigger value="practice">{isHindi ? "अभ्यास" : "Practice"}</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="visual" className="mt-8">
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle className="text-center">
-                      {isHindi ? "कीबोर्ड लेआउट - रंग-कोडित फिंगर गाइड" : "Keyboard Layout - Color-Coded Finger Guide"}
-                    </CardTitle>
-                    <CardDescription className="text-center">
-                      {isHindi 
-                        ? "प्रत्येक रंग दिखाता है कि किस उंगली से कुंजी दबानी है"
-                        : "Each color shows which finger to use for that key"}
-                    </CardDescription>
-                  </div>
-                  <Button onClick={handleDownloadPDF} variant="outline" size="sm">
-                    <Download className="h-4 w-4 mr-2" />
-                    {isHindi ? "PDF डाउनलोड करें" : "Download PDF"}
-                  </Button>
+          {/* Language Switcher + Controls Bar (English First Priority) */}
+          <Card>
+            <CardContent className="p-4 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-3">
+                {/* Guide Language Switcher */}
+                <div className="inline-flex rounded-lg border border-border p-1 bg-muted/40">
+                  <button
+                    type="button"
+                    onClick={() => switchGuideLanguage("en")}
+                    className={`px-4 py-1.5 rounded-md text-sm font-semibold transition-colors ${
+                      !showHindiGuide
+                        ? "bg-primary text-primary-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    English
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchGuideLanguage("hi")}
+                    className={`px-4 py-1.5 rounded-md text-sm font-semibold transition-colors ${
+                      showHindiGuide
+                        ? "bg-primary text-primary-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    हिंदी
+                  </button>
                 </div>
-              </CardHeader>
-              <CardContent>
-                {/* Hindi Keyboard Font Selector */}
-                {isHindi && (
-                  <div className="flex flex-wrap items-center gap-4 mb-6 justify-center">
+
+                {/* Hindi Layout & Font Controls (shown only when Hindi guide selected) */}
+                {showHindiGuide && (
+                  <>
                     <div className="flex items-center gap-2">
-                      <label className="text-sm font-medium">
-                        {isHindi ? "कीबोर्ड लेआउट:" : "Keyboard Layout:"}
-                      </label>
-                      <Select value={hindiKeyboardLayout} onValueChange={setHindiKeyboardLayout}>
-                        <SelectTrigger className="w-[180px]">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {hindiKeyboardLayouts.map((layout) => (
-                            <SelectItem key={layout.value} value={layout.value}>
-                              {layout.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <label className="text-sm font-medium">
-                        {isHindi ? "हिंदी फ़ॉन्ट:" : "Hindi Font:"}
-                      </label>
-                      <Select value={hindiKeyboardFont} onValueChange={setHindiKeyboardFont}>
+                      <Keyboard className="h-4 w-4 text-primary" />
+                      <Select
+                        value={hindiConfig.layout}
+                        onValueChange={(v) => {
+                          setHindiKeyboardLayout(v as HindiLayoutId);
+                          setUserInput("");
+                          setStartTime(null);
+                        }}
+                      >
                         <SelectTrigger className="w-[200px]">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          {hindiKeyboardFonts.map((font) => (
-                            <SelectItem key={font.value} value={font.value}>
-                              {font.name}
-                            </SelectItem>
-                          ))}
+                          <SelectGroup>
+                            <SelectLabel>Unicode Layouts</SelectLabel>
+                            {UNICODE_LAYOUT_LIST.map((l) => (
+                              <SelectItem key={l.id} value={l.id}>
+                                {l.name}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                          <SelectGroup>
+                            <SelectLabel>Legacy Layouts</SelectLabel>
+                            {LEGACY_LAYOUT_LIST.map((l) => (
+                              <SelectItem key={l.id} value={l.id}>
+                                {l.name}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
                         </SelectContent>
                       </Select>
                     </div>
-                  </div>
-                )}
 
-                {/* Language Toggle */}
-                <div className="flex justify-center mb-6">
-                  <div className="inline-flex rounded-lg border border-border p-1">
-                    <button
-                      onClick={() => setActiveKey("")}
-                      className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                        !isHindi ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      English
-                    </button>
-                    <button
-                      onClick={() => setActiveKey("")}
-                      className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                        isHindi ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      हिंदी
-                    </button>
-                  </div>
-                </div>
-
-                {/* Keyboard Layout */}
-                <div className="max-w-full overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                  <div ref={keyboardRef} className="mx-auto min-w-[900px] max-w-5xl rounded-lg border-2 border-border bg-muted/30 p-4" style={{ fontFamily: isHindi ? hindiKeyboardFont : undefined }} aria-label="Full desktop keyboard finger guide">
-                    <div className="mb-3 flex gap-1" aria-label="Function keys">
-                      {["Esc", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "PrtSc", "Home", "End"].map((key) => (
-                        <div key={key} className="flex h-8 min-w-10 flex-1 items-center justify-center rounded border border-border bg-card text-[10px] font-semibold text-muted-foreground shadow-sm">{key}</div>
-                      ))}
-                    </div>
-                    {keyboardRows.map((row, rowIndex) => (
-                      <div key={rowIndex} className="flex justify-center mb-1">
-                        {row.map((keyData, keyIndex) => (
-                          <KeyCap key={`${rowIndex}-${keyIndex}`} keyData={keyData} showHindi={isHindi} layout={hindiKeyboardLayout} />
+                    <Select value={hindiConfig.fontId} onValueChange={setHindiFontById}>
+                      <SelectTrigger className="w-[180px]">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {compatibleFonts.map((f) => (
+                          <SelectItem key={f.id} value={f.id} style={{ fontFamily: f.cssFamily }}>
+                            {f.name}
+                          </SelectItem>
                         ))}
-                      </div>
-                    ))}
-                    <div className="mt-2 flex justify-end gap-1" aria-label="Arrow keys">
-                      {["←", "↑", "↓", "→"].map((key) => <div key={key} className="flex h-9 w-12 items-center justify-center rounded border border-border bg-card text-sm font-bold shadow-sm">{key}</div>)}
-                    </div>
-                  </div>
-                </div>
+                      </SelectContent>
+                    </Select>
 
-                {/* Color Legend */}
-                <div className="mt-8 grid grid-cols-2 md:grid-cols-4 gap-4 max-w-3xl mx-auto">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded bg-red-500 border-2 border-red-600"></div>
-                    <span className="text-sm">{isHindi ? "बायीं छोटी उंगली" : "Left Pinky"}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded bg-orange-500 border-2 border-orange-600"></div>
-                    <span className="text-sm">{isHindi ? "बायीं अनामिका" : "Left Ring"}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded bg-yellow-400 border-2 border-yellow-500"></div>
-                    <span className="text-sm">{isHindi ? "बायीं मध्य उंगली" : "Left Middle"}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded bg-green-500 border-2 border-green-600"></div>
-                    <span className="text-sm">{isHindi ? "बायीं तर्जनी" : "Left Index"}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded bg-blue-500 border-2 border-blue-600"></div>
-                    <span className="text-sm">{isHindi ? "दायीं तर्जनी" : "Right Index"}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded bg-indigo-500 border-2 border-indigo-600"></div>
-                    <span className="text-sm">{isHindi ? "दायीं मध्य उंगली" : "Right Middle"}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded bg-purple-500 border-2 border-purple-600"></div>
-                    <span className="text-sm">{isHindi ? "दायीं अनामिका" : "Right Ring"}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded bg-pink-400 border-2 border-pink-500"></div>
-                    <span className="text-sm">{isHindi ? "दायीं छोटी उंगली" : "Right Pinky"}</span>
-                  </div>
-                </div>
+                    <Badge variant="secondary">{getEncodingLabel(layoutDef.encoding)}</Badge>
+                  </>
+                )}
+              </div>
 
-                {/* Hand Diagrams */}
-                <HandDiagram />
-              </CardContent>
-            </Card>
-          </TabsContent>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" onClick={() => window.print()} className="gap-1.5">
+                  <Printer className="h-4 w-4" /> Print
+                </Button>
+                <Button variant="outline" size="sm" onClick={handleDownloadPDF} className="gap-1.5">
+                  <Download className="h-4 w-4" /> PDF
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
 
-          <TabsContent value="practice" className="mt-8">
-            {!selectedDrill ? (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-center">
-                    {isHindi ? "टाइपिंग अभ्यास - फिंगर ड्रिल" : "Typing Practice - Finger Drills"}
-                  </CardTitle>
-                  <CardDescription className="text-center">
-                    {isHindi 
-                      ? "अलग-अलग पंक्तियों और उंगलियों के लिए अभ्यास चुनें"
-                      : "Select exercises for different rows and fingers"}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  {/* Home Row Drills */}
-                  <div className="mb-8">
-                    <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                      <div className="w-3 h-3 rounded-full bg-primary"></div>
-                      {getCategoryName("homeRow")}
-                    </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                      {drillExercises.filter(d => d.category === "homeRow").map(drill => (
-                        <Card 
-                          key={drill.id}
-                          className="cursor-pointer hover:border-primary transition-colors"
-                          onClick={() => handleDrillSelect(drill)}
-                        >
-                          <CardContent className="p-4">
-                            <h4 className="font-semibold mb-2 text-sm">
-                              {isHindi ? drill.nameHindi : drill.name}
-                            </h4>
-                            <p className="text-xs text-muted-foreground">
-                              {isHindi ? drill.descriptionHindi : drill.description}
-                            </p>
-                            <div className={`mt-3 w-8 h-8 rounded ${fingerColors[drill.finger]} border-2 ${fingerColorsBorder[drill.finger]}`}></div>
-                          </CardContent>
-                        </Card>
-                      ))}
-                    </div>
-                  </div>
+          <Tabs defaultValue="visual" className="w-full">
+            <TabsList
+              className={`grid w-full max-w-2xl mx-auto ${
+                showHindiGuide ? "grid-cols-4" : "grid-cols-2 max-w-md"
+              }`}
+            >
+              <TabsTrigger value="visual">{showHindiGuide ? "Keyboard Chart" : "Visual Guide"}</TabsTrigger>
+              {showHindiGuide && <TabsTrigger value="search">Key Finder</TabsTrigger>}
+              {showHindiGuide && <TabsTrigger value="matras">Matras &amp; Conjuncts</TabsTrigger>}
+              <TabsTrigger value="practice">{showHindiGuide ? "Interactive Practice" : "Practice"}</TabsTrigger>
+            </TabsList>
 
-                  {/* Top Row Drills */}
-                  <div className="mb-8">
-                    <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                      <div className="w-3 h-3 rounded-full bg-primary"></div>
-                      {getCategoryName("topRow")}
-                    </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                      {drillExercises.filter(d => d.category === "topRow").map(drill => (
-                        <Card 
-                          key={drill.id}
-                          className="cursor-pointer hover:border-primary transition-colors"
-                          onClick={() => handleDrillSelect(drill)}
-                        >
-                          <CardContent className="p-4">
-                            <h4 className="font-semibold mb-2 text-sm">
-                              {isHindi ? drill.nameHindi : drill.name}
-                            </h4>
-                            <p className="text-xs text-muted-foreground">
-                              {isHindi ? drill.descriptionHindi : drill.description}
-                            </p>
-                            <div className={`mt-3 w-8 h-8 rounded ${fingerColors[drill.finger]} border-2 ${fingerColorsBorder[drill.finger]}`}></div>
-                          </CardContent>
-                        </Card>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Bottom Row Drills */}
-                  <div className="mb-8">
-                    <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                      <div className="w-3 h-3 rounded-full bg-primary"></div>
-                      {getCategoryName("bottomRow")}
-                    </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                      {drillExercises.filter(d => d.category === "bottomRow").map(drill => (
-                        <Card 
-                          key={drill.id}
-                          className="cursor-pointer hover:border-primary transition-colors"
-                          onClick={() => handleDrillSelect(drill)}
-                        >
-                          <CardContent className="p-4">
-                            <h4 className="font-semibold mb-2 text-sm">
-                              {isHindi ? drill.nameHindi : drill.name}
-                            </h4>
-                            <p className="text-xs text-muted-foreground">
-                              {isHindi ? drill.descriptionHindi : drill.description}
-                            </p>
-                            <div className={`mt-3 w-8 h-8 rounded ${fingerColors[drill.finger]} border-2 ${fingerColorsBorder[drill.finger]}`}></div>
-                          </CardContent>
-                        </Card>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Numbers Drills */}
-                  <div>
-                    <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                      <div className="w-3 h-3 rounded-full bg-primary"></div>
-                      {getCategoryName("numbers")}
-                    </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                      {drillExercises.filter(d => d.category === "numbers").map(drill => (
-                        <Card 
-                          key={drill.id}
-                          className="cursor-pointer hover:border-primary transition-colors"
-                          onClick={() => handleDrillSelect(drill)}
-                        >
-                          <CardContent className="p-4">
-                            <h4 className="font-semibold mb-2 text-sm">
-                              {isHindi ? drill.nameHindi : drill.name}
-                            </h4>
-                            <p className="text-xs text-muted-foreground">
-                              {isHindi ? drill.descriptionHindi : drill.description}
-                            </p>
-                            <div className={`mt-3 w-8 h-8 rounded ${fingerColors[drill.finger]} border-2 ${fingerColorsBorder[drill.finger]}`}></div>
-                          </CardContent>
-                        </Card>
-                      ))}
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ) : (
-              <div className="space-y-6">
-                {/* Drill Header */}
+            {/* Tab 1: Visual Chart */}
+            <TabsContent value="visual" className="mt-6 space-y-6">
+              {!showHindiGuide ? (
+                /* ====== ENGLISH QWERTY VISUAL GUIDE ====== */
                 <Card>
                   <CardHeader>
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <CardTitle>{isHindi ? selectedDrill.nameHindi : selectedDrill.name}</CardTitle>
-                        <CardDescription>{isHindi ? selectedDrill.descriptionHindi : selectedDrill.description}</CardDescription>
-                      </div>
-                      <Button onClick={() => setSelectedDrill(null)} variant="outline">
-                        {isHindi ? "वापस जाएं" : "Back"}
-                      </Button>
-                    </div>
+                    <CardTitle className="text-center">
+                      English QWERTY Keyboard Layout — Color-Coded Finger Guide
+                    </CardTitle>
+                    <CardDescription className="text-center">
+                      Each color shows which finger to use for that key. Place index fingers on <strong>F</strong> and <strong>J</strong>.
+                    </CardDescription>
                   </CardHeader>
-                </Card>
+                  <CardContent>
+                    <div className="max-w-full overflow-x-auto pb-2">
+                      <div
+                        ref={keyboardRef}
+                        className="mx-auto min-w-[780px] max-w-5xl rounded-xl border border-border bg-muted/30 p-4"
+                        aria-label="English QWERTY keyboard finger guide"
+                      >
+                        <div className="mb-3 flex gap-1" aria-label="Function keys">
+                          {["Esc", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "PrtSc", "Home", "End"].map((key) => (
+                            <div
+                              key={key}
+                              className="flex h-8 min-w-10 flex-1 items-center justify-center rounded border border-border bg-card text-[10px] font-semibold text-muted-foreground shadow-sm"
+                            >
+                              {key}
+                            </div>
+                          ))}
+                        </div>
+                        {ENGLISH_KEYBOARD_ROWS.map((row, rowIdx) => (
+                          <div key={rowIdx} className="flex justify-center gap-1 mb-1">
+                            {row.map((keyData, keyIdx) => (
+                              <div
+                                key={`${rowIdx}-${keyIdx}`}
+                                onMouseEnter={() => setActiveKey(keyData.char)}
+                                onMouseLeave={() => setActiveKey("")}
+                                className={`${keyData.width || "flex-1 min-w-[42px]"} h-12 rounded-md border-2 ${
+                                  ENGLISH_FINGER_BG[keyData.finger] || "bg-muted border-border"
+                                } flex flex-col items-center justify-center text-xs font-bold text-foreground shadow-sm hover:scale-105 transition-transform cursor-pointer relative`}
+                              >
+                                <span>{keyData.char}</span>
+                                {(keyData.char === "F" || keyData.char === "J") && (
+                                  <span className="absolute bottom-1 h-0.5 w-3 rounded-full bg-foreground/50" />
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        ))}
+                        <div className="mt-2 flex justify-end gap-1" aria-label="Arrow keys">
+                          {["←", "↑", "↓", "→"].map((key) => (
+                            <div
+                              key={key}
+                              className="flex h-9 w-12 items-center justify-center rounded border border-border bg-card text-sm font-bold shadow-sm"
+                            >
+                              {key}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
 
-                {/* Stats */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  <Card className="p-4">
-                    <p className="text-sm text-muted-foreground mb-1">{isHindi ? "WPM" : "WPM"}</p>
-                    <p className="text-2xl font-bold text-foreground">{wpm}</p>
+                    {/* Finger Legend */}
+                    <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-3xl mx-auto text-xs sm:text-sm">
+                      {[
+                        { color: "bg-rose-500", label: "Left Pinky" },
+                        { color: "bg-orange-500", label: "Left Ring" },
+                        { color: "bg-amber-500", label: "Left Middle" },
+                        { color: "bg-emerald-500", label: "Left Index" },
+                        { color: "bg-cyan-500", label: "Right Index" },
+                        { color: "bg-blue-500", label: "Right Middle" },
+                        { color: "bg-violet-500", label: "Right Ring" },
+                        { color: "bg-pink-500", label: "Right Pinky" },
+                      ].map((item) => (
+                        <div key={item.label} className="flex items-center gap-2">
+                          <span className={`h-4 w-4 rounded-sm ${item.color}`} />
+                          <span>{item.label}</span>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="mt-8">
+                      <HandPositionGuide activeKey={activeKey} />
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : (
+                /* ====== HINDI VISUAL GUIDE ====== */
+                <>
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center justify-between flex-wrap gap-2">
+                        <span>
+                          {layoutDef.name} ({layoutDef.nameHi})
+                        </span>
+                        <div className="flex gap-1">
+                          {layoutDef.examSupport.map((e) => (
+                            <Badge key={e} variant="outline" className="text-xs">
+                              {e}
+                            </Badge>
+                          ))}
+                        </div>
+                      </CardTitle>
+                      <CardDescription>{layoutDef.description}</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div ref={keyboardRef}>
+                        <VirtualHindiKeyboard
+                          layoutId={hindiConfig.layout}
+                          fontId={hindiConfig.fontId}
+                          mode={hindiConfig.virtualKeyboardMode}
+                          onModeChange={setVirtualKeyboardMode}
+                          showFingerGuidance={hindiConfig.showFingerGuidance}
+                          activeKeyCode={activeCode}
+                          nextKeyCode={charMatches[0]?.code}
+                          nextKeyShift={charMatches[0]?.shift}
+                        />
+                      </div>
+                      <div className="mt-6">
+                        <HandPositionGuide activeFinger={nextHint?.finger} />
+                      </div>
+                    </CardContent>
                   </Card>
-                  <Card className="p-4">
-                    <p className="text-sm text-muted-foreground mb-1">{isHindi ? "सटीकता" : "Accuracy"}</p>
-                    <p className="text-2xl font-bold text-success">{accuracy}%</p>
+
+                  {/* Layout Comparison */}
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-lg">Hindi Keyboard Layout Comparison</CardTitle>
+                    </CardHeader>
+                    <CardContent className="overflow-x-auto">
+                      <table className="w-full text-sm border-collapse">
+                        <thead>
+                          <tr className="border-b text-left text-muted-foreground">
+                            <th className="py-2 pr-4">Layout</th>
+                            <th className="py-2 pr-4">Category</th>
+                            <th className="py-2 pr-4">Encoding</th>
+                            <th className="py-2 pr-4">Exams</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {HINDI_LAYOUT_LIST.map((l) => (
+                            <tr
+                              key={l.id}
+                              className={`border-b ${
+                                l.id === hindiConfig.layout ? "bg-primary/10 font-medium" : ""
+                              }`}
+                            >
+                              <td className="py-2 pr-4">{l.name}</td>
+                              <td className="py-2 pr-4 capitalize">{l.category}</td>
+                              <td className="py-2 pr-4">{getEncodingLabel(l.encoding)}</td>
+                              <td className="py-2 pr-4 text-xs text-muted-foreground">
+                                {l.examSupport.join(", ")}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </CardContent>
                   </Card>
-                  <Card className="p-4">
-                    <p className="text-sm text-muted-foreground mb-1">{isHindi ? "गलतियां" : "Errors"}</p>
-                    <p className="text-2xl font-bold text-destructive">{errors}</p>
+                </>
+              )}
+            </TabsContent>
+
+            {/* Tab 2: Character <-> Physical Key Finder (Hindi) */}
+            {showHindiGuide && (
+              <TabsContent value="search" className="mt-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2 text-lg">
+                        <Search className="h-4 w-4 text-primary" /> Find Physical Key for Hindi Character
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <Input
+                        value={searchChar}
+                        onChange={(e) => setSearchChar(e.target.value)}
+                        placeholder="Paste or type a Hindi char e.g. क, ि, त्र, ज्ञ"
+                        style={{ fontFamily: hindiFontFamily }}
+                        className="text-lg"
+                      />
+                      {searchChar.trim() && (
+                        <div className="space-y-2">
+                          {charMatches.length > 0 ? (
+                            charMatches.map((m, idx) => (
+                              <div key={idx} className="rounded-lg border p-3 flex items-center justify-between">
+                                <div>
+                                  <p className="font-mono font-bold text-lg text-primary">
+                                    {m.altGr ? "AltGr + " : ""}
+                                    {m.shift ? "Shift + " : ""}
+                                    {m.label}
+                                  </p>
+                                  <p className="text-xs text-muted-foreground">
+                                    {FINGER_LABELS[m.finger].en} ({FINGER_LABELS[m.finger].hi})
+                                  </p>
+                                </div>
+                                <span className="text-2xl font-bold" style={{ fontFamily: hindiFontFamily }}>
+                                  {formatMatraForDisplay(m.char)}
+                                </span>
+                              </div>
+                            ))
+                          ) : (
+                            <p className="text-sm text-muted-foreground">
+                              No direct single-key mapping found in {layoutDef.shortName}. Try composing with halant (्).
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </CardContent>
                   </Card>
-                  <Card className="p-4">
-                    <p className="text-sm text-muted-foreground mb-1">{isHindi ? "प्रगति" : "Progress"}</p>
-                    <p className="text-2xl font-bold text-primary">{Math.round(progress)}%</p>
+
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2 text-lg">
+                        <Search className="h-4 w-4 text-primary" /> Find Hindi Output for Physical Key
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <Input
+                        value={searchPhysKey}
+                        onChange={(e) => setSearchPhysKey(e.target.value.slice(0, 2))}
+                        placeholder="Enter English key e.g. K, D, F, A, ;"
+                        className="text-lg font-mono"
+                      />
+                      {physMatch ? (
+                        <div className="rounded-lg border p-4 space-y-2">
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-muted-foreground">Normal:</span>
+                            <span className="text-2xl font-bold" style={{ fontFamily: hindiFontFamily }}>
+                              {physMatch.displayNormal || physMatch.normal}
+                            </span>
+                          </div>
+                          {physMatch.shift && (
+                            <div className="flex justify-between items-center">
+                              <span className="text-sm text-muted-foreground">Shift + {physMatch.label}:</span>
+                              <span className="text-2xl font-bold" style={{ fontFamily: hindiFontFamily }}>
+                                {physMatch.displayShift || physMatch.shift}
+                              </span>
+                            </div>
+                          )}
+                          {physMatch.altGr && (
+                            <div className="flex justify-between items-center">
+                              <span className="text-sm text-muted-foreground">AltGr + {physMatch.label}:</span>
+                              <span className="text-2xl font-bold" style={{ fontFamily: hindiFontFamily }}>
+                                {physMatch.altGr}
+                              </span>
+                            </div>
+                          )}
+                          <p className="text-xs text-muted-foreground pt-1">
+                            Finger: <strong>{FINGER_LABELS[physMatch.finger].en}</strong>
+                          </p>
+                        </div>
+                      ) : searchPhysKey.trim() ? (
+                        <p className="text-sm text-muted-foreground">
+                          No mapping found for key &quot;{searchPhysKey}&quot;.
+                        </p>
+                      ) : null}
+                    </CardContent>
                   </Card>
                 </div>
+              </TabsContent>
+            )}
 
-                {/* Progress Bar */}
-                <Card className="p-4">
-                  <Progress value={progress} className="h-2" />
+            {/* Tab 3: Matras & Conjuncts (Hindi) */}
+            {showHindiGuide && (
+              <TabsContent value="matras" className="mt-6 space-y-6">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-lg">Matra Typing Reference ({layoutDef.shortName})</CardTitle>
+                    <CardDescription>
+                      Isolated matras are shown with a dotted circle (◌) for clarity only. Never type the dotted circle.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                    {MATRA_DEMOS.map((m) => {
+                      const matraChar = Array.from(m.label)[0];
+                      const hint = findKeysForCharacter(hindiConfig.layout, matraChar)[0];
+                      return (
+                        <div key={m.label} className="rounded-lg border p-3 text-center">
+                          <p className="text-2xl font-bold text-primary" style={{ fontFamily: hindiFontFamily }}>
+                            {formatMatraForDisplay(matraChar)}
+                          </p>
+                          <p className="text-xs text-muted-foreground">{m.label}</p>
+                          <p className="text-sm mt-1" style={{ fontFamily: hindiFontFamily }}>
+                            उदा.: <strong>{m.example}</strong>
+                          </p>
+                          {hint && (
+                            <Badge variant="outline" className="mt-1 font-mono text-[10px]">
+                              {hint.shift ? "Shift+" : ""}
+                              {hint.label}
+                            </Badge>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </CardContent>
                 </Card>
 
-                {/* Typing Area */}
-                <Card className="p-6">
-                  <div className="text-2xl leading-relaxed font-mono mb-6 select-none break-words">
-                    {(isHindi ? selectedDrill.textHindi : selectedDrill.text).split("").map((char, index) => (
-                      <span key={index} className={getCharacterClass(index)}>
-                        {char}
-                      </span>
-                    ))}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-lg">संयुक्ताक्षर (Conjuncts) Typing Guide</CardTitle>
+                  </CardHeader>
+                  <CardContent className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    {SAMYUKT_DEMOS.map((s) => {
+                      const hint = findKeysForCharacter(hindiConfig.layout, s.char)[0];
+                      return (
+                        <div key={s.char} className="rounded-lg border p-3 text-center">
+                          <p className="text-3xl font-bold" style={{ fontFamily: hindiFontFamily }}>
+                            {s.char}
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-1">{s.parts}</p>
+                          <p className="text-sm mt-1" style={{ fontFamily: hindiFontFamily }}>
+                            उदा.: {s.example}
+                          </p>
+                          {hint && (
+                            <Badge className="mt-1 font-mono text-[10px]" variant="secondary">
+                              Direct: {hint.shift ? "Shift+" : ""}
+                              {hint.label}
+                            </Badge>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+            )}
+
+            {/* Tab 4: Interactive Practice (English & Hindi) */}
+            <TabsContent value="practice" className="mt-6 space-y-5">
+              <div className="flex flex-wrap gap-2 justify-center">
+                {(showHindiGuide ? hindiDrills.slice(0, 8) : ENGLISH_DRILLS).map((d, idx) => (
+                  <Button
+                    key={d.id}
+                    size="sm"
+                    variant={selectedDrillIdx === idx ? "default" : "outline"}
+                    onClick={() => {
+                      setSelectedDrillIdx(idx);
+                      setUserInput("");
+                      setStartTime(null);
+                      hindiEngine.resetComposition();
+                      setTimeout(() => inputRef.current?.focus(), 50);
+                    }}
+                  >
+                    {"titleHi" in d ? d.titleHi : d.title}
+                  </Button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-3 gap-3 max-w-xl mx-auto">
+                <Card className="p-3 text-center">
+                  <p className="text-xs text-muted-foreground">WPM</p>
+                  <p className="text-2xl font-bold">{displayWpm}</p>
+                </Card>
+                <Card className="p-3 text-center">
+                  <p className="text-xs text-muted-foreground">Accuracy</p>
+                  <p className="text-2xl font-bold text-success">{displayAccuracy}%</p>
+                </Card>
+                <Card className="p-3 text-center">
+                  <p className="text-xs text-muted-foreground">Errors</p>
+                  <p className="text-2xl font-bold text-destructive">{displayErrors}</p>
+                </Card>
+              </div>
+
+              <Progress
+                value={Math.min(100, (userInput.length / Math.max(currentDrillText.length, 1)) * 100)}
+                className="h-2 max-w-3xl mx-auto"
+              />
+
+              <Card className="max-w-4xl mx-auto">
+                <CardContent className="p-4 sm:p-6 space-y-4">
+                  <div
+                    className="text-xl sm:text-2xl leading-relaxed p-3 rounded-lg bg-muted/30"
+                    style={{
+                      fontFamily: showHindiGuide ? hindiFontFamily : "monospace",
+                      lineHeight: showHindiGuide ? 1.9 : 1.7,
+                    }}
+                  >
+                    {showHindiGuide
+                      ? targetGraphemes.map((g, i) => (
+                          <span
+                            key={i}
+                            className={
+                              i < typedGraphemes.length
+                                ? typedGraphemes[i] === g
+                                  ? "text-success"
+                                  : "text-destructive bg-destructive/15 rounded"
+                                : i === typedGraphemes.length
+                                  ? "bg-primary/20 underline decoration-primary"
+                                  : "text-muted-foreground"
+                            }
+                          >
+                            {g}
+                          </span>
+                        ))
+                      : currentDrillText.split("").map((ch, i) => (
+                          <span
+                            key={i}
+                            className={
+                              i < userInput.length
+                                ? userInput[i] === ch
+                                  ? "text-success"
+                                  : "text-destructive bg-destructive/15 rounded"
+                                : i === userInput.length
+                                  ? "bg-primary/20 underline decoration-primary"
+                                  : "text-muted-foreground"
+                            }
+                          >
+                            {ch}
+                          </span>
+                        ))}
                   </div>
-                  
+
                   <textarea
                     ref={inputRef}
                     value={userInput}
-                    onChange={handleInputChange}
-                    className="w-full p-4 text-xl font-mono border-2 border-border rounded-lg focus:outline-none focus:border-primary resize-none bg-background"
-                    placeholder={isHindi ? "यहां टाइप करें..." : "Type here..."}
+                    onKeyDown={showHindiGuide ? hindiEngine.handleKeyDown : undefined}
+                    onChange={
+                      showHindiGuide
+                        ? hindiEngine.handleChange
+                        : (e) => {
+                            if (!startTime && e.target.value.length > 0) setStartTime(Date.now());
+                            setUserInput(e.target.value.slice(0, currentDrillText.length));
+                          }
+                    }
+                    className="w-full p-4 text-xl border-2 border-border rounded-lg focus:outline-none focus:border-primary resize-none bg-background"
+                    style={{ fontFamily: showHindiGuide ? hindiFontFamily : "monospace" }}
+                    placeholder={
+                      showHindiGuide
+                        ? `यहाँ ${layoutDef.shortName} में अभ्यास करें...`
+                        : "Start typing here..."
+                    }
                     rows={3}
-                    autoFocus
                     spellCheck={false}
                   />
 
-                  <div className="mt-4 flex items-center justify-between">
-                    <span className="text-sm text-muted-foreground">
-                      {userInput.length} / {isHindi ? selectedDrill.textHindi.length : selectedDrill.text.length} {isHindi ? "अक्षर" : "characters"}
-                    </span>
-                    <Button onClick={handleRestart} variant="outline" size="sm">
-                      <RotateCcw className="h-4 w-4 mr-2" />
-                      {isHindi ? "फिर से शुरू करें" : "Restart"}
+                  <div className="flex justify-center">
+                    <Button variant="outline" onClick={handleRestart} className="gap-2">
+                      <RotateCcw className="h-4 w-4" /> Restart Drill
                     </Button>
                   </div>
-                </Card>
+                </CardContent>
+              </Card>
 
-                {/* Completion Message */}
-                {progress === 100 && (
-                  <Card className="p-6 bg-success/10 border-success">
-                    <div className="text-center">
-                      <h3 className="text-2xl font-bold text-success mb-2">
-                        {isHindi ? "बधाई हो! 🎉" : "Congratulations! 🎉"}
-                      </h3>
-                      <p className="text-muted-foreground mb-4">
-                        {isHindi 
-                          ? `आपने ${wpm} WPM की गति और ${accuracy}% सटीकता के साथ ड्रिल पूरा किया!`
-                          : `You completed the drill with ${wpm} WPM speed and ${accuracy}% accuracy!`}
-                      </p>
-                      <div className="flex gap-4 justify-center">
-                        <Button onClick={handleRestart}>
-                          <RotateCcw className="h-4 w-4 mr-2" />
-                          {isHindi ? "फिर से प्रयास करें" : "Try Again"}
-                        </Button>
-                        <Button onClick={() => setSelectedDrill(null)} variant="outline">
-                          {isHindi ? "नया ड्रिल चुनें" : "Choose New Drill"}
-                        </Button>
-                      </div>
-                    </div>
-                  </Card>
-                )}
-              </div>
-            )}
-          </TabsContent>
-        </Tabs>
-      </main>
-
-      <Footer />
+              {showHindiGuide ? (
+                <VirtualHindiKeyboard
+                  layoutId={hindiConfig.layout}
+                  fontId={hindiConfig.fontId}
+                  mode={hindiConfig.virtualKeyboardMode}
+                  onModeChange={setVirtualKeyboardMode}
+                  showFingerGuidance={hindiConfig.showFingerGuidance}
+                  activeKeyCode={activeCode}
+                  nextKeyCode={nextHint?.code}
+                  nextKeyShift={nextHint?.shift}
+                  nextKeyAltGr={nextHint?.altGr}
+                  onKeyPress={(char, code) => {
+                    hindiEngine.insertVirtualKey(char, code, inputRef.current);
+                    inputRef.current?.focus();
+                  }}
+                />
+              ) : (
+                <HandPositionGuide activeFinger={activeEnglishDrill.finger} />
+              )}
+            </TabsContent>
+          </Tabs>
+        </main>
+        <Footer />
       </AdLayout>
     </div>
   );

@@ -1,10 +1,16 @@
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
 
 interface LanguageContextType {
   isHindi: boolean;
+  setIsHindi: (hindi: boolean) => void;
   toggleLanguage: () => void;
   t: (key: string) => string;
+  isHindiConfigModalOpen: boolean;
+  openHindiConfigModal: () => void;
+  closeHindiConfigModal: () => void;
 }
+
+const LANGUAGE_STORAGE_KEY = 'tm_language';
 
 const translations: Record<string, { en: string; hi: string }> = {
   dashboard: { en: "Dashboard", hi: "डैशबोर्ड" },
@@ -43,7 +49,7 @@ const translations: Record<string, { en: string; hi: string }> = {
   perfectWarmup: { en: "Perfect for a quick warm-up", hi: "त्वरित वार्म-अप के लिए बिल्कुल सही" },
   popularDuration: { en: "Most popular test duration", hi: "सबसे लोकप्रिय टेस्ट अवधि" },
   testEndurance: { en: "Test your endurance", hi: "अपनी सहनशक्ति का परीक्षण करें" },
-  
+
   // Games page translations
   funTypingGames: { en: "Fun Typing Games", hi: "मजेदार टाइपिंग गेम्स" },
   gameTagline: { en: "Learn typing while having fun - improve speed with games", hi: "खेल खेल में टाइपिंग सीखें - मज़े के साथ स्पीड बढ़ाएं" },
@@ -61,7 +67,7 @@ const translations: Record<string, { en: string; hi: string }> = {
   spaceTypingInfo: { en: "Defend Earth by typing words on alien ships before they attack!", hi: "हमला करने से पहले एलियन जहाजों पर शब्द टाइप करके पृथ्वी की रक्षा करें!" },
   comingSoon: { en: "Coming Soon", hi: "जल्द आ रहा है" },
   playNow: { en: "Play Now", hi: "अभी खेलें" },
-  
+
   // Game UI translations
   score: { en: "Score", hi: "स्कोर" },
   level: { en: "Level", hi: "लेवल" },
@@ -94,26 +100,63 @@ const translations: Record<string, { en: string; hi: string }> = {
   totalTime: { en: "Total Time", hi: "कुल समय" },
   typeWords: { en: "Type words...", hi: "शब्द टाइप करें..." },
   shootBubbles: { en: "Type to shoot bubbles...", hi: "बुलबुले शूट करने के लिए टाइप करें..." },
-  
+
   // Navigation & UI
   navigation: { en: "Navigation", hi: "नेविगेशन" },
   more: { en: "More", hi: "अधिक" },
   examHistory: { en: "Exam History", hi: "परीक्षा इतिहास" },
+  configureHindiTyping: { en: "Configure Hindi Typing", hi: "हिंदी टाइपिंग कॉन्फ़िगर करें" },
 };
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
 export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [isHindi, setIsHindi] = useState(false);
+  const [isHindi, setIsHindiState] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(LANGUAGE_STORAGE_KEY) === 'hi';
+    } catch {
+      return false;
+    }
+  });
+  const [isHindiConfigModalOpen, setIsHindiConfigModalOpen] = useState(false);
 
-  const toggleLanguage = () => setIsHindi(!isHindi);
+  const setIsHindi = useCallback((hindi: boolean) => {
+    setIsHindiState(hindi);
+    try {
+      localStorage.setItem(LANGUAGE_STORAGE_KEY, hindi ? 'hi' : 'en');
+    } catch {
+      // ignore storage errors
+    }
+    window.dispatchEvent(new CustomEvent('languageChanged', { detail: { isHindi: hindi } }));
+  }, []);
+
+  const toggleLanguage = useCallback(() => {
+    setIsHindi(!isHindi);
+  }, [isHindi, setIsHindi]);
+
+  const openHindiConfigModal = useCallback(() => setIsHindiConfigModalOpen(true), []);
+  const closeHindiConfigModal = useCallback(() => setIsHindiConfigModalOpen(false), []);
+
+  useEffect(() => {
+    document.documentElement.lang = isHindi ? 'hi' : 'en';
+  }, [isHindi]);
 
   const t = (key: string): string => {
     return translations[key]?.[isHindi ? 'hi' : 'en'] || key;
   };
 
   return (
-    <LanguageContext.Provider value={{ isHindi, toggleLanguage, t }}>
+    <LanguageContext.Provider
+      value={{
+        isHindi,
+        setIsHindi,
+        toggleLanguage,
+        t,
+        isHindiConfigModalOpen,
+        openHindiConfigModal,
+        closeHindiConfigModal,
+      }}
+    >
       {children}
     </LanguageContext.Provider>
   );

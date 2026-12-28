@@ -9,7 +9,9 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import AdLayout from "@/components/AdLayout";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useFont } from "@/contexts/FontContext";
 import { getProgressData, markLessonComplete } from "@/lib/progressTracker";
+import { generateHindiLessonsForLayout, getFontCssFamily, getLayoutDefinition } from "@/lib/hindi";
 import SEO from "@/components/SEO";
 
 interface Lesson {
@@ -27,9 +29,12 @@ interface Lesson {
 const Lessons = () => {
   const navigate = useNavigate();
   const { isHindi } = useLanguage();
+  const { hindiConfig } = useFont();
   const progressData = getProgressData();
+  const layoutDef = getLayoutDefinition(hindiConfig.layout);
+  const hindiFontFamily = getFontCssFamily(hindiConfig.fontId);
 
-  const [lessons] = useState<Lesson[]>([
+  const [englishLessons] = useState<Lesson[]>([
     // KEY DRILLS - Beginner
     {
       id: "key-home-row",
@@ -147,6 +152,20 @@ const Lessons = () => {
     }
   ]);
 
+  const hindiLessons: Lesson[] = generateHindiLessonsForLayout(hindiConfig.layout).map((hl) => ({
+    id: hl.id,
+    title: hl.title,
+    titleHindi: hl.titleHi,
+    description: hl.description,
+    descriptionHindi: hl.descriptionHi,
+    type: hl.type,
+    level: hl.level,
+    practiceText: hl.practiceText,
+    practiceTextHindi: hl.practiceText,
+  }));
+
+  const lessons = isHindi ? hindiLessons : englishLessons;
+
   const getLevelColor = (level: string) => {
     switch (level) {
       case "beginner":
@@ -230,9 +249,13 @@ const Lessons = () => {
               {isHindi ? "चरण-दर-चरण टच टाइपिंग सीखें" : "Learn Touch Typing Step by Step"}
             </h2>
             <p className="text-xl text-muted-foreground">
-              {isHindi 
-                ? "कुंजी ड्रिल से लेकर पैराग्राफ तक - हर पाठ के साथ सुधार करें" 
-                : "From key drills to paragraphs - improve with every lesson"}
+              {isHindi ? (
+                <span>
+                  सक्रिय लेआउट: <strong className="text-primary">{layoutDef.shortName}</strong> — पाठ इस लेआउट की वास्तविक कुंजी स्थिति के अनुसार तैयार किए गए हैं
+                </span>
+              ) : (
+                "From key drills to paragraphs - improve with every lesson"
+              )}
             </p>
           </div>
 
@@ -324,7 +347,10 @@ const Lessons = () => {
                           </CardDescription>
                         </CardHeader>
                         <CardContent>
-                          <div className="bg-muted/50 p-3 rounded-lg font-mono text-sm text-muted-foreground overflow-hidden">
+                          <div
+                            className="bg-muted/50 p-3 rounded-lg text-sm text-muted-foreground overflow-hidden"
+                            style={{ fontFamily: isHindi ? hindiFontFamily : 'monospace' }}
+                          >
                             {(isHindi ? lesson.practiceTextHindi : lesson.practiceText).substring(0, 60)}...
                           </div>
                           <Button className="w-full mt-4" variant="default">
@@ -365,7 +391,10 @@ const Lessons = () => {
                         </CardDescription>
                       </CardHeader>
                       <CardContent>
-                        <div className="bg-muted/50 p-3 rounded-lg font-mono text-sm text-muted-foreground overflow-hidden">
+                        <div
+                          className="bg-muted/50 p-3 rounded-lg text-sm text-muted-foreground overflow-hidden"
+                          style={{ fontFamily: isHindi ? hindiFontFamily : 'monospace' }}
+                        >
                           {(isHindi ? lesson.practiceTextHindi : lesson.practiceText).substring(0, 60)}...
                         </div>
                         <Button className="w-full mt-4" variant="default">

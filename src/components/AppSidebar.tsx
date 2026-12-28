@@ -1,4 +1,4 @@
-import { Home, BookOpen, Gamepad2, TrendingUp, Keyboard, User, History, ClipboardList, Zap, Target, Hand, Trophy, Medal, BarChart3, FileText, Swords, PenTool, GraduationCap, FlaskConical } from "lucide-react";
+import { Home, BookOpen, Gamepad2, TrendingUp, Keyboard, User, History, ClipboardList, Zap, Target, Hand, Trophy, Medal, BarChart3, FileText, Swords, PenTool, GraduationCap, FlaskConical, Download } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import {
   Sidebar,
@@ -41,7 +41,8 @@ export function AppSidebar() {
     { title: isHindi ? "लीडरबोर्ड" : "Leaderboard", url: "/leaderboard", icon: Medal },
     { title: isHindi ? "एरर विश्लेषण" : "Error Analysis", url: "/error-analysis", icon: BarChart3 },
     { title: isHindi ? "पूर्ण इतिहास" : "Full History", url: "/full-history", icon: ClipboardList },
-    { title: t('examHistory'), url: "/exam-history", icon: History },
+    { title: isHindi ? "परीक्षा इतिहास" : t('examHistory'), url: "/exam-history", icon: History },
+    { title: isHindi ? "ऐप डाउनलोड करें" : "Download App", url: "/download", icon: Download },
     { title: t('about'), url: "/about-developer", icon: User },
   ];
 

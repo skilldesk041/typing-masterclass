@@ -25,6 +25,15 @@ export interface StudentProfile {
   lastLoginAt: number;
   loginCount: number;
   sessionExpiry?: number;
+  hindiPreferences?: {
+    language: 'en' | 'hi';
+    layout: string;
+    fontId: string;
+    encoding: string;
+    showVirtualKeyboard: boolean;
+    showFingerGuidance: boolean;
+    virtualKeyboardMode: string;
+  };
 }
 
 interface StudentContextType {
@@ -37,6 +46,7 @@ interface StudentContextType {
   logout: () => Promise<void>;
   completeLesson: (lessonId: string) => void;
   updateStats: (wpm: number, accuracy: number, timeSpent: number) => void;
+  saveHindiPreferences: (prefs: NonNullable<StudentProfile['hindiPreferences']>) => void;
   isPremium: boolean;
   isApproved: boolean;
 }
@@ -193,6 +203,16 @@ export const StudentProvider: React.FC<{ children: ReactNode }> = ({ children })
     setProfile(updated);
   };
 
+  const saveHindiPreferences = (prefs: NonNullable<StudentProfile['hindiPreferences']>) => {
+    if (!profile) return;
+    const updated = {
+      ...profile,
+      hindiPreferences: prefs,
+    };
+    saveProfile(updated);
+    setProfile(updated);
+  };
+
   const isPremiumActive = profile?.plan === 'premium' && profile?.status !== 'suspended' && 
     (!profile?.premiumExpiry || Date.now() < profile.premiumExpiry);
   const isApproved = profile?.status === 'active' || profile?.status === 'premium';
@@ -201,7 +221,7 @@ export const StudentProvider: React.FC<{ children: ReactNode }> = ({ children })
     <StudentContext.Provider value={{
       user, profile, loading, 
       isLoggedIn: !!user && !!profile,
-      signup, login, logout, completeLesson, updateStats,
+      signup, login, logout, completeLesson, updateStats, saveHindiPreferences,
       isPremium: !!isPremiumActive,
       isApproved,
     }}>

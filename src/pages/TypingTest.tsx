@@ -2,8 +2,9 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { RotateCcw } from "lucide-react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Badge } from "@/components/ui/badge";
+import { RotateCcw, Keyboard } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 import TestResult from "@/components/TestResult";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -12,23 +13,25 @@ import AdLayout from "@/components/AdLayout";
 import { saveTestRecord } from "@/lib/progressTracker";
 import { trackMissedKeys } from "@/lib/missedKeysTracker";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useFont } from "@/contexts/FontContext";
 import { useTypingSettings, getCaretClassName, getHighlightClassName } from "@/hooks/useTypingSettings";
 import { soundManager } from "@/lib/soundManager";
 import SEO from "@/components/SEO";
+import VirtualHindiKeyboard from "@/components/hindi/VirtualHindiKeyboard";
+import {
+  evaluateHindiInput,
+  getFontCssFamily,
+  getLayoutDefinition,
+  getNextKeyHint,
+  segmentGraphemes,
+  useHindiTypingInput,
+} from "@/lib/hindi";
 
 const englishParagraphs = [
   "The quick brown fox jumps over the lazy dog. Programming is the art of telling another human what one wants the computer to do. Practice makes perfect when it comes to typing speed and accuracy. Every keystroke matters in the digital age where communication happens at the speed of light. The ability to type quickly and accurately is a fundamental skill that opens doors to countless opportunities in the modern workplace.",
   "Technology has transformed the way we communicate and work. Every keystroke matters in the digital age. Learning to type efficiently can significantly improve productivity and reduce strain. In today's fast-paced world, the ability to express thoughts quickly through a keyboard is invaluable. From writing emails to coding software, typing is an essential skill that touches every aspect of professional life.",
   "Consistent practice is the key to mastering touch typing. Focus on accuracy first, then gradually build up your speed. Remember to maintain proper posture while typing for better results. The journey from hunt-and-peck typing to fluid touch typing requires dedication and patience. Set aside time each day to practice, and you will see remarkable improvement in just a few weeks.",
   "The internet has revolutionized how we access information and connect with people around the world. Search engines process billions of queries every day, helping users find exactly what they need in seconds. Social media platforms have created new ways for people to share experiences and build communities across geographical boundaries.",
-  "Artificial intelligence is rapidly changing the landscape of technology and business. Machine learning algorithms can now process vast amounts of data to identify patterns and make predictions with remarkable accuracy. From healthcare diagnostics to autonomous vehicles, AI applications are transforming industries and creating new possibilities for innovation.",
-  "The history of computing stretches back to the earliest mechanical calculators and has evolved through vacuum tubes, transistors, and integrated circuits to the powerful microprocessors we use today. Each generation of technology has brought exponential increases in processing power while dramatically reducing size and cost.",
-  "Climate change represents one of the most significant challenges facing humanity today. Rising global temperatures are causing polar ice caps to melt, sea levels to rise, and weather patterns to become more extreme. Scientists around the world are working to develop sustainable solutions including renewable energy sources, carbon capture technology, and more efficient transportation systems.",
-  "The art of writing well requires both natural talent and disciplined practice. Great writers understand the power of clear, concise language and know how to structure their thoughts in ways that engage and inform their readers. Whether writing fiction, journalism, or technical documentation, the ability to communicate effectively through the written word remains an essential skill.",
-  "Space exploration has captured human imagination for centuries, from early astronomical observations to modern missions beyond our solar system. The development of rockets, satellites, and space stations has expanded our understanding of the universe and led to countless technological innovations that benefit life on Earth.",
-  "Education is the foundation of personal growth and societal progress. Schools and universities provide structured environments where students can develop critical thinking skills, gain knowledge across diverse subjects, and prepare for successful careers. The digital age has expanded access to education through online courses and virtual classrooms.",
-  "Music has been an integral part of human culture throughout history, serving as a means of expression, celebration, and connection. From classical symphonies to modern electronic beats, music continues to evolve and adapt to new technologies while maintaining its power to move and inspire people across all boundaries.",
-  "The global economy is an interconnected system where events in one country can have ripple effects across the entire world. International trade, financial markets, and digital commerce create complex networks of economic relationships that drive growth and development while also presenting challenges for policymakers.",
 ];
 
 const hindiParagraphs = [
@@ -45,18 +48,23 @@ interface TestStats {
   accuracy: number;
   errors: number;
   timeSpent: number;
+  matraErrors?: number;
+  netWpm?: number;
+  kpm?: number;
 }
 
 const TypingTest = () => {
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { isHindi } = useLanguage();
+  const { hindiConfig, setVirtualKeyboardMode, setActiveSessionRunning } = useFont();
   const typingSettings = useTypingSettings();
-  const duration = parseInt(searchParams.get("duration") || "60");
+  const duration = parseInt(searchParams.get("duration") || "60", 10);
+
+  const layoutDef = getLayoutDefinition(hindiConfig.layout);
+  const hindiFontFamily = getFontCssFamily(hindiConfig.fontId);
 
   const generateText = useCallback(() => {
     const paragraphs = isHindi ? hindiParagraphs : englishParagraphs;
-    // For longer tests, combine multiple paragraphs
     if (duration >= 300) {
       const shuffled = [...paragraphs].sort(() => Math.random() - 0.5);
       return shuffled.slice(0, 3).join(' ');
@@ -72,11 +80,70 @@ const TypingTest = () => {
   const [timeLeft, setTimeLeft] = useState(duration);
   const [isStarted, setIsStarted] = useState(false);
   const [isFinished, setIsFinished] = useState(false);
+  const [activeCode, setActiveCode] = useState("");
+  const [lastFeedback, setLastFeedback] = useState<{ code: string; correct: boolean } | null>(null);
   const [stats, setStats] = useState<TestStats>({
     wpm: 0, cpm: 0, accuracy: 100, errors: 0, timeSpent: 0,
   });
 
   const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  // Switch paragraph immediately when language changes
+  useEffect(() => {
+    setText(generateText());
+    setUserInput("");
+    setTimeLeft(duration);
+    setIsStarted(false);
+    setIsFinished(false);
+    setStats({ wpm: 0, cpm: 0, accuracy: 100, errors: 0, timeSpent: 0 });
+  }, [isHindi, duration, generateText]);
+
+  useEffect(() => {
+    setActiveSessionRunning(isStarted && !isFinished);
+    return () => setActiveSessionRunning(false);
+  }, [isStarted, isFinished, setActiveSessionRunning]);
+
+  const handleFinish = useCallback(() => {
+    setIsFinished(true);
+    setActiveSessionRunning(false);
+    trackMissedKeys(text, userInput);
+    const elapsed = Math.max(duration - timeLeft, 1);
+
+    if (isHindi) {
+      const ev = evaluateHindiInput(text, userInput, elapsed);
+      saveTestRecord({
+        type: 'test',
+        wpm: ev.grossWpm,
+        grossWpm: ev.grossWpm,
+        netWpm: ev.netWpm,
+        cpm: ev.cpm,
+        kpm: ev.kpm,
+        accuracy: ev.accuracy,
+        errors: ev.errors,
+        matraErrors: ev.matraErrors,
+        correctEntries: ev.correctEntries,
+        incorrectEntries: ev.incorrectEntries,
+        missingEntries: ev.missingEntries,
+        extraEntries: ev.extraEntries,
+        timeSpent: elapsed,
+        title: `${duration}s Hindi Test (${layoutDef.shortName})`,
+        language: 'hi',
+        layout: hindiConfig.layout,
+        encoding: hindiConfig.encoding,
+      });
+    } else {
+      saveTestRecord({
+        type: 'test',
+        wpm: stats.wpm,
+        cpm: stats.cpm,
+        accuracy: stats.accuracy,
+        errors: stats.errors,
+        timeSpent: elapsed,
+        title: `${duration}s Typing Test`,
+        language: 'en',
+      });
+    }
+  }, [text, userInput, duration, timeLeft, isHindi, stats, layoutDef.shortName, hindiConfig.layout, hindiConfig.encoding, setActiveSessionRunning]);
 
   useEffect(() => {
     if (isStarted && timeLeft > 0 && !isFinished) {
@@ -84,39 +151,78 @@ const TypingTest = () => {
         setTimeLeft((prev) => prev - 1);
       }, 1000);
       return () => clearInterval(timer);
-    } else if (timeLeft === 0 && isStarted) {
+    } else if (timeLeft === 0 && isStarted && !isFinished) {
       handleFinish();
     }
-  }, [isStarted, timeLeft, isFinished]);
+  }, [isStarted, timeLeft, isFinished, handleFinish]);
 
   useEffect(() => {
     if (isStarted && !isFinished) {
-      const timeElapsed = (duration - timeLeft) / 60;
-      const wordsTyped = userInput.trim().split(/\s+/).filter(w => w).length;
-      const charsTyped = userInput.length;
-      const errors = calculateErrors();
-      const accuracy = userInput.length > 0 
-        ? Math.max(0, ((userInput.length - errors) / userInput.length) * 100) : 100;
-
-      setStats({
-        wpm: timeElapsed > 0 ? Math.round(wordsTyped / timeElapsed) : 0,
-        cpm: timeElapsed > 0 ? Math.round(charsTyped / timeElapsed) : 0,
-        accuracy: Math.round(accuracy),
-        errors,
-        timeSpent: duration - timeLeft,
-      });
+      const elapsed = duration - timeLeft;
+      if (isHindi) {
+        const ev = evaluateHindiInput(text, userInput, Math.max(elapsed, 1));
+        setStats({
+          wpm: ev.grossWpm,
+          netWpm: ev.netWpm,
+          cpm: ev.cpm,
+          kpm: ev.kpm,
+          accuracy: ev.accuracy,
+          errors: ev.errors,
+          matraErrors: ev.matraErrors,
+          timeSpent: elapsed,
+        });
+      } else {
+        const timeElapsed = elapsed / 60;
+        const wordsTyped = userInput.trim().split(/\s+/).filter((w) => w).length;
+        const charsTyped = userInput.length;
+        let errors = 0;
+        for (let i = 0; i < userInput.length; i++) {
+          if (userInput[i] !== text[i]) errors++;
+        }
+        const accuracy = userInput.length > 0
+          ? Math.max(0, ((userInput.length - errors) / userInput.length) * 100) : 100;
+        setStats({
+          wpm: timeElapsed > 0 ? Math.round(wordsTyped / timeElapsed) : 0,
+          cpm: timeElapsed > 0 ? Math.round(charsTyped / timeElapsed) : 0,
+          accuracy: Math.round(accuracy),
+          errors,
+          timeSpent: elapsed,
+        });
+      }
     }
-  }, [userInput, timeLeft, isStarted, duration]);
+  }, [userInput, timeLeft, isStarted, isFinished, duration, isHindi, text]);
 
-  const calculateErrors = () => {
-    let errors = 0;
-    for (let i = 0; i < userInput.length; i++) {
-      if (userInput[i] !== text[i]) errors++;
-    }
-    return errors;
-  };
+  const applyValue = useCallback(
+    (nextVal: string) => {
+      if (!isStarted && nextVal.length > 0) setIsStarted(true);
+      setUserInput(nextVal);
+      if (nextVal.length >= text.length && text.length > 0) {
+        setTimeout(() => handleFinish(), 0);
+      }
+    },
+    [isStarted, text.length, handleFinish]
+  );
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+  const hindiEngine = useHindiTypingInput({
+    enabled: isHindi,
+    layoutId: hindiConfig.layout,
+    value: userInput,
+    onChange: applyValue,
+    maxLength: text.length + 10,
+    stopOnError: typingSettings.stopOnError,
+    targetText: text,
+    onKeyFeedback: (code, _char, isCorrect) => {
+      setActiveCode(code);
+      if (isCorrect === false) soundManager.playError();
+      else soundManager.playKeyPress();
+      if (isCorrect !== undefined) {
+        setLastFeedback({ code, correct: isCorrect });
+      }
+      setTimeout(() => setActiveCode(""), 180);
+    },
+  });
+
+  const handleEnglishChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const value = e.target.value;
     if (!isStarted) setIsStarted(true);
     if (typingSettings.stopOnError && value.length > userInput.length) {
@@ -132,16 +238,6 @@ const TypingTest = () => {
     if (value.length === text.length) handleFinish();
   };
 
-  const handleFinish = () => {
-    setIsFinished(true);
-    trackMissedKeys(text, userInput);
-    saveTestRecord({
-      type: 'test', wpm: stats.wpm, cpm: stats.cpm,
-      accuracy: stats.accuracy, errors: stats.errors,
-      timeSpent: stats.timeSpent, title: `${duration}s Typing Test`
-    });
-  };
-
   const handleRestart = () => {
     setText(generateText());
     setUserInput("");
@@ -149,18 +245,15 @@ const TypingTest = () => {
     setIsStarted(false);
     setIsFinished(false);
     setStats({ wpm: 0, cpm: 0, accuracy: 100, errors: 0, timeSpent: 0 });
+    hindiEngine.resetComposition();
     inputRef.current?.focus();
   };
 
   const currentIndex = userInput.length;
+  const nextHint = isHindi ? getNextKeyHint(hindiConfig.layout, text, userInput) : null;
 
-  const getCharacterClass = (index: number) => {
-    return getHighlightClassName(typingSettings.highlightMode, index, currentIndex, text, userInput);
-  };
-
-  const getCaretClass = (index: number) => {
-    return getCaretClassName(typingSettings.caretStyle, typingSettings.smoothCaret, index === currentIndex);
-  };
+  const targetGraphemes = isHindi ? segmentGraphemes(text) : [];
+  const typedGraphemes = isHindi ? segmentGraphemes(userInput) : [];
 
   if (isFinished) {
     return <TestResult stats={stats} onRestart={handleRestart} duration={duration} />;
@@ -171,60 +264,144 @@ const TypingTest = () => {
       <SEO title="Typing Speed Test Online — Free WPM & Accuracy Test" description="Take a free typing speed test online. Measure WPM, accuracy and improve with real-time feedback. English & Hindi support." keywords="typing test, typing speed test, wpm test online, free typing test" breadcrumbs={[{name:"Home",path:"/"},{name:"Typing Test",path:"/typing-test"}]} />
       <Navbar />
       <AdLayout showSidebar={true} showHeader={true}>
-      <main className="container mx-auto px-4 py-8 flex-1">
+      <main className="container mx-auto px-4 py-6 sm:py-8 flex-1">
+        {/* Active Hindi Layout Indicator */}
+        {isHindi && (
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs sm:text-sm">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Keyboard className="h-4 w-4 text-primary" />
+              <span className="font-semibold">हिंदी मोड सक्रिय:</span>
+              <Badge variant="default">{layoutDef.shortName}</Badge>
+              <Badge variant="outline">{hindiConfig.encoding.toUpperCase()}</Badge>
+            </div>
+            {nextHint && (
+              <span className="text-muted-foreground">
+                अगली कुंजी: <strong className="text-primary font-mono">{nextHint.shift ? 'Shift+' : ''}{nextHint.label}</strong> ({nextHint.displayChar})
+              </span>
+            )}
+          </div>
+        )}
+
         {/* Stats Bar */}
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
-          <Card className="p-4 text-center">
-            <p className="text-sm text-muted-foreground mb-1">{isHindi ? "शेष समय" : "Time Left"}</p>
-            <p className="text-2xl font-bold text-primary">{timeLeft}s</p>
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4 mb-6">
+          <Card className="p-3 sm:p-4 text-center">
+            <p className="text-xs sm:text-sm text-muted-foreground mb-1">{isHindi ? "शेष समय" : "Time Left"}</p>
+            <p className="text-xl sm:text-2xl font-bold text-primary">{timeLeft}s</p>
           </Card>
-          <Card className="p-4 text-center">
-            <p className="text-sm text-muted-foreground mb-1">WPM</p>
-            <p className="text-2xl font-bold text-foreground">{stats.wpm}</p>
+          <Card className="p-3 sm:p-4 text-center">
+            <p className="text-xs sm:text-sm text-muted-foreground mb-1">{isHindi ? "नेट WPM" : "WPM"}</p>
+            <p className="text-xl sm:text-2xl font-bold text-foreground">{isHindi ? (stats.netWpm ?? stats.wpm) : stats.wpm}</p>
           </Card>
-          <Card className="p-4 text-center">
-            <p className="text-sm text-muted-foreground mb-1">CPM</p>
-            <p className="text-2xl font-bold text-foreground">{stats.cpm}</p>
+          <Card className="p-3 sm:p-4 text-center">
+            <p className="text-xs sm:text-sm text-muted-foreground mb-1">CPM</p>
+            <p className="text-xl sm:text-2xl font-bold text-foreground">{stats.cpm}</p>
           </Card>
-          <Card className="p-4 text-center">
-            <p className="text-sm text-muted-foreground mb-1">{isHindi ? "सटीकता" : "Accuracy"}</p>
-            <p className="text-2xl font-bold text-success">{stats.accuracy}%</p>
+          <Card className="p-3 sm:p-4 text-center">
+            <p className="text-xs sm:text-sm text-muted-foreground mb-1">{isHindi ? "सटीकता" : "Accuracy"}</p>
+            <p className="text-xl sm:text-2xl font-bold text-success">{stats.accuracy}%</p>
           </Card>
-          <Card className="p-4 text-center">
-            <p className="text-sm text-muted-foreground mb-1">{isHindi ? "गलतियाँ" : "Errors"}</p>
-            <p className="text-2xl font-bold text-destructive">{stats.errors}</p>
+          <Card className="p-3 sm:p-4 text-center col-span-2 md:col-span-1">
+            <p className="text-xs sm:text-sm text-muted-foreground mb-1">{isHindi ? "गलतियाँ" : "Errors"}</p>
+            <p className="text-xl sm:text-2xl font-bold text-destructive">
+              {stats.errors}
+              {isHindi && (stats.matraErrors ?? 0) > 0 && (
+                <span className="text-xs font-normal text-muted-foreground ml-1">
+                  (मात्रा: {stats.matraErrors})
+                </span>
+              )}
+            </p>
           </Card>
         </div>
 
         {/* Progress Bar */}
-        <div className="mb-6">
-          <Progress value={(userInput.length / text.length) * 100} className="h-2" />
-          <p className="text-sm text-muted-foreground text-center mt-2">
-            {userInput.length} / {text.length} {isHindi ? "अक्षर" : "characters"}
+        <div className="mb-5">
+          <Progress value={Math.min(100, (userInput.length / Math.max(text.length, 1)) * 100)} className="h-2" />
+          <p className="text-xs sm:text-sm text-muted-foreground text-center mt-2">
+            {isHindi
+              ? `${typedGraphemes.length} / ${targetGraphemes.length} अक्षर`
+              : `${userInput.length} / ${text.length} characters`}
           </p>
         </div>
 
         {/* Typing Area */}
-        <Card className="p-8 mb-6">
-          <div className="text-xl leading-relaxed font-mono mb-4 select-none max-h-[300px] overflow-y-auto" style={{ wordBreak: 'break-word', overflowWrap: 'break-word' }}>
-            {text.split("").map((char, index) => (
-              <span key={index} className={`${getCharacterClass(index)} ${getCaretClass(index)}`}>
-                {char}
-              </span>
-            ))}
+        <Card className="p-4 sm:p-8 mb-5">
+          <div
+            className="text-xl sm:text-2xl leading-relaxed mb-4 select-none max-h-[280px] overflow-y-auto"
+            style={{
+              wordBreak: 'break-word',
+              overflowWrap: 'break-word',
+              fontFamily: isHindi ? hindiFontFamily : undefined,
+              lineHeight: isHindi ? 1.9 : 1.7,
+            }}
+          >
+            {isHindi
+              ? targetGraphemes.map((g, idx) => {
+                  let cls = "text-muted-foreground";
+                  if (idx < typedGraphemes.length) {
+                    cls = typedGraphemes[idx] === g ? "text-success" : "text-destructive bg-destructive/15 rounded";
+                  } else if (idx === typedGraphemes.length) {
+                    cls = "text-foreground bg-primary/20 underline decoration-primary";
+                  }
+                  return (
+                    <span key={idx} className={cls}>
+                      {g}
+                    </span>
+                  );
+                })
+              : text.split("").map((char, index) => (
+                  <span
+                    key={index}
+                    className={`${getHighlightClassName(typingSettings.highlightMode, index, currentIndex, text, userInput)} ${getCaretClassName(typingSettings.caretStyle, typingSettings.smoothCaret, index === currentIndex)}`}
+                  >
+                    {char}
+                  </span>
+                ))}
           </div>
-          
+
           <textarea
             ref={inputRef}
             value={userInput}
-            onChange={handleInputChange}
-            className="w-full p-4 text-xl font-mono border-2 border-border rounded-lg focus:outline-none focus:border-primary resize-none bg-background"
-            placeholder={isStarted ? "" : (isHindi ? "यहां टाइप करना शुरू करें..." : "Start typing here...")}
+            onKeyDown={isHindi ? hindiEngine.handleKeyDown : undefined}
+            onChange={isHindi ? hindiEngine.handleChange : handleEnglishChange}
+            className="w-full p-4 text-xl border-2 border-border rounded-lg focus:outline-none focus:border-primary resize-none bg-background"
+            style={{
+              fontFamily: isHindi ? hindiFontFamily : undefined,
+              lineHeight: isHindi ? 1.8 : 1.5,
+            }}
+            placeholder={
+              isStarted
+                ? ""
+                : isHindi
+                  ? `यहाँ ${layoutDef.shortName} लेआउट में टाइप करना शुरू करें...`
+                  : "Start typing here..."
+            }
             rows={4}
             autoFocus
             spellCheck={false}
           />
         </Card>
+
+        {/* Dynamic Virtual Hindi Keyboard */}
+        {isHindi && hindiConfig.showVirtualKeyboard && (
+          <div className="mb-6">
+            <VirtualHindiKeyboard
+              layoutId={hindiConfig.layout}
+              fontId={hindiConfig.fontId}
+              mode={hindiConfig.virtualKeyboardMode}
+              onModeChange={setVirtualKeyboardMode}
+              showFingerGuidance={hindiConfig.showFingerGuidance}
+              activeKeyCode={activeCode}
+              nextKeyCode={nextHint?.code}
+              nextKeyShift={nextHint?.shift}
+              nextKeyAltGr={nextHint?.altGr}
+              lastFeedback={lastFeedback}
+              onKeyPress={(char, code) => {
+                hindiEngine.insertVirtualKey(char, code, inputRef.current);
+                inputRef.current?.focus();
+              }}
+            />
+          </div>
+        )}
 
         {/* Below Typing Box Ad */}
         <AdBanner slot="1000000005" format="horizontal" className="my-4" />

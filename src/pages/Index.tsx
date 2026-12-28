@@ -8,21 +8,36 @@ import Footer from "@/components/Footer";
 import AdBanner from "@/components/AdBanner";
 import AdLayout from "@/components/AdLayout";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { getProgressData, getAverageWpm, getAverageAccuracy } from "@/lib/progressTracker";
+import { useFont } from "@/contexts/FontContext";
+import { getProgressData, getAverageWpm, getAverageAccuracy, getLanguageStats } from "@/lib/progressTracker";
+import { getFontCssFamily, getLayoutDefinition } from "@/lib/hindi";
+import { Badge } from "@/components/ui/badge";
 
-const TYPING_TEXTS = [
+const TYPING_TEXTS_EN = [
   "The quick brown fox jumps over the lazy dog.",
   "Practice makes perfect in typing.",
   "Speed and accuracy are the keys to success.",
   "Touch typing is an essential modern skill.",
 ];
 
+const TYPING_TEXTS_HI = [
+  "अभ्यास से ही टाइपिंग में निपुणता आती है।",
+  "गति और सटीकता सफलता की कुंजी हैं।",
+  "रेमिंगटन गेल और इनस्क्रिप्ट हिंदी लेआउट सीखें।",
+  "नियमित अभ्यास से 35+ WPM गति प्राप्त करें।",
+];
+
 const Index = () => {
   const navigate = useNavigate();
   const { t, isHindi } = useLanguage();
+  const { hindiConfig } = useFont();
+  const layoutDef = getLayoutDefinition(hindiConfig.layout);
+  const hindiFontFamily = getFontCssFamily(hindiConfig.fontId);
+  const TYPING_TEXTS = isHindi ? TYPING_TEXTS_HI : TYPING_TEXTS_EN;
   const progress = getProgressData();
-  const avgWpm = getAverageWpm();
-  const avgAccuracy = getAverageAccuracy();
+  const langStats = getLanguageStats(isHindi ? 'hi' : 'en', isHindi ? hindiConfig.layout : undefined);
+  const avgWpm = isHindi ? langStats.avgWpm : getAverageWpm();
+  const avgAccuracy = isHindi ? langStats.avgAccuracy : getAverageAccuracy();
   const [typedText, setTypedText] = useState("");
   const [textIndex, setTextIndex] = useState(0);
   const [charIndex, setCharIndex] = useState(0);
@@ -79,13 +94,23 @@ const Index = () => {
             
             {/* Animated Typing Demo */}
             <div className="max-w-2xl mx-auto mb-8 bg-card border border-border rounded-xl p-6 shadow-lg">
-              <div className="flex items-center gap-2 mb-3">
-                <div className="w-3 h-3 rounded-full bg-destructive" />
-                <div className="w-3 h-3 rounded-full bg-secondary" />
-                <div className="w-3 h-3 rounded-full bg-success" />
-                <span className="text-xs text-muted-foreground ml-2">Live Demo</span>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-3 rounded-full bg-destructive" />
+                  <div className="w-3 h-3 rounded-full bg-secondary" />
+                  <div className="w-3 h-3 rounded-full bg-success" />
+                  <span className="text-xs text-muted-foreground ml-2">Live Demo</span>
+                </div>
+                {isHindi && (
+                  <Badge variant="outline" className="text-xs gap-1">
+                    <Keyboard className="h-3 w-3 text-primary" /> {layoutDef.shortName}
+                  </Badge>
+                )}
               </div>
-              <p className="text-lg md:text-xl font-mono text-foreground text-left min-h-[2rem]">
+              <p
+                className="text-lg md:text-xl text-foreground text-left min-h-[2rem]"
+                style={{ fontFamily: isHindi ? hindiFontFamily : 'monospace' }}
+              >
                 {typedText}
                 <span className="animate-pulse text-primary">|</span>
               </p>
