@@ -37,3 +37,7 @@ Run the Firestore emulator on 8080, set SPARK_TEST_PORT to 8080 and use node --t
 With remote services reachable, the production preview scored Performance 72, Accessibility 100, Best Practices 100 and SEO 100. LCP was 1.4 s, CLS 0.081 and total blocking time 1,710 ms. See ../home-final-audit.html. These are lab results on localhost. The audit preceded extraction of the existing PWA hook into src/hooks/usePWA.js. DownloadApp and PWABanner import that hook. A separate offline audit had failed Firebase requests and is not representative of live data.
 
 The primary performance constraint was script execution. The main bundle was about 280 KB gzipped. The audit also identified Google Analytics and Firebase Auth iframe scripts. Real public data changes the layout after first render. A static Lighthouse score of 100 across all categories has not been reached. No production push or deployment was performed.
+
+## Final check results
+
+Production build passed in 17.82 s. npm test passed and all three migration tests passed. The final Playwright check passed. Full ESLint reported 205 errors and 13 warnings in other files, including Node globals in api/student-login.js. No findings were listed for the landing upgrade files. See ../zt-verified-lint.log. The project does not define a type-check script. Authenticated UI, actual registration and native install still require staging verification.
