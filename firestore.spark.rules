@@ -2,9 +2,9 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function staff() {
-      return request.auth != null && hashing.sha256(request.auth.uid.toUtf8()).toHexString() in [
-        '883b806bfcdd9348a1976afbd4156568d1ac84213a1b852ef76f425969d56723',
-        '26da6bdadf7fb509e07445d76dc50f90cfb8af2996380d632d02dcda563a368b'
+      return request.auth != null && request.auth.uid in [
+        'fbh7oQoPK0XbeMuZH87HiG6K5mC2',
+        'lWhmwF0P0HclfXlUxRpVTLHsyM32'
       ];
     }
     function loginService() {

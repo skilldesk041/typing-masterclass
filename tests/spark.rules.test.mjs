@@ -4,14 +4,30 @@ import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebas
 import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
 
 test('Spark Playground accepts only active student samples and a single finish', async t => {
+    const rules = readFileSync(new URL('../firestore.spark.rules', import.meta.url), 'utf8');
     const env = await initializeTestEnvironment({
         projectId: 'demo-spark-check',
         firestore: {
-            host: '127.0.0.1', port: 8188,
-            rules: readFileSync(new URL('../firestore.spark.rules', import.meta.url), 'utf8'),
+            host: '127.0.0.1', port: Number(process.env.SPARK_TEST_PORT || 8188),
+            rules,
         },
     });
     t.after(() => env.cleanup());
+    const staffList = rules.split('function staff()')[1].split('}')[0];
+    const admins = [...staffList.matchAll(/'([^']+)'/g)].map(match => match[1]);
+    if (!admins.length) throw new Error('Expected an explicit staff UID list');
+    for (const uid of admins) {
+        const admin = env.authenticatedContext(uid).firestore();
+        await assertSucceeds(getDoc(doc(admin, 'users', uid)));
+        for (const countdownSeconds of [10, 0]) {
+            await assertSucceeds(setDoc(doc(admin, 'settings/playground'), {
+                status: 'active', countdownSeconds,
+            }, { merge: true }));
+        }
+    }
+    const visitor = env.authenticatedContext('unlisted', { email: 'visitor@example.com' }).firestore();
+    await assertFails(setDoc(doc(visitor, 'settings/playground'), { status: 'active' }));
+    await assertFails(getDoc(doc(visitor, 'users/unlisted')));
     const now = Date.now();
     const startedAt = new Date(now - 5000).toISOString();
     const path = 'playground_participants/test';
