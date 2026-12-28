@@ -57,10 +57,16 @@ async function ensureService() {
         if (!raw) throw new Error('missing-STUDENT_LOGIN_SERVICE');
         let creds;
         try {
-            const cleaned = raw.trim().replace(/^['"]|['"]$/g, '');
+            const cleaned = raw.trim().replace(/^'|'$/g, '');
             creds = JSON.parse(cleaned);
+            if (typeof creds === 'string') creds = JSON.parse(creds);
         } catch {
-            throw new Error('invalid-json-STUDENT_LOGIN_SERVICE');
+            // Some environment editors wrap raw JSON in literal double quotes.
+            const wrapped = raw.trim();
+            if (!wrapped.startsWith('"{"') || !wrapped.endsWith('}"')) {
+                throw new Error('invalid-json-STUDENT_LOGIN_SERVICE');
+            }
+            creds = JSON.parse(wrapped.slice(1, -1));
         }
         if (!creds?.email || !creds?.password) {
             throw new Error('missing-email-or-password-in-STUDENT_LOGIN_SERVICE');
