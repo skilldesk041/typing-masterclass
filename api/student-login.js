@@ -53,11 +53,24 @@ async function verifyIdentity(token) {
 async function ensureService() {
     const auth = getAuth(app);
     if (!auth.currentUser) {
-        const { email, password: secret } = JSON.parse(process.env.STUDENT_LOGIN_SERVICE);
-        signingIn ??= signInWithEmailAndPassword(auth, email, secret).finally(() => { signingIn = null; });
+        const raw = process.env.STUDENT_LOGIN_SERVICE;
+        if (!raw) throw new Error('missing-STUDENT_LOGIN_SERVICE');
+        let creds;
+        try {
+            const cleaned = raw.trim().replace(/^['"]|['"]$/g, '');
+            creds = JSON.parse(cleaned);
+        } catch {
+            throw new Error('invalid-json-STUDENT_LOGIN_SERVICE');
+        }
+        if (!creds?.email || !creds?.password) {
+            throw new Error('missing-email-or-password-in-STUDENT_LOGIN_SERVICE');
+        }
+        signingIn ??= signInWithEmailAndPassword(auth, creds.email, creds.password).finally(() => { signingIn = null; });
         await signingIn;
     }
-    if (auth.currentUser?.uid !== authServiceUid) throw new Error('Invalid service identity');
+    if (auth.currentUser?.uid !== authServiceUid) {
+        throw new Error(`uid-mismatch:${auth.currentUser?.uid || 'none'}`);
+    }
 }
 
 export default async function login(req, res) {
@@ -110,7 +123,8 @@ export default async function login(req, res) {
         if (!success) return res.status(409).json({ duplicateDevice: true });
         return res.status(200).json({ success, student, deviceToken, loginTime });
     } catch (error) {
-        console.error('Student login unavailable', error.code || 'service-error');
+        const reason = error?.code || error?.message || 'service-error';
+        console.error('Student login unavailable:', reason);
         return res.status(503).json({ error: 'Login temporarily unavailable. Please retry.' });
     }
 }
