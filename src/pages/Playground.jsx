@@ -24,6 +24,7 @@ let pendingIdentity;
 function prepareIdentity() {
     if (!pendingIdentity) {
         pendingIdentity = auth.authStateReady().then(async () => {
+            if (auth.currentUser && !auth.currentUser.isAnonymous) throw new Error("Sign out of the admin panel before joining as a student.");
             const user = auth.currentUser || (await signInAnonymously(auth)).user;
             return user.getIdToken();
         }).finally(() => { pendingIdentity = null; });

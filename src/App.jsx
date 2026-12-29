@@ -8,7 +8,6 @@ import Navbar from './components/Navbar';
 import ScrollToTop from './components/ScrollToTop';
 import Landing from './pages/Landing';
 const Login = lazy(() => import('./pages/Login'));
-const Register = lazy(() => import('./pages/Register'));
 const Compete = lazy(() => import('./pages/Compete'));
 const Leaderboard = lazy(() => import('./pages/Leaderboard'));
 const Profile = lazy(() => import('./pages/Profile'));
@@ -141,7 +140,7 @@ export default function App() {
 
         {/* Admin auth */}
         <Route path="/login" element={user && isAdmin() ? <Navigate to="/admin" /> : <Login />} />
-        <Route path="/register" element={user && isAdmin() ? <Navigate to="/admin" /> : <Register />} />
+        <Route path="/register" element={user && isAdmin() ? <Navigate to="/admin" /> : <Navigate to="/login" replace />} />
 
         {/* Protected routes */}
         <Route path="/compete/:compId" element={<Compete />} />

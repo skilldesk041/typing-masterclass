@@ -47,7 +47,10 @@ async function verifyIdentity(token) {
         body: JSON.stringify({ idToken: token }), signal: AbortSignal.timeout(8000),
     });
     if (identity.status >= 500 || identity.status === 429) throw new Error('Identity service unavailable');
-    return identity.ok ? (await identity.json()).users?.[0]?.localId : null;
+    if (!identity.ok) return null;
+    const user = (await identity.json()).users?.[0];
+    if (!user || user.disabled || user.email || user.phoneNumber || user.providerUserInfo?.length) return null;
+    return user.localId;
 }
 
 async function ensureService() {

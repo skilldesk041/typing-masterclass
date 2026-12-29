@@ -1,8 +1,9 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, updateProfile, updatePassword, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
+import { onAuthStateChanged, signInWithEmailAndPassword, signOut, updatePassword, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
 import { doc, setDoc, getDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 
+const ownerUid = 'lWhmwF0P0HclfXlUxRpVTLHsyM32';
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
@@ -33,7 +34,11 @@ export function AuthProvider({ children }) {
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-            if (firebaseUser && !firebaseUser.isAnonymous && firebaseUser.email) {
+            if (firebaseUser && !firebaseUser.isAnonymous && firebaseUser.uid !== ownerUid) {
+                await signOut(auth);
+                return;
+            }
+            if (firebaseUser?.uid === ownerUid) {
                 setUser(firebaseUser);
                 try {
                     const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
@@ -104,74 +109,12 @@ export function AuthProvider({ children }) {
     }, []);
 
     const login = async (email, password) => {
-        const result = await signInWithEmailAndPassword(auth, email, password);
-        try {
-            const userDoc = await getDoc(doc(db, 'users', result.user.uid));
-            if (userDoc.exists()) {
-                const data = userDoc.data();
-                setUserData(data);
-                if (data.instituteId) await fetchInstitute(data.instituteId);
-            } else {
-                const instituteId = result.user.uid;
-                const instData = {
-                    name: 'My Institute',
-                    ownerUid: result.user.uid,
-                    ownerEmail: email,
-                    accentColor: '',
-                    logoUrl: '',
-                    createdAt: new Date().toISOString(),
-                };
-                await setDoc(doc(db, 'institutes', instituteId), instData);
-                setInstitute({ id: instituteId, ...instData });
-
-                const newData = {
-                    name: result.user.displayName || email.split('@')[0],
-                    email,
-                    role: 'admin',
-                    instituteId,
-                    bestWPM: 0,
-                    totalCompetitions: 0,
-                    createdAt: new Date().toISOString(),
-                };
-                await setDoc(doc(db, 'users', result.user.uid), newData);
-                setUserData(newData);
-            }
-        } catch (e) {
-            setUserData(null);
+        const { user: account } = await signInWithEmailAndPassword(auth, email, password);
+        if (account.uid !== ownerUid) {
             await signOut(auth);
-            throw e;
+            throw new Error('Only the site administrator can sign in here.');
         }
-        return result.user;
-    };
-
-    const register = async (email, password, name) => {
-        const result = await createUserWithEmailAndPassword(auth, email, password);
-        await updateProfile(result.user, { displayName: name });
-
-        const instituteId = result.user.uid;
-        const instData = {
-            name: `${name}'s Institute`,
-            ownerUid: result.user.uid,
-            ownerEmail: email,
-            accentColor: '',
-            logoUrl: '',
-            createdAt: new Date().toISOString(),
-        };
-        await setDoc(doc(db, 'institutes', instituteId), instData);
-        setInstitute({ id: instituteId, ...instData });
-
-        const uData = {
-            name,
-            email,
-            role: 'admin',
-            instituteId,
-            bestWPM: 0,
-            totalCompetitions: 0,
-            createdAt: new Date().toISOString(),
-        };
-        await setDoc(doc(db, 'users', result.user.uid), uData);
-        setUserData(uData);
-        return result.user;
+        return account;
     };
 
     const logout = async () => {
@@ -198,7 +141,7 @@ export function AuthProvider({ children }) {
         }
     };
 
-    const isAdmin = () => userData?.role === 'admin' || userData?.role === 'superadmin';
+    const isAdmin = () => user?.uid === ownerUid && ['admin', 'superadmin'].includes(userData?.role);
 
     const isSuperAdmin = async () => {
         if (!user) return false;
@@ -214,7 +157,7 @@ export function AuthProvider({ children }) {
         institute,
         loading,
         login,
-        register,
+
         logout,
         isAdmin,
         isSuperAdmin,

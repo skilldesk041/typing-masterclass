@@ -12,10 +12,7 @@ service cloud.firestore {
       allow delete: if editor() && version == 'draft';
     }
     function staff() {
-      return request.auth != null && request.auth.uid in [
-        'fbh7oQoPK0XbeMuZH87HiG6K5mC2',
-        'lWhmwF0P0HclfXlUxRpVTLHsyM32'
-      ];
+      return request.auth != null && request.auth.uid == 'lWhmwF0P0HclfXlUxRpVTLHsyM32';
     }
     function loginService() {
       return request.auth != null && request.auth.uid == 'etnkIikRk6Qj6oU0zto3bCDRU7n1';

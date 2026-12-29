@@ -393,8 +393,8 @@ export function HomeView({
         )}
         <p>
           {button(
-            guest ? '/register' : dashboard,
-            guest ? 'Institute Sign Up' : 'Open Dashboard',
+            guest ? '/about-developer' : dashboard,
+            guest ? 'Institute Enquiry' : 'Open Dashboard',
           )}
           &emsp;<Link to="/about-developer">Contact Developer</Link>
         </p>

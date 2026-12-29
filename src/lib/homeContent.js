@@ -132,7 +132,7 @@ export const defaults = {
     ['Resources', 'Help & FAQ', '#faq'],
     ['Resources', 'Enroll', '/enroll'],
     ['Company', 'About the Developer', '/about-developer'],
-    ['Company', 'Institute Sign Up', '/register'],
+    ['Company', 'Institute Enquiry', '/about-developer'],
   ],
 };
 export function parseHome(raw) {
