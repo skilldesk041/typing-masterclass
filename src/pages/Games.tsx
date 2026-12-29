@@ -1,12 +1,12 @@
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Play, RotateCcw, Heart, Zap, Target } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Card } from "@/components/ui/card";
+import { Play, RotateCcw, Heart } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import AdLayout from "@/components/AdLayout";
+import GamesHub from "@/components/games/GamesHub";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { saveTestRecord } from "@/lib/progressTracker";
 import SEO from "@/components/SEO";
@@ -46,8 +46,25 @@ interface Zombie {
 
 const Games = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { isHindi, t } = useLanguage();
-  const [selectedGame, setSelectedGame] = useState<string | null>(null);
+  const [selectedGame, setSelectedGame] = useState<string | null>(() => searchParams.get("game"));
+
+  useEffect(() => {
+    const paramGame = searchParams.get("game");
+    if (paramGame) {
+      setSelectedGame(paramGame);
+    }
+  }, [searchParams]);
+
+  const handleSelectGame = (gameId: string | null) => {
+    setSelectedGame(gameId);
+    if (gameId) {
+      setSearchParams({ game: gameId });
+    } else {
+      setSearchParams({});
+    }
+  };
 
   // Falling Words Game State
   const [gameStarted, setGameStarted] = useState(false);
@@ -722,7 +739,7 @@ const Games = () => {
                           <RotateCcw className="h-5 w-5" />
                           {isHindi ? "फिर से खेलें" : "Play Again"}
                         </Button>
-                        <Button onClick={() => setSelectedGame(null)} variant="outline" size="lg">
+                        <Button onClick={() => handleSelectGame(null)} variant="outline" size="lg">
                           {isHindi ? "गेम्स पर वापस" : "Back to Games"}
                         </Button>
                       </div>
@@ -847,7 +864,7 @@ const Games = () => {
                           <RotateCcw className="h-5 w-5" />
                           {isHindi ? "फिर से खेलें" : "Play Again"}
                         </Button>
-                        <Button onClick={() => setSelectedGame(null)} variant="outline" size="lg">
+                        <Button onClick={() => handleSelectGame(null)} variant="outline" size="lg">
                           {isHindi ? "गेम्स पर वापस" : "Back to Games"}
                         </Button>
                       </div>
@@ -967,7 +984,7 @@ const Games = () => {
                           <RotateCcw className="h-5 w-5" />
                           {isHindi ? "फिर से खेलें" : "Play Again"}
                         </Button>
-                        <Button onClick={() => setSelectedGame(null)} variant="outline" size="lg">
+                        <Button onClick={() => handleSelectGame(null)} variant="outline" size="lg">
                           {isHindi ? "गेम्स पर वापस" : "Back to Games"}
                         </Button>
                       </div>
@@ -1088,7 +1105,7 @@ const Games = () => {
                           <RotateCcw className="h-5 w-5" />
                           {t('playAgain')}
                         </Button>
-                        <Button onClick={() => setSelectedGame(null)} variant="outline" size="lg">
+                        <Button onClick={() => handleSelectGame(null)} variant="outline" size="lg">
                           {t('backToGames')}
                         </Button>
                       </div>
@@ -1216,7 +1233,7 @@ const Games = () => {
                           <RotateCcw className="h-5 w-5" />
                           {t('playAgain')}
                         </Button>
-                        <Button onClick={() => setSelectedGame(null)} variant="outline" size="lg">
+                        <Button onClick={() => handleSelectGame(null)} variant="outline" size="lg">
                           {t('backToGames')}
                         </Button>
                       </div>
@@ -1322,7 +1339,7 @@ const Games = () => {
                           <RotateCcw className="h-5 w-5" />
                           {t('playAgain')}
                         </Button>
-                        <Button onClick={() => setSelectedGame(null)} variant="outline" size="lg">
+                        <Button onClick={() => handleSelectGame(null)} variant="outline" size="lg">
                           {t('backToGames')}
                         </Button>
                       </div>
@@ -1373,164 +1390,17 @@ const Games = () => {
   }
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
+    <div className="min-h-screen bg-[#f4f7fb] dark:bg-background flex flex-col">
+      <SEO
+        title="Typing Games — Free Fun Speed Games Online"
+        description="Play free typing games to improve your speed and accuracy. 6 fun games with difficulty scaling."
+        keywords="typing games, free typing games, typing speed games"
+        breadcrumbs={[{ name: "Home", path: "/" }, { name: "Games", path: "/games" }]}
+      />
       <Navbar />
 
-      <main className="container mx-auto px-4 py-8 flex-1">
-        <div className="max-w-5xl mx-auto">
-          <div className="text-center mb-12">
-            <h2 className="text-4xl font-bold text-foreground mb-4">
-              {t('funTypingGames')}
-            </h2>
-            <p className="text-xl text-muted-foreground">
-              {t('gameTagline')}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <Card
-              className="border-border hover:shadow-lg transition-all hover:scale-105 cursor-pointer"
-              onClick={() => setSelectedGame("falling-words")}
-            >
-              <CardHeader>
-                <CardTitle className="text-2xl flex items-center gap-2">
-                  🎯 {t('fallingWords')}
-                </CardTitle>
-                <CardDescription className="text-base">
-                  {t('fallingWordsDesc')}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-muted-foreground mb-4">
-                  {t('fallingWordsInfo')}
-                </p>
-                <Button className="w-full gap-2">
-                  <Play className="h-5 w-5" />
-                  {t('playNow')}
-                </Button>
-              </CardContent>
-            </Card>
-
-            <Card
-              className="border-border hover:shadow-lg transition-all hover:scale-105 cursor-pointer"
-              onClick={() => setSelectedGame("speed-race")}
-            >
-              <CardHeader>
-                <CardTitle className="text-2xl flex items-center gap-2">
-                  🚀 {t('speedRace')}
-                </CardTitle>
-                <CardDescription className="text-base">
-                  {t('speedRaceDesc')}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-muted-foreground mb-4">
-                  {t('speedRaceInfo')}
-                </p>
-                <Button className="w-full gap-2">
-                  <Play className="h-5 w-5" />
-                  {t('playNow')}
-                </Button>
-              </CardContent>
-            </Card>
-
-            <Card
-              className="border-border hover:shadow-lg transition-all hover:scale-105 cursor-pointer"
-              onClick={() => setSelectedGame("word-shooter")}
-            >
-              <CardHeader>
-                <CardTitle className="text-2xl flex items-center gap-2">
-                  💥 {t('wordShooter')}
-                </CardTitle>
-                <CardDescription className="text-base">
-                  {t('wordShooterDesc')}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-muted-foreground mb-4">
-                  {t('wordShooterInfo')}
-                </p>
-                <Button className="w-full gap-2">
-                  <Play className="h-5 w-5" />
-                  {t('playNow')}
-                </Button>
-              </CardContent>
-            </Card>
-
-            <Card
-              className="border-border hover:shadow-lg transition-all hover:scale-105 cursor-pointer"
-              onClick={() => setSelectedGame("space-typing")}
-            >
-              <CardHeader>
-                <CardTitle className="text-2xl flex items-center gap-2">
-                  👾 {t('spaceTyping')}
-                </CardTitle>
-                <CardDescription className="text-base">
-                  {t('spaceTypingDesc')}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-muted-foreground mb-4">
-                  {t('spaceTypingInfo')}
-                </p>
-                <Button className="w-full gap-2">
-                  <Play className="h-5 w-5" />
-                  {t('playNow')}
-                </Button>
-              </CardContent>
-            </Card>
-
-            <Card
-              className="border-border hover:shadow-lg transition-all hover:scale-105 cursor-pointer"
-              onClick={() => setSelectedGame("zombie-typing")}
-            >
-              <CardHeader>
-                <CardTitle className="text-2xl flex items-center gap-2">
-                  🧟 {isHindi ? "ज़ोंबी टाइपिंग" : "Zombie Typing"}
-                </CardTitle>
-                <CardDescription className="text-base">
-                  {isHindi ? "ज़ोंबी से बचाव करें" : "Defend against zombies"}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-muted-foreground mb-4">
-                  {isHindi 
-                    ? "ज़ोंबी को मारने के लिए शब्द टाइप करें इससे पहले कि वे आप तक पहुंचें!"
-                    : "Type words to kill zombies before they reach you!"}
-                </p>
-                <Button className="w-full gap-2">
-                  <Play className="h-5 w-5" />
-                  {t('playNow')}
-                </Button>
-              </CardContent>
-            </Card>
-
-            <Card
-              className="border-border hover:shadow-lg transition-all hover:scale-105 cursor-pointer"
-              onClick={() => setSelectedGame("word-marathon")}
-            >
-              <CardHeader>
-                <CardTitle className="text-2xl flex items-center gap-2">
-                  🏃 {isHindi ? "वर्ड मैराथन" : "Word Marathon"}
-                </CardTitle>
-                <CardDescription className="text-base">
-                  {isHindi ? "60 सेकंड की चुनौती" : "60 second challenge"}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-muted-foreground mb-4">
-                  {isHindi 
-                    ? "60 सेकंड में जितने हो सके उतने शब्द टाइप करें!"
-                    : "Type as many words as you can in 60 seconds!"}
-                </p>
-                <Button className="w-full gap-2">
-                  <Play className="h-5 w-5" />
-                  {t('playNow')}
-                </Button>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
+      <main className="flex-1">
+        <GamesHub onSelectGame={handleSelectGame} />
       </main>
 
       <Footer />
