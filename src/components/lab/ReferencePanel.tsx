@@ -59,10 +59,20 @@ export default function ReferencePanel({
   hindiFontFamily,
 }: Props) {
   const [category, setCategory] = useState<string>(isHindi ? "Hindi" : "Medium");
+  const [activeTab, setActiveTab] = useState<"source" | "load">("source");
 
   useEffect(() => {
     setCategory(isHindi ? "Hindi" : "Medium");
   }, [isHindi]);
+
+  const loadRandomParagraph = (cat = category, len = length, switchToSource = true) => {
+    const text = buildParagraph(cat, len, pages);
+    onSetPages(splitPages(text), `${cat} · ${len} words`);
+    toast.success(isHindi ? `${cat} · ${len} शब्द लोड हुए` : `Loaded ${cat} · ${len} words`);
+    if (switchToSource) {
+      setActiveTab("source");
+    }
+  };
   const [length, setLength] = useState<number>(150);
 
   const [custom, setCustom] = useState("");
@@ -85,6 +95,7 @@ export default function ReferencePanel({
       else if (ext === "txt") doc = await importTxt(file);
       else throw new Error("Unsupported file type");
       onSetPages(doc.pages, doc.name);
+      setActiveTab("source");
       toast.success(`${doc.name} loaded — ${doc.pages.length} page(s)`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to read file");
@@ -100,6 +111,7 @@ export default function ReferencePanel({
       setBusy(isHindi ? "OCR चल रहा है..." : "Running OCR...");
       const doc = await importImageOcr(file, isHindi ? "hin" : "eng", setProgress);
       onSetPages(doc.pages, doc.name);
+      setActiveTab("source");
       toast.success("OCR complete");
     } catch {
       toast.error("OCR failed");
@@ -118,6 +130,7 @@ export default function ReferencePanel({
       return;
     }
     onSetPages(splitPages(data.text), `AI Generated · ${length} words`);
+    setActiveTab("source");
 
   };
 
@@ -145,7 +158,7 @@ export default function ReferencePanel({
         </div>
       </div>
 
-      <Tabs defaultValue="source" className="flex min-h-0 flex-1 flex-col">
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "source" | "load")} className="flex min-h-0 flex-1 flex-col">
         <TabsList className="mx-3 mt-2 grid grid-cols-2">
           <TabsTrigger value="source">{isHindi ? "संदर्भ" : "Reference"}</TabsTrigger>
           <TabsTrigger value="load">{isHindi ? "टेक्स्ट लोड करें" : "Load Text"}</TabsTrigger>
@@ -184,7 +197,13 @@ export default function ReferencePanel({
               {isHindi ? "रैंडम पैराग्राफ" : "Random paragraph"}
             </label>
             <div className="flex gap-2">
-              <Select value={category} onValueChange={setCategory}>
+              <Select
+                value={category}
+                onValueChange={(nextCat) => {
+                  setCategory(nextCat);
+                  loadRandomParagraph(nextCat, length, false);
+                }}
+              >
                 <SelectTrigger className="flex-1">
                   <SelectValue />
                 </SelectTrigger>
@@ -196,7 +215,14 @@ export default function ReferencePanel({
                   ))}
                 </SelectContent>
               </Select>
-              <Select value={String(length)} onValueChange={(v) => setLength(Number(v))}>
+              <Select
+                value={String(length)}
+                onValueChange={(v) => {
+                  const nextLen = Number(v);
+                  setLength(nextLen);
+                  loadRandomParagraph(category, nextLen, false);
+                }}
+              >
                 <SelectTrigger className="w-[120px]">
                   <SelectValue />
                 </SelectTrigger>
@@ -212,7 +238,7 @@ export default function ReferencePanel({
             <Button
               variant="outline"
               className="w-full"
-              onClick={() => onSetPages(splitPages(buildParagraph(category, length, pages)), `${category} · ${length} words`)}
+              onClick={() => loadRandomParagraph(category, length, true)}
             >
               <Shuffle className="mr-1 h-4 w-4" /> {isHindi ? "रैंडम पैराग्राफ" : "Random paragraph"}
             </Button>
@@ -236,7 +262,10 @@ export default function ReferencePanel({
               variant="secondary"
               className="w-full"
               disabled={!custom.trim()}
-              onClick={() => onSetPages(splitPages(custom.trim()), isHindi ? "कस्टम टेक्स्ट" : "Custom text")}
+              onClick={() => {
+                onSetPages(splitPages(custom.trim()), isHindi ? "कस्टम टेक्स्ट" : "Custom text");
+                setActiveTab("source");
+              }}
             >
               {isHindi ? "इस टेक्स्ट का उपयोग करें" : "Use this text"}
             </Button>
