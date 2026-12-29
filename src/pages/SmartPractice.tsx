@@ -7,7 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RotateCcw, Target, TrendingUp, AlertTriangle, Zap, Languages } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import AdLayout from "@/components/AdLayout";
+import HindiWordBuilder from "@/components/hindi/HindiWordBuilder";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { 
   getMissedKeysStats, 
@@ -176,23 +176,34 @@ const SmartPractice = () => {
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
-      <SEO title="Smart Practice — AI Powered Typing Drills" description="Smart Practice with problem-key analytics and custom drill generation." keywords="smart typing practice, ai typing drills" breadcrumbs={[{name:"Home",path:"/"},{name:"Smart Practice",path:"/smart-practice"}]} />
+      <SEO
+        title={isHindi ? "हिंदी वर्ड बिल्डर — कठिन शब्दों का विच्छेदन व अभ्यास" : "Smart Practice — AI Powered Typing Drills"}
+        description={
+          isHindi
+            ? "कठिन हिंदी शब्दों को मात्रा, हलंत और संयुक्ताक्षर में तोड़कर अभ्यास करें।"
+            : "Smart Practice with problem-key analytics and custom drill generation."
+        }
+        keywords="smart typing practice, ai typing drills, hindi word builder"
+        breadcrumbs={[{ name: "Home", path: "/" }, { name: isHindi ? "वर्ड बिल्डर" : "Smart Practice", path: "/smart-practice" }]}
+      />
       <Navbar />
 
       <main className="container mx-auto px-4 py-8 flex-1">
         <div className="max-w-5xl mx-auto">
-          {/* Header */}
-          <div className="text-center mb-8">
-            <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-2 flex items-center justify-center gap-2">
-              <Target className="h-8 w-8 text-primary" />
-              {isHindi ? "स्मार्ट प्रैक्टिस" : "Smart Practice"}
-            </h1>
-            <p className="text-muted-foreground">
-              {isHindi 
-                ? "आपके सबसे कठिन keys पर आधारित कस्टम ड्रिल"
-                : "Custom drills based on your most challenging keys"}
-            </p>
-          </div>
+          {isHindi ? (
+            <HindiWordBuilder />
+          ) : (
+            <>
+              {/* Header */}
+              <div className="text-center mb-8">
+                <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-2 flex items-center justify-center gap-2">
+                  <Target className="h-8 w-8 text-primary" />
+                  Smart Practice
+                </h1>
+                <p className="text-muted-foreground">
+                  Custom drills based on your most challenging keys
+                </p>
+              </div>
 
           <Tabs value={activeTab} onValueChange={(v) => { setActiveTab(v); setDrillText(""); }} className="mb-8">
             <TabsList className="grid w-full grid-cols-2">
@@ -348,6 +359,8 @@ const SmartPractice = () => {
               )}
             </TabsContent>
           </Tabs>
+            </>
+          )}
         </div>
       </main>
       <Footer />
