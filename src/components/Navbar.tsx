@@ -643,7 +643,7 @@ const Navbar = () => {
                 asChild
                 size="sm"
                 variant="outline"
-                className="h-7 px-2.5 text-xs hidden sm:inline-flex gap-1 border-primary/40 hover:bg-primary/5"
+                className="h-7 px-2.5 text-xs hidden sm:inline-flex gap-1 border-primary/40 text-foreground hover:bg-primary/10 hover:text-foreground"
               >
                 <a
                   href="https://ztyperstwo.vercel.app/"
