@@ -9,6 +9,8 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 import { AdminProvider } from "./contexts/AdminContext";
 import { StudentProvider } from "./contexts/StudentContext";
 import { PWAProvider } from "./contexts/PWAContext";
+import { SubscriptionProvider } from "./contexts/SubscriptionContext";
+import { UsageLimitModal } from "./components/subscription/UsageLimitModal";
 import { ImmersiveModeProvider } from "./contexts/ImmersiveModeContext";
 import { ImmersiveFloatingControls } from "./components/ImmersiveFloatingControls";
 import { useWindowControlsOverlay } from "./hooks/useWindowControlsOverlay";
@@ -66,6 +68,7 @@ import AdvancedExamMode from "./pages/AdvancedExamMode";
 import SeoStatus from "./pages/SeoStatus";
 import Pricing from "./pages/Pricing";
 import Checkout from "./pages/Checkout";
+import MySubscription from "./pages/MySubscription";
 import StudentProfile from "./pages/StudentProfile";
 import AdvancedLab from "./pages/AdvancedLab";
 
@@ -131,6 +134,7 @@ const AppRoutes = () => {
         <Route path="/seo-status" element={<SeoStatus />} />
         <Route path="/pricing" element={<Pricing />} />
         <Route path="/checkout" element={<Checkout />} />
+        <Route path="/subscription" element={<MySubscription />} />
         <Route path="/profile" element={<StudentProfile />} />
         <Route path="/advanced-lab" element={<AdvancedLab />} />
         <Route path="/download" element={<DownloadApp />} />
@@ -152,6 +156,7 @@ const AppShell = () => {
         </main>
       </div>
       <ImmersiveFloatingControls />
+      <UsageLimitModal />
       <PWAUpdateBanner />
     </SidebarProvider>
   );
@@ -165,15 +170,17 @@ const App = () => (
           <AdminProvider>
             <StudentProvider>
               <PWAProvider>
-                <ImmersiveModeProvider>
-                  <TooltipProvider>
-                    <Toaster />
-                    <Sonner />
-                    <BrowserRouter>
-                      <AppShell />
-                    </BrowserRouter>
-                  </TooltipProvider>
-                </ImmersiveModeProvider>
+                <SubscriptionProvider>
+                  <ImmersiveModeProvider>
+                    <TooltipProvider>
+                      <Toaster />
+                      <Sonner />
+                      <BrowserRouter>
+                        <AppShell />
+                      </BrowserRouter>
+                    </TooltipProvider>
+                  </ImmersiveModeProvider>
+                </SubscriptionProvider>
               </PWAProvider>
             </StudentProvider>
           </AdminProvider>

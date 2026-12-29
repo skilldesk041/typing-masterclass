@@ -415,6 +415,10 @@ const Navbar = () => {
                     <Keyboard className="h-4 w-4 mr-2" />
                     {isHindi ? "कीबोर्ड गाइड" : "Keyboard Guide"}
                   </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate("/subscription")} className="cursor-pointer">
+                    <Sparkles className="h-4 w-4 mr-2" />
+                    My Subscription
+                  </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => navigate("/pricing")} className="cursor-pointer">
                     <Sparkles className="h-4 w-4 mr-2" />
                     {profile.plan === "premium" ? "Manage Plan" : "Upgrade Plan"}

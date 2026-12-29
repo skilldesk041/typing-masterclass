@@ -1,244 +1,320 @@
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useToast } from "@/hooks/use-toast";
-import { Shield, Lock, CheckCircle2, ArrowLeft, Tag, Sparkles, CreditCard, ShieldCheck } from "lucide-react";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
-import SEO from "@/components/SEO";
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useToast } from '@/hooks/use-toast';
 import {
-  getPlan, calcPrice, getRazorpayConfig, loadRazorpayScript,
-  saveTransaction, updateTransaction, Transaction, PlanTier
-} from "@/lib/pricingStore";
-import { useStudent } from "@/contexts/StudentContext";
-import { saveProfile, getProfiles } from "@/contexts/StudentContext";
+  AlertCircle,
+  ArrowLeft,
+  Calendar,
+  CheckCircle2,
+  CreditCard,
+  Lock,
+  Shield,
+  ShieldCheck,
+  Sparkles,
+  Tag,
+} from 'lucide-react';
+import Navbar from '@/components/Navbar';
+import Footer from '@/components/Footer';
+import SEO from '@/components/SEO';
+import { useStudent } from '@/contexts/StudentContext';
+import { useSubscription } from '@/contexts/SubscriptionContext';
+import {
+  calculateSubscriptionPrice,
+  createRazorpayOrderViaServer,
+  loadRazorpayCheckoutScript,
+  verifyRazorpayPaymentViaServer,
+} from '@/lib/subscription';
+
+interface RazorpayCheckoutResponse {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}
+
+interface RazorpayInstance {
+  open: () => void;
+  on: (event: string, cb: (resp: { error?: { description?: string } }) => void) => void;
+}
 
 const Checkout = () => {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { toast } = useToast();
   const { isLoggedIn, profile, user } = useStudent();
+  const { plans, durations, coupons, pageSettings, refreshCatalog } = useSubscription();
 
-  const planId = (params.get("plan") || "pro") as PlanTier;
-  const [months, setMonths] = useState<number>(Number(params.get("months") || 1));
-  const [couponInput, setCouponInput] = useState("");
-  const [appliedCoupon, setAppliedCoupon] = useState<string>("");
+  const activePlans = useMemo(
+    () => plans.filter((p) => p.isActive && !p.isArchived && !p.isFreeTier),
+    [plans]
+  );
+  const activeDurations = useMemo(
+    () => durations.filter((d) => d.isActive).sort((a, b) => a.displayOrder - b.displayOrder),
+    [durations]
+  );
+
+  const requestedPlanId = params.get('plan') || 'pro';
+  const requestedDurationId = params.get('duration') || '';
+  const requestedMonths = Number(params.get('months') || 0);
+
+  const [durationId, setDurationId] = useState<string>(() => {
+    if (requestedDurationId && activeDurations.some((d) => d.id === requestedDurationId)) {
+      return requestedDurationId;
+    }
+    if (requestedMonths > 0) {
+      const match = activeDurations.find((d) => d.months === requestedMonths);
+      if (match) return match.id;
+    }
+    return activeDurations[0]?.id || 'dur_1m';
+  });
+
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState('');
   const [processing, setProcessing] = useState(false);
+  const [gatewayBlocker, setGatewayBlocker] = useState<string | null>(null);
 
-  const plan = getPlan(planId);
-  const rzpConfig = getRazorpayConfig();
+  const plan = activePlans.find((p) => p.id === requestedPlanId);
+  const duration = activeDurations.find((d) => d.id === durationId) || activeDurations[0];
 
-  const price = useMemo(() => plan ? calcPrice(plan, months, appliedCoupon) : null, [plan, months, appliedCoupon]);
+  const price = useMemo(
+    () =>
+      plan && duration
+        ? calculateSubscriptionPrice({
+            plan,
+            duration,
+            couponCode: appliedCoupon || undefined,
+            coupons,
+            includeGst: true,
+          })
+        : null,
+    [appliedCoupon, coupons, duration, plan]
+  );
 
   useEffect(() => {
-    if (!plan) navigate("/pricing");
-  }, [plan, navigate]);
+    if (!plan && activePlans.length > 0) {
+      navigate('/pricing');
+    }
+  }, [activePlans.length, navigate, plan]);
 
-  if (!plan || !price) return null;
+  if (!plan || !duration || !price) return null;
 
   const applyCoupon = () => {
     const code = couponInput.trim().toUpperCase();
     if (!code) return;
-    setAppliedCoupon(code);
-    const p = calcPrice(plan, months, code);
-    if (p.couponMsg && p.discount > 0) {
-      toast({ title: "Coupon applied!", description: p.couponMsg });
+    const check = calculateSubscriptionPrice({
+      plan,
+      duration,
+      couponCode: code,
+      coupons,
+      includeGst: true,
+    });
+    if (check.couponValid && check.couponDiscount > 0) {
+      setAppliedCoupon(code);
+      toast({ title: 'Coupon applied!', description: check.couponMessage });
     } else {
-      toast({ title: "Coupon error", description: p.couponMsg || 'Invalid coupon', variant: 'destructive' });
-      setAppliedCoupon("");
+      setAppliedCoupon('');
+      toast({
+        title: 'Coupon invalid',
+        description: check.couponMessage || 'This coupon cannot be applied.',
+        variant: 'destructive',
+      });
     }
   };
 
   const handlePay = async () => {
+    setGatewayBlocker(null);
     if (!isLoggedIn || !profile || !user) {
-      toast({ title: "Please login first", description: "Login or sign up to continue", variant: 'destructive' });
-      return;
-    }
-    if (!rzpConfig.enabled || !rzpConfig.keyId) {
       toast({
-        title: "Payment gateway not configured",
-        description: "Admin must configure Razorpay keys in admin panel.",
+        title: 'Please sign in first',
+        description: 'You need a student account before completing checkout.',
         variant: 'destructive',
       });
       return;
     }
+
     setProcessing(true);
-    const ok = await loadRazorpayScript();
-    if (!ok) {
-      toast({ title: "Failed to load payment gateway", variant: 'destructive' });
+
+    // 1. Create authoritative order on the server (validates price & coupon server-side)
+    const idempotencyKey = `idk_${user.uid}_${plan.id}_${duration.id}_${appliedCoupon || 'none'}_${Date.now()}`;
+    const orderRes = await createRazorpayOrderViaServer({
+      userId: user.uid,
+      userEmail: profile.email,
+      userName: profile.displayName,
+      planId: plan.id,
+      durationId: duration.id,
+      couponCode: appliedCoupon || undefined,
+      idempotencyKey,
+    });
+
+    if (!orderRes.ok || !orderRes.razorpayOrderId || !orderRes.orderId || !orderRes.keyId) {
+      setGatewayBlocker(
+        orderRes.error ||
+          'Server-side payment gateway is not configured yet. No payment was attempted.'
+      );
       setProcessing(false);
       return;
     }
 
-    const txn: Transaction = {
-      id: `txn_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-      uid: user.uid,
-      studentId: profile.studentId,
-      email: profile.email,
-      displayName: profile.displayName,
-      planId: plan.id,
-      planName: plan.name,
-      amount: price.total,
-      originalAmount: price.base,
-      discount: price.discount + price.multiDiscount,
-      couponCode: appliedCoupon || undefined,
-      status: 'pending',
-      createdAt: Date.now(),
-      durationMonths: months,
-      expiryAt: Date.now() + months * 30 * 24 * 60 * 60 * 1000,
-      mode: 'razorpay',
-    };
-    saveTransaction(txn);
+    // 2. Load Razorpay Checkout SDK
+    const loaded = await loadRazorpayCheckoutScript();
+    if (!loaded) {
+      toast({ title: 'Failed to load Razorpay SDK', variant: 'destructive' });
+      setProcessing(false);
+      return;
+    }
 
-    const options: any = {
-      key: rzpConfig.keyId,
-      amount: price.total * 100, // paise
-      currency: "INR",
-      name: rzpConfig.merchantName,
-      description: `${plan.name} Plan • ${months} month${months > 1 ? 's' : ''}`,
-      image: rzpConfig.merchantLogo || '/favicon.png',
-      prefill: {
-        name: profile.displayName,
-        email: profile.email,
-      },
-      notes: {
-        student_id: profile.studentId,
-        plan: plan.id,
-        months: String(months),
-      },
-      theme: { color: rzpConfig.themeColor || '#8b5cf6' },
-      handler: async (resp: any) => {
-        // 🔐 Signature verification — only upgrade after success
-        const { verifyPaymentSignature } = await import('@/lib/razorpayVerify');
-        const verify = await verifyPaymentSignature({
-          orderId: resp.razorpay_order_id,
-          paymentId: resp.razorpay_payment_id,
-          signature: resp.razorpay_signature,
-          keySecret: rzpConfig.keySecret,
-        });
-
-        updateTransaction(txn.id, {
-          status: verify.ok ? 'success' : 'failed',
-          paymentId: resp.razorpay_payment_id,
-          orderId: resp.razorpay_order_id,
-          signature: resp.razorpay_signature,
-          verified: verify.ok,
-          verificationNote: verify.reason,
-        });
-
-        if (!verify.ok) {
-          toast({
-            title: 'Payment verification failed',
-            description: verify.reason || 'Signature mismatch. Plan not activated.',
-            variant: 'destructive',
-          });
-          setProcessing(false);
-          return;
-        }
-
-        // ✅ Verified — upgrade profile
-        const profiles = getProfiles();
-        if (profiles[user.uid]) {
-          profiles[user.uid].plan = 'premium';
-          profiles[user.uid].status = 'premium';
-          profiles[user.uid].premiumExpiry = txn.expiryAt;
-          saveProfile(profiles[user.uid]);
-        }
-        toast({
-          title: '🎉 Payment Verified & Activated!',
-          description: `${plan.name} plan active for ${months} month(s)`,
-        });
-        navigate(`/profile?success=1&txn=${txn.id}`);
-      },
-      modal: {
-        ondismiss: () => {
-          updateTransaction(txn.id, { status: 'failed' });
-          setProcessing(false);
-          toast({ title: "Payment cancelled" });
-        }
-      }
-    };
+    // 3. Open Razorpay Checkout using server-generated order_id
+    const win = window as unknown as { Razorpay?: new (opts: unknown) => RazorpayInstance };
+    if (!win.Razorpay) {
+      toast({ title: 'Razorpay SDK unavailable', variant: 'destructive' });
+      setProcessing(false);
+      return;
+    }
 
     try {
-      const rzp = new (window as any).Razorpay(options);
-      rzp.on('payment.failed', (resp: any) => {
-        updateTransaction(txn.id, { status: 'failed' });
-        toast({ title: "Payment failed", description: resp.error?.description || 'Try again', variant: 'destructive' });
+      const rzp = new win.Razorpay({
+        key: orderRes.keyId,
+        amount: orderRes.amount,
+        currency: orderRes.currency || 'INR',
+        order_id: orderRes.razorpayOrderId,
+        name: pageSettings.paymentPublicConfig.merchantName || 'Typing Master',
+        description: `${plan.name} Plan • ${duration.label}`,
+        image: pageSettings.paymentPublicConfig.merchantLogo || '/favicon.png',
+        prefill: {
+          name: profile.displayName,
+          email: profile.email,
+        },
+        theme: { color: pageSettings.paymentPublicConfig.themeColor || '#7c3aed' },
+        handler: async (resp: RazorpayCheckoutResponse) => {
+          // 4. Verify signature strictly on the server before activating
+          const verify = await verifyRazorpayPaymentViaServer({
+            orderId: orderRes.orderId!,
+            razorpay_order_id: resp.razorpay_order_id,
+            razorpay_payment_id: resp.razorpay_payment_id,
+            razorpay_signature: resp.razorpay_signature,
+          });
+
+          if (!verify.ok || !verify.verified) {
+            toast({
+              title: 'Verification failed',
+              description: verify.error || 'Payment could not be verified. Plan not activated.',
+              variant: 'destructive',
+            });
+            setProcessing(false);
+            return;
+          }
+
+          await refreshCatalog();
+          toast({
+            title: 'Payment verified & subscription activated',
+            description: `${plan.name} is now active${verify.invoiceNumber ? ` · Invoice ${verify.invoiceNumber}` : ''}.`,
+          });
+          navigate('/subscription?success=1');
+        },
+        modal: {
+          ondismiss: () => {
+            setProcessing(false);
+            toast({ title: 'Payment cancelled' });
+          },
+        },
+      });
+
+      rzp.on('payment.failed', (resp) => {
+        toast({
+          title: 'Payment failed',
+          description: resp.error?.description || 'Please try again.',
+          variant: 'destructive',
+        });
         setProcessing(false);
       });
+
       rzp.open();
-    } catch (e: any) {
-      toast({ title: "Error", description: e.message, variant: 'destructive' });
+    } catch (e) {
+      toast({
+        title: 'Checkout error',
+        description: e instanceof Error ? e.message : 'Unable to start checkout',
+        variant: 'destructive',
+      });
       setProcessing(false);
     }
   };
 
   return (
     <>
-      <SEO title={`Checkout — ${plan.name} Plan`} description="Secure checkout for Typing Master premium plans." />
-      <div className="min-h-screen flex flex-col bg-background">
+      <SEO
+        title={`Checkout — ${plan.name} Plan`}
+        description="Secure server-verified checkout for Typing Master subscriptions."
+      />
+      <div className="flex min-h-screen flex-col bg-background">
         <Navbar />
-        <main className="flex-1 container mx-auto px-4 py-8 max-w-6xl">
+        <main className="container mx-auto max-w-6xl flex-1 px-4 py-8">
           <Button variant="ghost" size="sm" onClick={() => navigate('/pricing')} className="mb-4">
-            <ArrowLeft className="h-4 w-4 mr-1" /> Back to Plans
+            <ArrowLeft className="mr-1 h-4 w-4" /> Back to Plans
           </Button>
 
-          <div className="grid lg:grid-cols-5 gap-6">
-            {/* Left: Order details */}
-            <div className="lg:col-span-3 space-y-4">
+          <div className="grid gap-6 lg:grid-cols-5">
+            {/* Left */}
+            <div className="space-y-4 lg:col-span-3">
               <Card className="border-border">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
-                    <Sparkles className="h-5 w-5 text-primary" /> Secure Checkout
+                    <Sparkles className="h-5 w-5 text-violet-600 dark:text-violet-400" />
+                    Secure Checkout
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                  {/* Plan card */}
-                  <div className={`p-4 rounded-xl bg-gradient-to-br ${plan.color} text-white`}>
-                    <div className="flex items-center justify-between">
+                <CardContent className="space-y-5">
+                  <div className={`rounded-xl bg-gradient-to-br ${plan.gradientClass} p-4 text-white`}>
+                    <div className="flex items-center justify-between gap-3">
                       <div>
-                        <p className="text-sm opacity-90">Selected Plan</p>
-                        <p className="text-2xl font-bold">{plan.icon} {plan.name}</p>
-                        <p className="text-xs opacity-80 mt-1">{plan.tagline}</p>
+                        <p className="text-xs opacity-90">Selected Plan</p>
+                        <p className="text-2xl font-bold">{plan.name}</p>
+                        <p className="mt-0.5 text-xs opacity-85">{plan.tagline}</p>
                       </div>
-                      <Badge className="bg-white/20 backdrop-blur border-white/30 text-white">
-                        ₹{plan.priceMonthly}/mo
+                      <Badge className="border-white/30 bg-white/20 text-white">
+                        ₹{price.effectiveMonthlyPrice}/mo
                       </Badge>
                     </div>
                   </div>
 
-                  {/* Duration */}
+                  {/* Billing duration selector */}
                   <div>
-                    <Label className="mb-2 block">Billing Duration</Label>
-                    <Tabs value={String(months)} onValueChange={v => setMonths(Number(v))}>
-                      <TabsList className="grid grid-cols-4 w-full">
-                        <TabsTrigger value="1">1 Mo</TabsTrigger>
-                        <TabsTrigger value="3">3 Mo</TabsTrigger>
-                        <TabsTrigger value="6">6 Mo</TabsTrigger>
-                        <TabsTrigger value="12">12 Mo</TabsTrigger>
+                    <Label className="mb-2 block text-sm font-medium">Billing Duration</Label>
+                    <Tabs value={duration.id} onValueChange={setDurationId}>
+                      <TabsList className="grid w-full grid-cols-2 gap-1 sm:grid-cols-4 h-auto">
+                        {activeDurations.map((d) => (
+                          <TabsTrigger key={d.id} value={d.id} className="text-xs sm:text-sm">
+                            {d.label}
+                          </TabsTrigger>
+                        ))}
                       </TabsList>
                     </Tabs>
+                    <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <Calendar className="h-3.5 w-3.5" />
+                      Validity: {price.validityDays} days (until{' '}
+                      {new Date(price.validityExpiresAt).toLocaleDateString()})
+                    </p>
                   </div>
 
-                  {/* Customer */}
+                  {/* Account */}
                   {isLoggedIn && profile ? (
-                    <div className="p-3 bg-muted/50 rounded-lg space-y-1">
+                    <div className="rounded-lg bg-muted/50 p-3 text-sm">
                       <p className="text-xs text-muted-foreground">Billing Account</p>
-                      <p className="text-sm font-semibold text-foreground">{profile.displayName}</p>
-                      <p className="text-xs text-muted-foreground">{profile.email}</p>
-                      <p className="text-xs text-muted-foreground">ID: {profile.studentId}</p>
+                      <p className="font-semibold text-foreground">{profile.displayName}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {profile.email} · {profile.studentId}
+                      </p>
                     </div>
                   ) : (
-                    <div className="p-4 border-2 border-dashed border-yellow-500/50 rounded-lg bg-yellow-500/5">
-                      <p className="text-sm font-medium text-foreground mb-2">⚠ Please login to continue</p>
-                      <p className="text-xs text-muted-foreground mb-3">
-                        You must be signed in as a student to purchase a plan.
+                    <div className="rounded-lg border-2 border-dashed border-amber-500/40 bg-amber-500/5 p-4 text-sm">
+                      <p className="font-semibold text-foreground">Sign in required</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Please sign in using the Student Login button in the header to complete your purchase.
                       </p>
                     </div>
                   )}
@@ -246,103 +322,124 @@ const Checkout = () => {
                   {/* Coupon */}
                   <div>
                     <Label className="mb-2 flex items-center gap-1.5 text-sm">
-                      <Tag className="h-3.5 w-3.5" /> Have a coupon code?
+                      <Tag className="h-3.5 w-3.5" /> Coupon Code
                     </Label>
                     <div className="flex gap-2">
                       <Input
                         placeholder="WELCOME20"
                         value={couponInput}
-                        onChange={e => setCouponInput(e.target.value.toUpperCase())}
-                        disabled={!!appliedCoupon}
+                        onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                        disabled={Boolean(appliedCoupon)}
                       />
                       {appliedCoupon ? (
-                        <Button variant="outline" onClick={() => { setAppliedCoupon(""); setCouponInput(""); }}>
+                        <Button
+                          variant="outline"
+                          onClick={() => {
+                            setAppliedCoupon('');
+                            setCouponInput('');
+                          }}
+                        >
                           Remove
                         </Button>
                       ) : (
-                        <Button variant="outline" onClick={applyCoupon}>Apply</Button>
+                        <Button variant="outline" onClick={applyCoupon}>
+                          Apply
+                        </Button>
                       )}
                     </div>
-                    {appliedCoupon && price.discount > 0 && (
-                      <p className="text-xs text-green-500 mt-1.5">
-                        <CheckCircle2 className="h-3 w-3 inline mr-1" />
-                        {appliedCoupon} applied — saved ₹{price.discount}
+                    {appliedCoupon && price.couponValid && (
+                      <p className="mt-1.5 flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        {appliedCoupon} applied — saved ₹{price.couponDiscount}
                       </p>
                     )}
                   </div>
+
+                  {gatewayBlocker && (
+                    <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-200">
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                      <div>
+                        <p className="font-semibold">Live payment server not active yet</p>
+                        <p className="mt-0.5 opacity-90">{gatewayBlocker}</p>
+                      </div>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
 
-              {/* Trust */}
               <div className="grid grid-cols-3 gap-3">
                 {[
-                  { i: Shield, t: 'Razorpay Secure' },
-                  { i: Lock, t: '256-bit SSL' },
-                  { i: ShieldCheck, t: '15-day Refund' },
-                ].map((b, i) => (
-                  <div key={i} className="text-center p-3 border border-border rounded-lg">
-                    <b.i className="h-5 w-5 text-primary mx-auto mb-1" />
-                    <p className="text-xs text-muted-foreground">{b.t}</p>
+                  { icon: Shield, title: 'Razorpay Secure' },
+                  { icon: Lock, title: 'Server Verified' },
+                  { icon: ShieldCheck, title: 'No Client Secrets' },
+                ].map((item, i) => (
+                  <div key={i} className="rounded-lg border border-border p-3 text-center">
+                    <item.icon className="mx-auto mb-1 h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+                    <p className="text-xs text-muted-foreground">{item.title}</p>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Right: Summary */}
+            {/* Right: Order Summary */}
             <div className="lg:col-span-2">
-              <Card className="border-border sticky top-20">
+              <Card className="sticky top-20 border-border">
                 <CardHeader>
                   <CardTitle className="text-base">Order Summary</CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-3">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">{plan.name} × {months}mo</span>
-                    <span className="text-foreground">₹{price.base}</span>
+                <CardContent className="space-y-3 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">
+                      {plan.name} × {duration.label}
+                    </span>
+                    <span className="text-foreground">₹{price.sellingMonthlyTotal}</span>
                   </div>
-                  {price.multiDiscount > 0 && (
-                    <div className="flex justify-between text-sm">
-                      <span className="text-green-500">Multi-month discount</span>
-                      <span className="text-green-500">−₹{price.multiDiscount}</span>
+                  {price.durationDiscount > 0 && (
+                    <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
+                      <span>Duration discount ({price.durationDiscountPercent}%)</span>
+                      <span>−₹{price.durationDiscount}</span>
                     </div>
                   )}
-                  {price.discount > 0 && (
-                    <div className="flex justify-between text-sm">
-                      <span className="text-green-500">Coupon ({appliedCoupon})</span>
-                      <span className="text-green-500">−₹{price.discount}</span>
+                  {price.couponDiscount > 0 && (
+                    <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
+                      <span>Coupon ({appliedCoupon})</span>
+                      <span>−₹{price.couponDiscount}</span>
                     </div>
                   )}
                   <Separator />
-                  <div className="flex justify-between text-sm">
+                  <div className="flex justify-between">
                     <span className="text-muted-foreground">Subtotal</span>
                     <span className="text-foreground">₹{price.subtotal}</span>
                   </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">GST (18%)</span>
-                    <span className="text-foreground">₹{price.gst}</span>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">GST ({price.gstRatePercent}%)</span>
+                    <span className="text-foreground">₹{price.gstAmount}</span>
                   </div>
                   <Separator />
-                  <div className="flex justify-between items-baseline">
-                    <span className="font-semibold text-foreground">Total</span>
-                    <span className="text-2xl font-bold text-foreground">₹{price.total}</span>
+                  <div className="flex items-baseline justify-between">
+                    <span className="font-semibold text-foreground">Total Payable</span>
+                    <span className="text-2xl font-extrabold text-foreground">
+                      ₹{price.totalPayable}
+                    </span>
                   </div>
+                  {price.totalSavings > 0 && (
+                    <p className="text-right text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                      You save ₹{price.totalSavings} compared to original monthly price
+                    </p>
+                  )}
 
                   <Button
                     size="lg"
-                    className="w-full bg-gradient-to-r from-violet-500 to-fuchsia-500 hover:opacity-90 text-white border-0 mt-2"
+                    className="mt-2 w-full bg-violet-600 font-semibold text-white hover:bg-violet-700"
                     onClick={handlePay}
                     disabled={processing || !isLoggedIn}
                   >
-                    <CreditCard className="h-4 w-4 mr-2" />
-                    {processing ? 'Processing...' : `Pay ₹${price.total} Securely`}
+                    <CreditCard className="mr-2 h-4 w-4" />
+                    {processing ? 'Contacting Payment Server…' : `Pay ₹${price.totalPayable} Securely`}
                   </Button>
 
-                  {!rzpConfig.enabled && (
-                    <p className="text-[11px] text-yellow-500 text-center">
-                      ⚠ Payment gateway is not yet configured by admin
-                    </p>
-                  )}
-                  <p className="text-[10px] text-muted-foreground text-center">
-                    By proceeding you agree to our <a href="/terms-and-conditions" className="underline">Terms</a> and <a href="/privacy-policy" className="underline">Privacy Policy</a>
+                  <p className="text-center text-[10px] text-muted-foreground">
+                    Prices, coupons, and signatures are verified on the server before activation.
                   </p>
                 </CardContent>
               </Card>
