@@ -283,6 +283,9 @@ const FastTrack = () => {
     setWpmHistory([]);
     setStats({ wpm: 0, cpm: 0, accuracy: 100, errors: 0, timeSpent: 0 });
     setTimeRemaining(activeTimer);
+    if (textDisplayRef.current) {
+      textDisplayRef.current.scrollTop = 0;
+    }
     setTimeout(() => inputRef.current?.focus(), 50);
   }, [generateParagraph, getTargetWordCount, timerMode]);
 
@@ -347,13 +350,28 @@ const FastTrack = () => {
     }
   }, [userInput, startTime, text]);
 
-  // Auto-scroll text display
+  // Auto-scroll ONLY the text container when the active character moves near/outside view
   useEffect(() => {
-    if (textDisplayRef.current && userInput.length > 0) {
-      const currentCharEl = textDisplayRef.current.querySelector(`[data-index="${userInput.length}"]`);
-      if (currentCharEl) {
-        currentCharEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      }
+    const container = textDisplayRef.current;
+    if (!container) return;
+
+    if (userInput.length === 0) {
+      container.scrollTop = 0;
+      return;
+    }
+
+    const currentCharEl = container.querySelector<HTMLElement>(`[data-index="${userInput.length}"]`);
+    if (!currentCharEl) return;
+
+    const containerRect = container.getBoundingClientRect();
+    const charRect = currentCharEl.getBoundingClientRect();
+    const topThreshold = containerRect.top + 24;
+    const bottomThreshold = containerRect.bottom - 36;
+
+    if (charRect.top < topThreshold) {
+      container.scrollTop -= topThreshold - charRect.top;
+    } else if (charRect.bottom > bottomThreshold) {
+      container.scrollTop += charRect.bottom - bottomThreshold;
     }
   }, [userInput]);
 
@@ -677,10 +695,11 @@ const FastTrack = () => {
           >
             <div
               ref={textDisplayRef}
-              className={`text-2xl sm:text-3xl select-none min-h-[260px] max-h-[420px] overflow-y-auto overflow-x-hidden whitespace-pre-wrap pr-3 ${isHindi ? "" : "font-mono tracking-wide"}`}
+              onClick={() => inputRef.current?.focus()}
+              className={`text-2xl sm:text-3xl select-none min-h-[260px] max-h-[420px] overflow-y-auto overflow-x-hidden whitespace-pre-wrap pt-3 pb-6 pl-1 pr-3 ${isHindi ? "" : "font-mono tracking-wide"}`}
               style={{
                 fontFamily: isHindi ? hindiFontFamily : undefined,
-                lineHeight: isHindi ? 2.0 : 1.85,
+                lineHeight: isHindi ? 2.1 : 1.9,
                 wordSpacing: isHindi ? "0.1em" : "0.2em",
                 overflowWrap: "break-word",
                 wordBreak: "normal",
@@ -738,7 +757,7 @@ const FastTrack = () => {
                 }
                 handleKeyDown(e);
               }}
-              className="absolute inset-0 opacity-0 h-full w-full resize-none cursor-text"
+              className="pointer-events-none absolute top-0 left-0 h-px w-px opacity-0 resize-none"
               autoFocus
               spellCheck={false}
             />
