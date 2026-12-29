@@ -20,6 +20,7 @@ interface Props {
   paused: boolean;
   timerLabel: string;
   fullscreen: boolean;
+  isHindi?: boolean;
   onPause: () => void;
   onRestart: () => void;
   onFinish: () => void;
@@ -43,6 +44,7 @@ export default function LabToolbar({
   paused,
   timerLabel,
   fullscreen,
+  isHindi = false,
   onPause,
   onRestart,
   onFinish,
@@ -55,26 +57,26 @@ export default function LabToolbar({
     <div className="sticky top-0 z-30 border-b bg-card/85 backdrop-blur-md">
       <div className="flex flex-wrap items-center gap-1 px-3 py-2">
         <div className="flex items-center divide-x divide-border/60 rounded-lg border bg-background/60 mr-auto overflow-x-auto">
-          <Stat label="Timer" value={timerLabel} tone="text-primary" />
+          <Stat label={isHindi ? "टाइमर" : "Timer"} value={timerLabel} tone="text-primary" />
           <Stat label="WPM" value={stats.wpm} tone="text-primary" />
           <Stat label="CPM" value={stats.cpm} />
-          <Stat label="Acc" value={`${Math.round(stats.accuracy)}%`} tone="text-success" />
-          <Stat label="Errors" value={stats.wrongChars} tone="text-destructive" />
-          <Stat label="Chars" value={stats.charsTyped} />
+          <Stat label={isHindi ? "सटीकता" : "Acc"} value={`${Math.round(stats.accuracy)}%`} tone="text-success" />
+          <Stat label={isHindi ? "गलतियाँ" : "Errors"} value={stats.wrongChars} tone="text-destructive" />
+          <Stat label={isHindi ? "अक्षर" : "Chars"} value={stats.charsTyped} />
         </div>
 
         <div className="flex items-center gap-1">
           <Button size="sm" variant={paused ? "default" : "outline"} onClick={onPause} disabled={!running}>
             {paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
-            <span className="ml-1 hidden sm:inline">{paused ? "Resume" : "Pause"}</span>
+            <span className="ml-1 hidden sm:inline">{paused ? (isHindi ? "जारी रखें" : "Resume") : (isHindi ? "रोकें" : "Pause")}</span>
           </Button>
           <Button size="sm" variant="outline" onClick={onRestart}>
             <RotateCcw className="h-4 w-4" />
-            <span className="ml-1 hidden sm:inline">Restart</span>
+            <span className="ml-1 hidden sm:inline">{isHindi ? "पुनः शुरू" : "Restart"}</span>
           </Button>
           <Button size="sm" onClick={onFinish}>
             <Flag className="h-4 w-4" />
-            <span className="ml-1 hidden sm:inline">Finish</span>
+            <span className="ml-1 hidden sm:inline">{isHindi ? "समाप्त" : "Finish"}</span>
           </Button>
           <Button size="icon" variant="ghost" onClick={onTogglePanel} title="Toggle panel (Alt+P)">
             <PanelRight className="h-4 w-4" />

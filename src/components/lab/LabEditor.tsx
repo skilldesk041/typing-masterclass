@@ -9,6 +9,8 @@ interface Props {
   blind?: boolean;
   disabled?: boolean;
   issueCount?: number;
+  isHindi?: boolean;
+  hindiFontFamily?: string;
 }
 
 const paperWidth: Record<string, string> = {
@@ -25,7 +27,7 @@ const caretClass: Record<string, string> = {
 };
 
 const LabEditor = forwardRef<HTMLTextAreaElement, Props>(
-  ({ value, onChange, onKeyDown, settings, blind, disabled, issueCount = 0 }, ref) => {
+  ({ value, onChange, onKeyDown, settings, blind, disabled, issueCount = 0, isHindi = false, hindiFontFamily }, ref) => {
     return (
       <div className="flex justify-center px-2 py-6 sm:px-6">
         <div
@@ -37,7 +39,7 @@ const LabEditor = forwardRef<HTMLTextAreaElement, Props>(
             disabled={disabled}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="Start typing here..."
+            placeholder={isHindi ? "यहाँ टाइप करना शुरू करें..." : "Start typing here..."}
             spellCheck={false}
             autoCorrect="off"
             autoCapitalize="off"
@@ -51,15 +53,25 @@ const LabEditor = forwardRef<HTMLTextAreaElement, Props>(
               blind ? "text-transparent selection:bg-transparent" : ""
             }`}
             style={{
-              fontFamily: `"${settings.fontFamily}", system-ui, sans-serif`,
+              fontFamily: isHindi && hindiFontFamily ? hindiFontFamily : `"${settings.fontFamily}", system-ui, sans-serif`,
               fontSize: settings.fontSize,
-              lineHeight: settings.lineHeight,
+              lineHeight: isHindi ? Math.max(1.9, settings.lineHeight) : settings.lineHeight,
               minHeight: settings.paperSize === "a4" ? 1123 : 1000,
               caretColor: settings.cursor === "block" ? "transparent" : undefined,
             }}
           />
           <div id="lab-live-spelling-status" role="status" aria-live="polite" className="border-t border-border/60 px-8 py-2 text-xs text-muted-foreground sm:px-14">
-            {issueCount > 0 ? `${issueCount} possible spelling or spacing issue${issueCount === 1 ? "" : "s"}` : value ? "No spelling issues detected" : "Dictionary check is ready"}
+            {isHindi
+              ? issueCount > 0
+                ? `${issueCount} संभावित वर्तनी या स्पेसिंग त्रुटियाँ`
+                : value
+                  ? "कोई वर्तनी त्रुटि नहीं मिली"
+                  : "हिंदी टाइपिंग तैयार है"
+              : issueCount > 0
+                ? `${issueCount} possible spelling or spacing issue${issueCount === 1 ? "" : "s"}`
+                : value
+                  ? "No spelling issues detected"
+                  : "Dictionary check is ready"}
           </div>
         </div>
       </div>

@@ -51,10 +51,16 @@ import { randomParagraph } from "@/lib/lab/paragraphs";
 import { splitPages } from "@/lib/lab/importers";
 import { emptyBreakdown, evaluateReference, type EvaluationBreakdown, type TypingEvaluation } from "@/lib/lab/evaluation";
 import { evaluatePaperSpelling } from "@/lib/lab/spellCheck";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { useFont } from "@/contexts/FontContext";
+import { getFontCssFamily } from "@/lib/hindi";
 
 const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 export default function AdvancedLab() {
+  const { isHindi } = useLanguage();
+  const { hindiConfig } = useFont();
+  const hindiFontFamily = getFontCssFamily(hindiConfig.fontId);
   const [settings, setSettings] = useState<LabSettings>(() => loadSettings() || DEFAULT_SETTINGS);
   const [layout, setLayout] = useState(() => loadLayout() || DEFAULT_LAYOUT);
   const [mode, setMode] = useState<string>("Free Practice");
@@ -140,13 +146,27 @@ export default function AdvancedLab() {
     const draft = loadDraft();
     if (draft?.reference) {
       setPages(splitPages(draft.reference));
-      setDocName("Restored draft");
+      setDocName(isHindi ? "पुनर्स्थापित ड्राफ्ट" : "Restored draft");
       setTyped(draft.typed);
     } else {
-      setPages(splitPages(randomParagraph("Medium")));
-      setDocName("Medium paragraph");
+      setPages(splitPages(randomParagraph(isHindi ? "Hindi" : "Medium")));
+      setDocName(isHindi ? "हिंदी पैराग्राफ" : "Medium paragraph");
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Automatically switch starter paragraph when user toggles EN <-> HI (only if not currently typing)
+  const prevLangRef = useRef(isHindi);
+  useEffect(() => {
+    if (prevLangRef.current !== isHindi) {
+      prevLangRef.current = isHindi;
+      if (!typedRef.current.trim()) {
+        setPages(splitPages(randomParagraph(isHindi ? "Hindi" : "Medium")));
+        setPageIndex(0);
+        setDocName(isHindi ? "हिंदी पैराग्राफ" : "Medium paragraph");
+      }
+    }
+  }, [isHindi]);
 
   // Autosave
   useEffect(() => {
@@ -389,13 +409,19 @@ export default function AdvancedLab() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings.focusMode]);
 
+  useEffect(() => {
+    const onFullscreenChange = () => setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", onFullscreenChange);
+  }, []);
+
   const toggleFullscreen = async () => {
     if (!document.fullscreenElement) {
       await document.documentElement.requestFullscreen().catch(() => {});
-      setFullscreen(true);
+      setFullscreen(Boolean(document.fullscreenElement));
     } else {
       await document.exitFullscreen().catch(() => {});
-      setFullscreen(false);
+      setFullscreen(Boolean(document.fullscreenElement));
     }
   };
 
@@ -462,6 +488,8 @@ export default function AdvancedLab() {
       floating={layout.panel === "floating"}
       onDragStart={startFloatDrag}
       typed={typed}
+      isHindi={isHindi}
+      hindiFontFamily={hindiFontFamily}
     />
   );
 
@@ -483,6 +511,7 @@ export default function AdvancedLab() {
           paused={paused}
           timerLabel={timerLabel}
           fullscreen={fullscreen}
+          isHindi={isHindi}
           onPause={togglePause}
           onRestart={restart}
           onFinish={() => finish()}
@@ -496,7 +525,7 @@ export default function AdvancedLab() {
           <div className="flex flex-wrap items-center gap-2 border-b bg-card/40 px-3 py-2">
             <div className="flex items-center gap-2">
               <FlaskConical className="h-4 w-4 text-primary" />
-              <span className="text-sm font-semibold">Advanced Typing Lab</span>
+              <span className="text-sm font-semibold">{isHindi ? "एडवांस्ड टाइपिंग लैब" : "Advanced Typing Lab"}</span>
             </div>
             <Select value={mode} onValueChange={setMode}>
               <SelectTrigger className="h-8 w-[180px]"><SelectValue /></SelectTrigger>
@@ -509,7 +538,7 @@ export default function AdvancedLab() {
             <Input
               value={studentName}
               onChange={(e) => setStudentName(e.target.value)}
-              placeholder="Your name (for reports)"
+              placeholder={isHindi ? "आपका नाम (रिपोर्ट के लिए)" : "Your name (for reports)"}
               className="h-8 w-[190px]"
             />
             <Button
@@ -520,7 +549,7 @@ export default function AdvancedLab() {
               title="Hide the reference panel to type from a printed page — AI grades spelling & grammar"
             >
               <BookOpenCheck className="mr-1 h-3 w-3" />
-              {paperMode ? "Paper Mode ON" : "Paper Mode"}
+              {paperMode ? (isHindi ? "पेपर मोड चालू" : "Paper Mode ON") : (isHindi ? "पेपर मोड" : "Paper Mode")}
             </Button>
             {paperMode && (
               <span className="rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs text-primary">
@@ -541,7 +570,7 @@ export default function AdvancedLab() {
               </Button>
               <Button size="sm" variant="outline" onClick={() => exportCsv(stats, errors)}>CSV</Button>
               <Button size="sm" variant="outline" onClick={() => exportCertificate(stats, studentName || "Guest")}>
-                <Award className="mr-1 h-3 w-3" /> Certificate
+                <Award className="mr-1 h-3 w-3" /> {isHindi ? "प्रमाणपत्र" : "Certificate"}
               </Button>
               <Button size="sm" variant="ghost" onClick={printReport}>
                 <Printer className="h-3 w-3" />
@@ -561,6 +590,8 @@ export default function AdvancedLab() {
               blind={mode === "Blind Typing"}
               disabled={finished}
               issueCount={errors.length}
+              isHindi={isHindi}
+              hindiFontFamily={hindiFontFamily}
             />
           </div>
 

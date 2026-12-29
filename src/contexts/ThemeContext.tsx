@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { syncMetaThemeColor } from '@/lib/pwa/windowControls';
 
 type Theme = 'light' | 'dark' | 'system';
 type UIStyle = 'default' | 'glassmorphism' | 'neumorphism' | 'cyberpunk';
@@ -39,6 +40,7 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       root.classList.remove('light', 'dark');
       root.classList.add(newTheme);
       setActualTheme(newTheme);
+      syncMetaThemeColor(newTheme);
     };
 
     if (theme === 'system') {

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -39,6 +39,8 @@ interface Props {
   floating?: boolean;
   onDragStart?: (e: React.PointerEvent) => void;
   typed?: string;
+  isHindi?: boolean;
+  hindiFontFamily?: string;
 }
 
 export default function ReferencePanel({
@@ -53,8 +55,14 @@ export default function ReferencePanel({
   floating,
   onDragStart,
   typed = "",
+  isHindi = false,
+  hindiFontFamily,
 }: Props) {
-  const [category, setCategory] = useState<string>("Medium");
+  const [category, setCategory] = useState<string>(isHindi ? "Hindi" : "Medium");
+
+  useEffect(() => {
+    setCategory(isHindi ? "Hindi" : "Medium");
+  }, [isHindi]);
   const [length, setLength] = useState<number>(150);
 
   const [custom, setCustom] = useState("");
@@ -89,8 +97,8 @@ export default function ReferencePanel({
   const handleImage = async (file: File) => {
     try {
       setProgress(0);
-      setBusy("Running OCR...");
-      const doc = await importImageOcr(file, "eng", setProgress);
+      setBusy(isHindi ? "OCR चल रहा है..." : "Running OCR...");
+      const doc = await importImageOcr(file, isHindi ? "hin" : "eng", setProgress);
       onSetPages(doc.pages, doc.name);
       toast.success("OCR complete");
     } catch {
@@ -139,15 +147,19 @@ export default function ReferencePanel({
 
       <Tabs defaultValue="source" className="flex min-h-0 flex-1 flex-col">
         <TabsList className="mx-3 mt-2 grid grid-cols-2">
-          <TabsTrigger value="source">Reference</TabsTrigger>
-          <TabsTrigger value="load">Load Text</TabsTrigger>
+          <TabsTrigger value="source">{isHindi ? "संदर्भ" : "Reference"}</TabsTrigger>
+          <TabsTrigger value="load">{isHindi ? "टेक्स्ट लोड करें" : "Load Text"}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="source" className="min-h-0 flex-1 overflow-auto px-4 py-3 m-0">
           {pages.length ? (
             <p
               className="whitespace-pre-wrap break-words leading-relaxed text-foreground/90"
-              style={{ fontSize: `${zoom / 100}rem` }}
+              style={{
+                fontSize: `${zoom / 100}rem`,
+                fontFamily: isHindi && hindiFontFamily ? hindiFontFamily : undefined,
+                lineHeight: isHindi ? 1.95 : undefined,
+              }}
             >
               {referenceParts.map((part, index) => {
                 if (/^\s+$/.test(part)) return part;
@@ -159,14 +171,18 @@ export default function ReferencePanel({
             </p>
           ) : (
             <p className="py-10 text-center text-sm text-muted-foreground">
-              Load a paragraph, document or AI text to start practising.
+              {isHindi
+                ? "अभ्यास शुरू करने के लिए कोई पैराग्राफ, दस्तावेज़ या AI टेक्स्ट लोड करें।"
+                : "Load a paragraph, document or AI text to start practising."}
             </p>
           )}
         </TabsContent>
 
         <TabsContent value="load" className="min-h-0 flex-1 space-y-3 overflow-auto px-3 py-3 m-0">
           <div className="space-y-2">
-            <label className="text-xs font-semibold uppercase text-muted-foreground">Random paragraph</label>
+            <label className="text-xs font-semibold uppercase text-muted-foreground">
+              {isHindi ? "रैंडम पैराग्राफ" : "Random paragraph"}
+            </label>
             <div className="flex gap-2">
               <Select value={category} onValueChange={setCategory}>
                 <SelectTrigger className="flex-1">
@@ -198,34 +214,38 @@ export default function ReferencePanel({
               className="w-full"
               onClick={() => onSetPages(splitPages(buildParagraph(category, length, pages)), `${category} · ${length} words`)}
             >
-              <Shuffle className="mr-1 h-4 w-4" /> Random paragraph
+              <Shuffle className="mr-1 h-4 w-4" /> {isHindi ? "रैंडम पैराग्राफ" : "Random paragraph"}
             </Button>
             <Button className="w-full" onClick={generateAi} disabled={!!busy}>
-              <Sparkles className="mr-1 h-4 w-4" /> AI Generate ({category}, {length}w)
+              <Sparkles className="mr-1 h-4 w-4" /> {isHindi ? `AI जनरेट (${category}, ${length} शब्द)` : `AI Generate (${category}, ${length}w)`}
             </Button>
           </div>
 
 
           <div className="space-y-2">
-            <label className="text-xs font-semibold uppercase text-muted-foreground">Custom / paste text</label>
+            <label className="text-xs font-semibold uppercase text-muted-foreground">
+              {isHindi ? "कस्टम / पेस्ट टेक्स्ट" : "Custom / paste text"}
+            </label>
             <Textarea
               value={custom}
               onChange={(e) => setCustom(e.target.value)}
-              placeholder="Paste your paragraph here..."
+              placeholder={isHindi ? "अपना पैराग्राफ यहाँ पेस्ट करें..." : "Paste your paragraph here..."}
               className="min-h-[110px]"
             />
             <Button
               variant="secondary"
               className="w-full"
               disabled={!custom.trim()}
-              onClick={() => onSetPages(splitPages(custom.trim()), "Custom text")}
+              onClick={() => onSetPages(splitPages(custom.trim()), isHindi ? "कस्टम टेक्स्ट" : "Custom text")}
             >
-              Use this text
+              {isHindi ? "इस टेक्स्ट का उपयोग करें" : "Use this text"}
             </Button>
           </div>
 
           <div className="space-y-2">
-            <label className="text-xs font-semibold uppercase text-muted-foreground">Upload</label>
+            <label className="text-xs font-semibold uppercase text-muted-foreground">
+              {isHindi ? "अपलोड" : "Upload"}
+            </label>
             <div className="grid grid-cols-2 gap-2">
               <Button variant="outline" onClick={() => fileRef.current?.click()} disabled={!!busy}>
                 <Upload className="mr-1 h-4 w-4" /> PDF/DOCX/TXT

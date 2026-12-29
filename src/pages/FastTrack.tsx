@@ -15,6 +15,7 @@ import { useFont } from "@/contexts/FontContext";
 import { getFontCssFamily, segmentGraphemes, evaluateHindiInput, useHindiTypingInput } from "@/lib/hindi";
 import { trackMissedKeys } from "@/lib/missedKeysTracker";
 import { saveTestRecord } from "@/lib/progressTracker";
+import { buildKeyStatsFromText, recordSessionTelemetry } from "@/lib/typingAnalytics";
 import { useTypingSettings, getCaretClassName, getHighlightClassName } from "@/hooks/useTypingSettings";
 import { soundManager } from "@/lib/soundManager";
 import SEO from "@/components/SEO";
@@ -419,7 +420,36 @@ const FastTrack = () => {
     saveTestRecord({
       type: 'test', wpm: stats.wpm, cpm: stats.cpm,
       accuracy: stats.accuracy, errors: stats.errors,
-      timeSpent: stats.timeSpent, title: 'Fast Track'
+      timeSpent: stats.timeSpent, title: 'Fast Track',
+      language: isHindi ? 'hi' : 'en',
+      layout: isHindi ? hindiConfig.layout : 'qwerty',
+    });
+
+    const activeLayout = isHindi ? hindiConfig.layout : 'qwerty';
+    const built = buildKeyStatsFromText(text, userInput, activeLayout);
+    recordSessionTelemetry({
+      id: `fasttrack-${Date.now()}`,
+      userId: 'guest',
+      timestamp: Date.now(),
+      language: isHindi ? 'hi' : 'en',
+      layout: activeLayout,
+      mode: 'test',
+      durationSec: Math.max(1, stats.timeSpent),
+      wpm: stats.wpm,
+      accuracy: stats.accuracy,
+      totalKeystrokes: built.totalKeystrokes,
+      correctKeystrokes: built.correctKeystrokes,
+      incorrectKeystrokes: built.incorrectKeystrokes,
+      missingChars: built.missingChars,
+      extraChars: built.extraChars,
+      shiftErrors: built.shiftErrors,
+      spaceErrors: built.spaceErrors,
+      numberSymbolErrors: built.numberSymbolErrors,
+      matraErrors: built.matraErrors,
+      conjunctErrors: built.conjunctErrors,
+      repeatedErrors: built.repeatedErrors,
+      keyStats: built.keyStats,
+      title: 'Fast Track',
     });
     
     if (stats.accuracy >= 95 && stats.wpm >= 40 && difficulty === 'easy') setDifficulty('medium');

@@ -1,4 +1,4 @@
-import { Settings, Sun, Moon, Monitor, Type, Palette, RotateCcw, Trash2, Sparkles, Volume2, Eye, Gauge, Music } from "lucide-react";
+import { Settings, Sun, Moon, Monitor, Type, Palette, RotateCcw, Trash2, Sparkles, Volume2, Eye, Gauge, Music, Maximize2, Minimize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger,
@@ -17,18 +17,34 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useState } from "react";
 import { soundManager, type SoundPack } from "@/lib/soundManager";
 import { useFiveInOne } from "@/lib/lab/wordCount";
+import { useImmersiveMode } from "@/contexts/ImmersiveModeContext";
 
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-export function SettingsDialog() {
+export interface SettingsDialogProps {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
+}
+
+export function SettingsDialog({ open: controlledOpen, onOpenChange, hideTrigger = false }: SettingsDialogProps = {}) {
   const { theme, setTheme, uiStyle, setUIStyle } = useTheme();
   const { currentFont, setFont, fontSize, setFontSize, hindiKeyboardFont, setHindiKeyboardFont } = useFont();
+  const { isFullscreen, isFullscreenSupported, immersivePreference, setImmersivePreference, toggleFullscreen } = useImmersiveMode();
   const { t, isHindi } = useLanguage();
   const [showClearDialog, setShowClearDialog] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = (next: boolean) => {
+    if (onOpenChange) {
+      onOpenChange(next);
+    } else {
+      setInternalOpen(next);
+    }
+  };
   
   // Extra settings with localStorage
   const [soundEnabled, setSoundEnabled] = useState(() => localStorage.getItem('soundEnabled') === 'true');
@@ -61,11 +77,13 @@ export function SettingsDialog() {
   return (
     <>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogTrigger asChild>
-          <Button variant="ghost" size="icon">
-            <Settings className="h-5 w-5" />
-          </Button>
-        </DialogTrigger>
+        {!hideTrigger && (
+          <DialogTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label="Settings" title="Settings">
+              <Settings className="h-5 w-5" />
+            </Button>
+          </DialogTrigger>
+        )}
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-2xl">
@@ -130,6 +148,64 @@ export function SettingsDialog() {
                     <p className="text-xs text-muted-foreground">{isHindi ? style.descHi : style.description}</p>
                   </div>
                 ))}
+              </div>
+            </div>
+
+            <Separator />
+
+            {/* Immersive Mode */}
+            <div>
+              <Label className="text-base font-semibold flex items-center gap-2 mb-3">
+                {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+                {isHindi ? "इमर्सिव मोड" : "Immersive Mode"}
+              </Label>
+              <div className="space-y-3 rounded-lg border p-3.5">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <p className="text-sm font-medium text-foreground">
+                      {isHindi ? "इमर्सिव मोड प्राथमिकता" : "Prefer Immersive Mode"}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {isHindi
+                        ? "फुलस्क्रीन में हेडर छुपता है। ऊपर-दाएँ कोने में माउस ले जाने पर कंट्रोल पैनल दिखता है।"
+                        : "Hides header chrome in fullscreen. Move pointer to top-right corner for controls, or press Esc to exit."}
+                    </p>
+                  </div>
+                  <Switch
+                    checked={immersivePreference}
+                    onCheckedChange={(checked) => setImmersivePreference(checked)}
+                    aria-label="Prefer Immersive Mode"
+                  />
+                </div>
+                {isFullscreenSupported ? (
+                  <Button
+                    type="button"
+                    variant={isFullscreen ? "secondary" : "outline"}
+                    size="sm"
+                    onClick={() => {
+                      toggleFullscreen();
+                    }}
+                    className="w-full"
+                  >
+                    {isFullscreen ? (
+                      <>
+                        <Minimize2 className="h-4 w-4 mr-2" />
+                        {isHindi ? "फुलस्क्रीन बंद करें" : "Exit Fullscreen"}
+                      </>
+                    ) : (
+                      <>
+                        <Maximize2 className="h-4 w-4 mr-2" />
+                        {isHindi ? "फुलस्क्रीन चालू करें" : "Enter Fullscreen"}
+                      </>
+                    )}
+                  </Button>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    {isHindi
+                      ? "यह ब्राउज़र या डिवाइस Fullscreen API का समर्थन नहीं करता है।"
+                      : "Your browser or device does not support the standard Fullscreen API."}
+                  </p>
+                )}
               </div>
             </div>
 

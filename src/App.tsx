@@ -9,6 +9,9 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 import { AdminProvider } from "./contexts/AdminContext";
 import { StudentProvider } from "./contexts/StudentContext";
 import { PWAProvider } from "./contexts/PWAContext";
+import { ImmersiveModeProvider } from "./contexts/ImmersiveModeContext";
+import { ImmersiveFloatingControls } from "./components/ImmersiveFloatingControls";
+import { useWindowControlsOverlay } from "./hooks/useWindowControlsOverlay";
 import PWAUpdateBanner from "./components/pwa/PWAUpdateBanner";
 import DownloadApp from "./pages/DownloadApp";
 import { SidebarProvider } from "./components/ui/sidebar";
@@ -138,6 +141,22 @@ const AppRoutes = () => {
   );
 };
 
+const AppShell = () => {
+  useWindowControlsOverlay();
+  return (
+    <SidebarProvider defaultOpen={false}>
+      <div className="min-h-screen flex w-full">
+        <AppSidebar />
+        <main className="flex-1 overflow-x-hidden">
+          <AppRoutes />
+        </main>
+      </div>
+      <ImmersiveFloatingControls />
+      <PWAUpdateBanner />
+    </SidebarProvider>
+  );
+};
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <ThemeProvider>
@@ -146,21 +165,15 @@ const App = () => (
           <AdminProvider>
             <StudentProvider>
               <PWAProvider>
-                <TooltipProvider>
-                  <Toaster />
-                  <Sonner />
-                  <BrowserRouter>
-                    <SidebarProvider defaultOpen={false}>
-                      <div className="min-h-screen flex w-full">
-                        <AppSidebar />
-                        <main className="flex-1 overflow-x-hidden">
-                          <AppRoutes />
-                        </main>
-                      </div>
-                      <PWAUpdateBanner />
-                    </SidebarProvider>
-                  </BrowserRouter>
-                </TooltipProvider>
+                <ImmersiveModeProvider>
+                  <TooltipProvider>
+                    <Toaster />
+                    <Sonner />
+                    <BrowserRouter>
+                      <AppShell />
+                    </BrowserRouter>
+                  </TooltipProvider>
+                </ImmersiveModeProvider>
               </PWAProvider>
             </StudentProvider>
           </AdminProvider>

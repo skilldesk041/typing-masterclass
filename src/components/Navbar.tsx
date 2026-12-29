@@ -13,6 +13,8 @@ import {
   Keyboard,
   Languages,
   LogOut,
+  Maximize2,
+  Minimize2,
   Moon,
   RotateCcw,
   Search,
@@ -32,6 +34,7 @@ import { useFont } from "@/contexts/FontContext";
 import { usePWA } from "@/contexts/PWAContext";
 import { useStudent } from "@/contexts/StudentContext";
 import { useTheme } from "@/contexts/ThemeContext";
+import { useImmersiveMode } from "@/contexts/ImmersiveModeContext";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { SidebarTrigger } from "@/components/ui/sidebar";
@@ -147,6 +150,7 @@ const Navbar = () => {
   const { isStandalone } = usePWA();
   const { isLoggedIn, profile, logout } = useStudent();
   const { actualTheme, setTheme } = useTheme();
+  const { isFullscreen, isFullscreenSupported, toggleFullscreen } = useImmersiveMode();
 
   const [activatingHindi, setActivatingHindi] = useState(false);
   const [pendingLayout, setPendingLayout] = useState<HindiLayoutId | null>(null);
@@ -239,7 +243,7 @@ const Navbar = () => {
   return (
     <>
       {isLoggedIn && profile ? (
-        <header className="sticky top-0 z-50 h-16 border-b border-border/80 bg-card/95 backdrop-blur-sm">
+        <header className="pwa-titlebar-header sticky top-0 z-50 h-16 border-b border-border/80 bg-card/95 backdrop-blur-sm">
           <div className="h-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 sm:gap-6">
             {/* Left: Sidebar Trigger + Breadcrumb */}
             <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
@@ -277,7 +281,7 @@ const Navbar = () => {
               </button>
             </div>
 
-            {/* Right: Theme Toggle + Notifications + User Profile */}
+            {/* Right: Theme Toggle + Immersive Mode + Notifications + User Profile */}
             <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
               {/* Theme toggle */}
               <Button
@@ -293,6 +297,24 @@ const Navbar = () => {
                   <Moon className="h-[18px] w-[18px]" />
                 )}
               </Button>
+
+              {/* Immersive Mode toggle */}
+              {isFullscreenSupported && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={toggleFullscreen}
+                  className="h-9 w-9 rounded-full text-foreground/80 hover:text-foreground hover:bg-muted/80"
+                  aria-label={isFullscreen ? "Exit immersive mode" : "Enter immersive mode"}
+                  title={isFullscreen ? "Exit immersive mode (Esc)" : "Enter immersive mode"}
+                >
+                  {isFullscreen ? (
+                    <Minimize2 className="h-[18px] w-[18px]" />
+                  ) : (
+                    <Maximize2 className="h-[18px] w-[18px]" />
+                  )}
+                </Button>
+              )}
 
               {/* Notification Bell */}
               <Popover>
@@ -404,7 +426,7 @@ const Navbar = () => {
           </div>
         </header>
       ) : (
-        <header className="border-b border-border bg-card/50 backdrop-blur-sm sticky top-0 z-50">
+        <header className="pwa-titlebar-header border-b border-border bg-card/50 backdrop-blur-sm sticky top-0 z-50">
           <div className="container mx-auto px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-4">
             <div className="flex items-center gap-2 shrink-0">
               <SidebarTrigger />
@@ -589,6 +611,21 @@ const Navbar = () => {
                 </a>
               </Button>
               <StudentAuthDialog />
+              {isFullscreenSupported && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={toggleFullscreen}
+                  aria-label={isFullscreen ? "Exit immersive mode" : "Enter immersive mode"}
+                  title={isFullscreen ? "Exit immersive mode (Esc)" : "Enter immersive mode"}
+                >
+                  {isFullscreen ? (
+                    <Minimize2 className="h-5 w-5" />
+                  ) : (
+                    <Maximize2 className="h-5 w-5" />
+                  )}
+                </Button>
+              )}
               <SettingsDialog />
             </div>
           </div>
