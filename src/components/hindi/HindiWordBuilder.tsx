@@ -4,286 +4,55 @@ import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
+  Eye,
+  EyeOff,
   Keyboard,
   Layers,
+  MessageSquareText,
+  Plus,
   Puzzle,
   RotateCcw,
+  Search,
   Shuffle,
   Sparkles,
+  Star,
   Target,
+  Volume2,
+  Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useFont } from "@/contexts/FontContext";
 import {
+  FINGER_LABELS,
+  findKeysForCharacter,
   getFontCssFamily,
   getLayoutDefinition,
   segmentGraphemes,
   useHindiTypingInput,
 } from "@/lib/hindi";
 import { saveTestRecord } from "@/lib/progressTracker";
+import VirtualHindiKeyboard from "@/components/hindi/VirtualHindiKeyboard";
+import {
+  CONJUNCT_RECIPES,
+  HINDI_WORDS,
+  MATRA_REFERENCE,
+  RAKAR_RULES,
+  WORD_CATEGORIES,
+  decomposeHindiWord,
+  type HindiWordEntry,
+  type StepKind,
+  type WordCategory,
+} from "@/components/hindi/hindiWordBank";
 
-type WordCategory = "all" | "matra" | "conjunct" | "half" | "rakar" | "exam";
+const COMPLETED_KEY = "tm_hindi_wb_completed_v1";
+const BOOKMARK_KEY = "tm_hindi_wb_bookmarks_v1";
 
-interface HindiWordEntry {
-  word: string;
-  category: Exclude<WordCategory, "all">;
-  difficulty: "मध्यम" | "कठिन" | "परीक्षा स्तर";
-  meaning: string;
-  tip: string;
-  steps: { part: string; label: string; kind: "consonant" | "matra" | "halant" | "mark" | "vowel" }[];
-}
-
-const HALANT = "\u094D";
-const MATRA_LABELS: Record<string, string> = {
-  "\u093E": "ा (आ की मात्रा)",
-  "\u093F": "ि (इ की मात्रा)",
-  "\u0940": "ी (ई की मात्रा)",
-  "\u0941": "ु (उ की मात्रा)",
-  "\u0942": "ू (ऊ की मात्रा)",
-  "\u0943": "ृ (ऋ की मात्रा)",
-  "\u0947": "े (ए की मात्रा)",
-  "\u0948": "ै (ऐ की मात्रा)",
-  "\u094B": "ो (ओ की मात्रा)",
-  "\u094C": "ौ (औ की मात्रा)",
-};
-const MARK_LABELS: Record<string, string> = {
-  "\u0902": "अनुस्वार (ं)",
-  "\u0901": "चंद्रबिंदु (ँ)",
-  "\u0903": "विसर्ग (ः)",
-  "\u093C": "नुक्ता (़)",
-};
-const VOWELS = new Set(["अ", "आ", "इ", "ई", "उ", "ऊ", "ऋ", "ए", "ऐ", "ओ", "औ"]);
-
-function decomposeWord(word: string): HindiWordEntry["steps"] {
-  const chars = Array.from(word);
-  return chars.map((ch) => {
-    if (ch === HALANT) {
-      return { part: ch, label: "हलंत (्)", kind: "halant" };
-    }
-    if (MATRA_LABELS[ch]) {
-      return { part: ch, label: MATRA_LABELS[ch], kind: "matra" };
-    }
-    if (MARK_LABELS[ch]) {
-      return { part: ch, label: MARK_LABELS[ch], kind: "mark" };
-    }
-    if (VOWELS.has(ch)) {
-      return { part: ch, label: "स्वर", kind: "vowel" };
-    }
-    return { part: ch, label: "व्यंजन", kind: "consonant" };
-  });
-}
-
-const RAW_WORDS: {
-  word: string;
-  category: Exclude<WordCategory, "all">;
-  difficulty: HindiWordEntry["difficulty"];
-  meaning: string;
-  tip: string;
-}[] = [
-  // Conjuncts (संयुक्ताक्षर)
-  {
-    word: "विज्ञान",
-    category: "conjunct",
-    difficulty: "मध्यम",
-    meaning: "Science",
-    tip: "ज्ञ बनाने के लिए पहले 'ज', फिर हलंत (्), फिर 'ञ' टाइप होता है।",
-  },
-  {
-    word: "परीक्षा",
-    category: "conjunct",
-    difficulty: "मध्यम",
-    meaning: "Examination",
-    tip: "क्ष बनाने के लिए 'क + ् + ष' का संयोजन ध्यान से टाइप करें।",
-  },
-  {
-    word: "स्वतंत्रता",
-    category: "conjunct",
-    difficulty: "कठिन",
-    meaning: "Freedom / Independence",
-    tip: "इसमें आधा 'स' (स् + व) और 'त्र' (त् + र) दोनों साथ आते हैं।",
-  },
-  {
-    word: "आज्ञाकारी",
-    category: "conjunct",
-    difficulty: "मध्यम",
-    meaning: "Obedient",
-    tip: "आ + ज्ञ (ज्+ञ) + ा + क + ा + र + ी — मात्रा का क्रम सही रखें।",
-  },
-  {
-    word: "श्रेष्ठता",
-    category: "conjunct",
-    difficulty: "कठिन",
-    meaning: "Excellence",
-    tip: "श्र (श्+र) और ष्ठ (ष्+ठ) दो लगातार संयुक्ताक्षर हैं।",
-  },
-
-  // Half letters / Halant (आधे अक्षर)
-  {
-    word: "स्वास्थ्य",
-    category: "half",
-    difficulty: "परीक्षा स्तर",
-    meaning: "Health",
-    tip: "यहाँ 3 आधे अक्षर हैं: स्, स् और थ्। हलंत लगाना न भूलें।",
-  },
-  {
-    word: "महत्वपूर्ण",
-    category: "half",
-    difficulty: "कठिन",
-    meaning: "Important",
-    tip: "त्व (त्+व) और र्ण (र्+ण) को अलग-अलग तोड़कर अभ्यास करें।",
-  },
-  {
-    word: "व्यक्तित्व",
-    category: "half",
-    difficulty: "परीक्षा स्तर",
-    meaning: "Personality",
-    tip: "व्य (व्+य), क्ति (क्+त+ि) और त्व (त्+व) — इ की मात्रा व्यंजन के बाद लगाएं।",
-  },
-  {
-    word: "स्पष्टीकरण",
-    category: "half",
-    difficulty: "परीक्षा स्तर",
-    meaning: "Clarification",
-    tip: "स् + प और ष् + ट के साथ बड़ी 'ी' मात्रा पर ध्यान दें।",
-  },
-  {
-    word: "व्यवस्था",
-    category: "half",
-    difficulty: "मध्यम",
-    meaning: "System / Arrangement",
-    tip: "व्+य और स्+थ — दोनों में हलंत के बाद अगला व्यंजन तुरंत टाइप करें।",
-  },
-
-  // Matras (मात्रा अभ्यास)
-  {
-    word: "संस्कृति",
-    category: "matra",
-    difficulty: "कठिन",
-    meaning: "Culture",
-    tip: "अनुस्वार (ं), आधा स (स्) और ऋ की मात्रा (ृ) का सही क्रम।",
-  },
-  {
-    word: "दृष्टिकोण",
-    category: "matra",
-    difficulty: "परीक्षा स्तर",
-    meaning: "Perspective",
-    tip: "दृ (द्+ृ) और ष्टि (ष्+ट+ि) — छोटी इ मात्रा व्यंजन के बाद आती है।",
-  },
-  {
-    word: "परिस्थितियाँ",
-    category: "matra",
-    difficulty: "परीक्षा स्तर",
-    meaning: "Circumstances",
-    tip: "तीन बार छोटी 'ि' मात्रा और अंत में चंद्रबिंदु (ँ) है।",
-  },
-  {
-    word: "विद्यार्थी",
-    category: "matra",
-    difficulty: "कठिन",
-    meaning: "Student",
-    tip: "द्या (द्+्+य+ा) और र्थी (र्+थ+ी) — रेफ पहले टाइप होता है।",
-  },
-  {
-    word: "आवश्यकता",
-    category: "matra",
-    difficulty: "मध्यम",
-    meaning: "Requirement",
-    tip: "श्य (श्+य) को साफ-साफ हलंत के साथ टाइप करें।",
-  },
-
-  // Ref & Rakar (रेफ व रकार)
-  {
-    word: "कार्यक्रम",
-    category: "rakar",
-    difficulty: "कठिन",
-    meaning: "Program / Event",
-    tip: "र्य में रेफ (र्+य) और क्र में रकार (क्+र) — दोनों 'र' के रूप हैं।",
-  },
-  {
-    word: "प्रशासन",
-    category: "rakar",
-    difficulty: "मध्यम",
-    meaning: "Administration",
-    tip: "प्र (प्+र) की शुरुआत हलंत वाले प + र से होती है।",
-  },
-  {
-    word: "राष्ट्रीय",
-    category: "rakar",
-    difficulty: "कठिन",
-    meaning: "National",
-    tip: "ष्ट्र (ष्+ट+्+र) में दो हलंत एक साथ आते हैं — धीमे और सटीक टाइप करें।",
-  },
-  {
-    word: "परिवर्तन",
-    category: "rakar",
-    difficulty: "मध्यम",
-    meaning: "Change / Transformation",
-    tip: "र्त (र्+त) में 'र' हलंत के साथ 'त' से पहले टाइप होता है।",
-  },
-  {
-    word: "प्रार्थना",
-    category: "rakar",
-    difficulty: "कठिन",
-    meaning: "Prayer",
-    tip: "प्रा (प्+र+ा) और र्थ (र्+थ) — दोनों को अलग समझकर टाइप करें।",
-  },
-
-  // Exam words (सरकारी / परीक्षा शब्द)
-  {
-    word: "अधिसूचना",
-    category: "exam",
-    difficulty: "परीक्षा स्तर",
-    meaning: "Notification",
-    tip: "अधि (ध+ि) और सू (स+ू) — छोटी इ व बड़ी ऊ का फर्क ध्यान रखें।",
-  },
-  {
-    word: "प्रतिनिधि",
-    category: "exam",
-    difficulty: "परीक्षा स्तर",
-    meaning: "Representative",
-    tip: "प्र (प्+र) के बाद तीन बार छोटी 'ि' मात्रा लगातार आती है।",
-  },
-  {
-    word: "कार्यवाही",
-    category: "exam",
-    difficulty: "कठिन",
-    meaning: "Action / Proceeding",
-    tip: "CPCT और सरकारी पत्र लेखन का सबसे आम शब्द।",
-  },
-  {
-    word: "सुनिश्चित",
-    category: "exam",
-    difficulty: "परीक्षा स्तर",
-    meaning: "Ensured / Confirmed",
-    tip: "श्चि (श्+च+ि) में हलंत और मात्रा का क्रम सटीक रखें।",
-  },
-  {
-    word: "अनुमोदन",
-    category: "exam",
-    difficulty: "मध्यम",
-    meaning: "Approval",
-    tip: "सरकारी कार्यालय के नोटशीट और आदेशों में बार-बार आने वाला शब्द।",
-  },
-];
-
-const HINDI_WORDS: HindiWordEntry[] = RAW_WORDS.map((item) => ({
-  ...item,
-  steps: decomposeWord(item.word),
-}));
-
-const CATEGORIES: { id: WordCategory; label: string }[] = [
-  { id: "all", label: "सभी शब्द" },
-  { id: "conjunct", label: "संयुक्ताक्षर" },
-  { id: "half", label: "आधे अक्षर / हलंत" },
-  { id: "matra", label: "मात्रा अभ्यास" },
-  { id: "rakar", label: "रेफ व रकार" },
-  { id: "exam", label: "परीक्षा शब्द" },
-];
-
-const KIND_STYLES: Record<HindiWordEntry["steps"][number]["kind"], string> = {
+const KIND_STYLES: Record<StepKind, string> = {
   consonant: "bg-sky-50 text-sky-900 border-sky-200 dark:bg-sky-500/15 dark:text-sky-200 dark:border-sky-500/30",
   vowel: "bg-emerald-50 text-emerald-900 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-200 dark:border-emerald-500/30",
   matra: "bg-violet-50 text-violet-900 border-violet-200 dark:bg-violet-500/15 dark:text-violet-200 dark:border-violet-500/30",
@@ -291,60 +60,169 @@ const KIND_STYLES: Record<HindiWordEntry["steps"][number]["kind"], string> = {
   mark: "bg-rose-50 text-rose-900 border-rose-200 dark:bg-rose-500/15 dark:text-rose-200 dark:border-rose-500/30",
 };
 
+function readStringArray(key: string): string[] {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function speakHindi(text: string) {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = "hi-IN";
+    utter.rate = 0.85;
+    window.speechSynthesis.speak(utter);
+  } catch {
+    // Graceful no-op on unsupported voices
+  }
+}
+
 const HindiWordBuilder: React.FC = () => {
   const { hindiConfig } = useFont();
   const layoutDef = getLayoutDefinition(hindiConfig.layout);
   const hindiFontFamily = getFontCssFamily(hindiConfig.fontId);
 
   const [category, setCategory] = useState<WordCategory>("all");
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "done" | "saved">("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [practiceMode, setPracticeMode] = useState<"word" | "sentence">("word");
+  const [showKeyboard, setShowKeyboard] = useState(true);
+  const [showCustomForm, setShowCustomForm] = useState(false);
+  const [customWordInput, setCustomWordInput] = useState("");
+  const [customWordEntry, setCustomWordEntry] = useState<HindiWordEntry | null>(null);
+
+  const [selectedWordText, setSelectedWordText] = useState<string>(HINDI_WORDS[0].word);
   const [userInput, setUserInput] = useState("");
-  const [completedWords, setCompletedWords] = useState<string[]>([]);
+  const [completedWords, setCompletedWords] = useState<string[]>(() => readStringArray(COMPLETED_KEY));
+  const [bookmarkedWords, setBookmarkedWords] = useState<string[]>(() => readStringArray(BOOKMARK_KEY));
   const [attempts, setAttempts] = useState(0);
   const [correctAttempts, setCorrectAttempts] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [lastWpm, setLastWpm] = useState<number | null>(null);
   const [wordDone, setWordDone] = useState(false);
+  const startedAtRef = useRef<number | null>(null);
 
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const filteredWords = useMemo(() => {
-    if (category === "all") return HINDI_WORDS;
-    return HINDI_WORDS.filter((w) => w.category === category);
-  }, [category]);
+    const q = searchQuery.trim().toLowerCase();
+    return HINDI_WORDS.filter((w) => {
+      if (category !== "all" && w.category !== category) return false;
+      if (statusFilter === "done" && !completedWords.includes(w.word)) return false;
+      if (statusFilter === "pending" && completedWords.includes(w.word)) return false;
+      if (statusFilter === "saved" && !bookmarkedWords.includes(w.word)) return false;
+      if (q) {
+        const hay = `${w.word} ${w.meaning} ${w.transliteration}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [bookmarkedWords, category, completedWords, searchQuery, statusFilter]);
 
-  const currentWord = filteredWords[selectedIndex] || filteredWords[0];
-  const targetChars = useMemo(() => Array.from(currentWord.word), [currentWord.word]);
+  const currentWord = useMemo(() => {
+    if (customWordEntry) return customWordEntry;
+    return (
+      HINDI_WORDS.find((w) => w.word === selectedWordText) ||
+      filteredWords[0] ||
+      HINDI_WORDS[0]
+    );
+  }, [customWordEntry, filteredWords, selectedWordText]);
+
+  const activeTarget = practiceMode === "sentence" ? currentWord.exampleSentence : currentWord.word;
+  const targetChars = useMemo(() => Array.from(activeTarget), [activeTarget]);
   const typedChars = useMemo(() => Array.from(userInput), [userInput]);
-  const targetGraphemes = useMemo(() => segmentGraphemes(currentWord.word), [currentWord.word]);
+  const targetGraphemes = useMemo(() => segmentGraphemes(activeTarget), [activeTarget]);
   const typedGraphemes = useMemo(() => segmentGraphemes(userInput), [userInput]);
 
-  useEffect(() => {
-    setSelectedIndex(0);
-    setUserInput("");
-    setWordDone(false);
-  }, [category]);
+  // Reverse-lookup physical key hint for next character
+  const nextChar = targetChars[typedChars.length] || "";
+  const nextKeyHint = useMemo(() => {
+    if (!nextChar || wordDone) return null;
+    const hints = findKeysForCharacter(hindiConfig.layout, nextChar);
+    return hints[0] || null;
+  }, [hindiConfig.layout, nextChar, wordDone]);
 
   useEffect(() => {
     setUserInput("");
     setWordDone(false);
+    startedAtRef.current = null;
     setTimeout(() => inputRef.current?.focus(), 60);
-  }, [selectedIndex, currentWord.word]);
+  }, [currentWord.word, practiceMode]);
+
+  useEffect(() => {
+    localStorage.setItem(COMPLETED_KEY, JSON.stringify(completedWords));
+  }, [completedWords]);
+
+  useEffect(() => {
+    localStorage.setItem(BOOKMARK_KEY, JSON.stringify(bookmarkedWords));
+  }, [bookmarkedWords]);
+
+  const selectWord = (word: string) => {
+    setCustomWordEntry(null);
+    setSelectedWordText(word);
+  };
+
+  const toggleBookmark = (word: string) => {
+    setBookmarkedWords((prev) =>
+      prev.includes(word) ? prev.filter((w) => w !== word) : [...prev, word]
+    );
+  };
+
+  const handleCreateCustomWord = () => {
+    const cleaned = customWordInput.trim();
+    if (!cleaned) return;
+    const entry: HindiWordEntry = {
+      word: cleaned,
+      category: "daily",
+      difficulty: "मध्यम",
+      meaning: "कस्टम शब्द (Custom Word)",
+      transliteration: cleaned,
+      exampleSentence: cleaned,
+      tip: "आपने यह शब्द स्वयं जोड़ा है। हर अक्षर और हलंत का क्रम नीचे देखकर अभ्यास करें।",
+      steps: decomposeHindiWord(cleaned),
+    };
+    setCustomWordEntry(entry);
+    setPracticeMode("word");
+    setShowCustomForm(false);
+    setCustomWordInput("");
+  };
 
   const handleValueChange = (nextVal: string) => {
-    if (nextVal.length > currentWord.word.length + 2) return;
+    if (nextVal.length > activeTarget.length + 4) return;
+    if (!startedAtRef.current && nextVal.length > 0) {
+      startedAtRef.current = Date.now();
+    }
     setUserInput(nextVal);
 
-    if (nextVal === currentWord.word && !wordDone) {
+    if (nextVal === activeTarget && !wordDone) {
       setWordDone(true);
+      const elapsedSec = startedAtRef.current
+        ? Math.max(1, (Date.now() - startedAtRef.current) / 1000)
+        : 3;
+      const computedWpm = Math.max(
+        5,
+        Math.round((activeTarget.length / 5) / (elapsedSec / 60))
+      );
+      setLastWpm(computedWpm);
       setAttempts((a) => a + 1);
       setCorrectAttempts((c) => c + 1);
-      setCompletedWords((prev) =>
-        prev.includes(currentWord.word) ? prev : [...prev, currentWord.word]
-      );
+      setStreak((s) => s + 1);
+
+      if (practiceMode === "word" && !customWordEntry) {
+        setCompletedWords((prev) =>
+          prev.includes(currentWord.word) ? prev : [...prev, currentWord.word]
+        );
+      }
       saveTestRecord({
         type: "drill",
-        wpm: Math.max(15, Math.round(currentWord.word.length * 4)),
+        wpm: computedWpm,
         accuracy: 100,
-        title: `Hindi Word Builder: ${currentWord.word}`,
+        title: `Hindi Word Builder (${practiceMode}): ${currentWord.word}`,
         language: "hi",
         layout: hindiConfig.layout,
       });
@@ -356,25 +234,37 @@ const HindiWordBuilder: React.FC = () => {
     layoutId: hindiConfig.layout,
     value: userInput,
     onChange: handleValueChange,
-    maxLength: currentWord.word.length + 2,
-    targetText: currentWord.word,
+    maxLength: activeTarget.length + 4,
+    targetText: activeTarget,
   });
 
+  const handleVirtualKey = (char: string) => {
+    if (wordDone) return;
+    handleValueChange(userInput + char);
+    inputRef.current?.focus();
+  };
+
+  const activeIdx = filteredWords.findIndex((w) => w.word === currentWord.word);
+
   const goPrev = () => {
-    setSelectedIndex((idx) => (idx - 1 + filteredWords.length) % filteredWords.length);
+    if (filteredWords.length === 0) return;
+    const prevIdx = activeIdx <= 0 ? filteredWords.length - 1 : activeIdx - 1;
+    selectWord(filteredWords[prevIdx].word);
   };
 
   const goNext = () => {
-    setSelectedIndex((idx) => (idx + 1) % filteredWords.length);
+    if (filteredWords.length === 0) return;
+    const nextIdx = (activeIdx + 1) % filteredWords.length;
+    selectWord(filteredWords[nextIdx].word);
   };
 
   const goRandom = () => {
     if (filteredWords.length <= 1) return;
-    let next = selectedIndex;
-    while (next === selectedIndex) {
+    let next = activeIdx;
+    while (next === activeIdx) {
       next = Math.floor(Math.random() * filteredWords.length);
     }
-    setSelectedIndex(next);
+    selectWord(filteredWords[next].word);
   };
 
   const accuracyPct = attempts > 0 ? Math.round((correctAttempts / attempts) * 100) : 100;
@@ -388,83 +278,149 @@ const HindiWordBuilder: React.FC = () => {
         )
       : 0;
 
+  const isCurrentBookmarked = bookmarkedWords.includes(currentWord.word);
+  const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
+
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="text-center mb-2">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold mb-3">
           <Puzzle className="h-3.5 w-3.5" />
-          <span>हिंदी वर्ड बिल्डर • सक्रिय लेआउट: {layoutDef.shortName}</span>
+          <span>ऑल-इन-वन हिंदी वर्ड बिल्डर • सक्रिय लेआउट: {layoutDef.shortName}</span>
         </div>
         <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-2">
           हिंदी वर्ड बिल्डर (Word Builder)
         </h1>
         <p className="text-muted-foreground max-w-2xl mx-auto">
-          कठिन हिंदी शब्दों को तोड़कर (मात्रा, हलंत, संयुक्ताक्षर और रेफ) समझें और चरण-दर-चरण टाइपिंग अभ्यास करें।
+          शब्द विच्छेदन, उदाहरण वाक्य, लाइव कीबोर्ड हिंट, संयुक्ताक्षर चार्ट, मात्रा गाइड और कस्टम शब्द — सब एक ही जगह।
         </p>
       </div>
 
       {/* Quick Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <Card className="p-4 text-center">
-          <p className="text-xs text-muted-foreground mb-1 flex items-center justify-center gap-1">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        <Card className="p-3.5 text-center">
+          <p className="text-[11px] text-muted-foreground mb-1 flex items-center justify-center gap-1">
             <CheckCircle2 className="h-3.5 w-3.5 text-primary" /> पूर्ण शब्द
           </p>
-          <p className="text-2xl font-bold text-foreground">
+          <p className="text-xl font-bold text-foreground">
             {completedWords.length} / {HINDI_WORDS.length}
           </p>
         </Card>
-        <Card className="p-4 text-center">
-          <p className="text-xs text-muted-foreground mb-1 flex items-center justify-center gap-1">
-            <Target className="h-3.5 w-3.5 text-success" /> सटीकता
+        <Card className="p-3.5 text-center">
+          <p className="text-[11px] text-muted-foreground mb-1 flex items-center justify-center gap-1">
+            <Target className="h-3.5 w-3.5 text-emerald-500" /> सटीकता
           </p>
-          <p className="text-2xl font-bold text-primary">{accuracyPct}%</p>
+          <p className="text-xl font-bold text-primary">{accuracyPct}%</p>
         </Card>
-        <Card className="p-4 text-center">
-          <p className="text-xs text-muted-foreground mb-1 flex items-center justify-center gap-1">
-            <Layers className="h-3.5 w-3.5 text-amber-500" /> इस शब्द के भाग
+        <Card className="p-3.5 text-center">
+          <p className="text-[11px] text-muted-foreground mb-1 flex items-center justify-center gap-1">
+            <Zap className="h-3.5 w-3.5 text-amber-500" /> अंतिम गति
           </p>
-          <p className="text-2xl font-bold text-foreground">{currentWord.steps.length}</p>
+          <p className="text-xl font-bold text-foreground">{lastWpm ? `${lastWpm} WPM` : "—"}</p>
         </Card>
-        <Card className="p-4 text-center">
-          <p className="text-xs text-muted-foreground mb-1 flex items-center justify-center gap-1">
+        <Card className="p-3.5 text-center">
+          <p className="text-[11px] text-muted-foreground mb-1 flex items-center justify-center gap-1">
+            <Layers className="h-3.5 w-3.5 text-violet-500" /> लगातार सही
+          </p>
+          <p className="text-xl font-bold text-foreground">{streak}</p>
+        </Card>
+        <Card className="p-3.5 text-center col-span-2 sm:col-span-1">
+          <p className="text-[11px] text-muted-foreground mb-1 flex items-center justify-center gap-1">
             <Keyboard className="h-3.5 w-3.5 text-indigo-500" /> लेआउट
           </p>
-          <p className="text-lg font-bold text-foreground truncate">{layoutDef.shortName}</p>
+          <p className="text-base font-bold text-foreground truncate">{layoutDef.shortName}</p>
         </Card>
       </div>
 
-      {/* Category Filter Pills */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
-        {CATEGORIES.map((cat) => (
-          <Button
-            key={cat.id}
-            size="sm"
-            variant={category === cat.id ? "default" : "outline"}
-            onClick={() => setCategory(cat.id)}
-            className="rounded-full shrink-0"
-          >
-            {cat.label}
-          </Button>
-        ))}
+      {/* Category Filter + Custom Word Button */}
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          {WORD_CATEGORIES.map((cat) => (
+            <Button
+              key={cat.id}
+              size="sm"
+              variant={category === cat.id && !customWordEntry ? "default" : "outline"}
+              onClick={() => {
+                setCustomWordEntry(null);
+                setCategory(cat.id);
+              }}
+              className="rounded-full shrink-0"
+            >
+              {cat.label}
+            </Button>
+          ))}
+        </div>
+
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => setShowCustomForm((v) => !v)}
+          className="rounded-full shrink-0"
+        >
+          <Plus className="h-3.5 w-3.5 mr-1" />
+          अपना शब्द जोड़ें
+        </Button>
       </div>
 
-      {/* Main Builder Area */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1.55fr_1fr] gap-5">
-        {/* Left: Active Word Breakdown & Typing */}
-        <Card className="p-6 space-y-5">
-          {/* Word Meta Header */}
+      {/* Custom Word Creator Drawer */}
+      {showCustomForm && (
+        <Card className="p-4 border-primary/40 bg-primary/5">
+          <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+            <Input
+              value={customWordInput}
+              onChange={(e) => setCustomWordInput(e.target.value)}
+              placeholder="यहाँ कोई भी हिंदी शब्द पेस्ट या टाइप करें (जैसे: संविधान, प्रौद्योगिकी)..."
+              style={{ fontFamily: hindiFontFamily }}
+              className="flex-1 bg-background text-lg"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") handleCreateCustomWord();
+              }}
+            />
+            <Button onClick={handleCreateCustomWord}>विच्छेदन और अभ्यास</Button>
+            <Button variant="ghost" onClick={() => setShowCustomForm(false)}>
+              बंद करें
+            </Button>
+          </div>
+          <div className="flex flex-wrap gap-1.5 mt-2.5">
+            {["संविधान", "प्रौद्योगिकी", "अभिव्यक्ति", "कंप्यूटर", "न्यायालय"].map((ex) => (
+              <button
+                key={ex}
+                type="button"
+                onClick={() => setCustomWordInput(ex)}
+                className="text-xs px-2.5 py-1 rounded-full border border-border bg-background hover:border-primary/50"
+                style={{ fontFamily: hindiFontFamily }}
+              >
+                + {ex}
+              </button>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {/* Main Builder Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-[1.6fr_1fr] gap-5">
+        {/* Left: Active Practice Card */}
+        <Card className="p-5 sm:p-6 space-y-5">
+          {/* Meta Header + Controls */}
           <div className="flex items-start justify-between gap-3 flex-wrap">
-            <div>
-              <div className="flex items-center gap-2 mb-1">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 flex-wrap mb-1.5">
                 <Badge variant="secondary">{currentWord.difficulty}</Badge>
+                {customWordEntry && <Badge className="bg-violet-600 text-white">कस्टम</Badge>}
                 <span className="text-xs text-muted-foreground">
                   अर्थ: <strong className="text-foreground">{currentWord.meaning}</strong>
                 </span>
+                <span className="text-xs text-muted-foreground hidden sm:inline">
+                  ({currentWord.transliteration})
+                </span>
               </div>
+
               <div
-                className="text-4xl sm:text-5xl font-bold tracking-wide mt-2 select-none"
-                style={{ fontFamily: hindiFontFamily, lineHeight: 1.5 }}
+                className={`font-bold tracking-wide mt-2 select-none ${
+                  practiceMode === "sentence" ? "text-2xl sm:text-3xl leading-relaxed" : "text-4xl sm:text-5xl leading-[1.5]"
+                }`}
+                style={{ fontFamily: hindiFontFamily }}
               >
                 {targetGraphemes.map((g, idx) => {
                   let cls = "text-foreground";
@@ -483,11 +439,31 @@ const HindiWordBuilder: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
+              {canSpeak && (
+                <Button
+                  size="icon"
+                  variant="outline"
+                  onClick={() => speakHindi(activeTarget)}
+                  title="उच्चारण सुनें"
+                  aria-label="Listen pronunciation"
+                >
+                  <Volume2 className="h-4 w-4" />
+                </Button>
+              )}
+              <Button
+                size="icon"
+                variant={isCurrentBookmarked ? "default" : "outline"}
+                onClick={() => toggleBookmark(currentWord.word)}
+                title={isCurrentBookmarked ? "बुकमार्क हटाएँ" : "बुकमार्क करें"}
+                aria-label="Bookmark word"
+              >
+                <Star className={`h-4 w-4 ${isCurrentBookmarked ? "fill-current" : ""}`} />
+              </Button>
               <Button size="icon" variant="outline" onClick={goPrev} title="पिछला शब्द">
                 <ArrowLeft className="h-4 w-4" />
               </Button>
-              <Button size="icon" variant="outline" onClick={goRandom} title="नया रैंडम शब्द">
+              <Button size="icon" variant="outline" onClick={goRandom} title="रैंडम शब्द">
                 <Shuffle className="h-4 w-4" />
               </Button>
               <Button size="icon" variant="outline" onClick={goNext} title="अगला शब्द">
@@ -496,66 +472,136 @@ const HindiWordBuilder: React.FC = () => {
             </div>
           </div>
 
-          {/* Step-by-Step Breakdown Pills */}
-          <div className="bg-muted/40 border border-border/80 rounded-xl p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                <BookOpen className="h-3.5 w-3.5 text-primary" />
-                शब्द का विच्छेदन (Step-by-Step Breakdown)
-              </span>
-              <span className="text-xs text-muted-foreground">{stepProgress}% पूर्ण</span>
+          {/* Word vs Sentence Mode Switch + Example Sentence Preview */}
+          <div className="flex items-center justify-between gap-2 flex-wrap rounded-xl border border-border/80 bg-muted/30 p-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <MessageSquareText className="h-4 w-4 text-primary shrink-0" />
+              <div className="text-xs min-w-0">
+                <span className="font-semibold text-foreground">उदाहरण वाक्य: </span>
+                <span
+                  className="text-muted-foreground"
+                  style={{ fontFamily: hindiFontFamily }}
+                >
+                  {currentWord.exampleSentence}
+                </span>
+              </div>
             </div>
+            <div className="flex items-center gap-1 shrink-0">
+              <Button
+                size="sm"
+                variant={practiceMode === "word" ? "default" : "ghost"}
+                onClick={() => setPracticeMode("word")}
+                className="h-7 text-xs px-2.5"
+              >
+                शब्द
+              </Button>
+              <Button
+                size="sm"
+                variant={practiceMode === "sentence" ? "default" : "ghost"}
+                onClick={() => setPracticeMode("sentence")}
+                className="h-7 text-xs px-2.5"
+              >
+                वाक्य अभ्यास
+              </Button>
+            </div>
+          </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {currentWord.steps.map((step, i) => {
-                const isTyped = i < typedChars.length;
-                const isCorrect = isTyped && typedChars[i] === step.part;
-                const isWrong = isTyped && typedChars[i] !== step.part;
-                const isCurrent = i === typedChars.length;
+          {/* Breakdown Pills (shown in word mode) */}
+          {practiceMode === "word" && (
+            <div className="bg-muted/40 border border-border/80 rounded-xl p-4 space-y-3">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                  <BookOpen className="h-3.5 w-3.5 text-primary" />
+                  शब्द का विच्छेदन ({currentWord.steps.length} भाग)
+                </span>
+                <span className="text-xs text-muted-foreground">{stepProgress}% पूर्ण</span>
+              </div>
 
-                return (
-                  <React.Fragment key={i}>
-                    <div
-                      className={`px-3 py-2 rounded-xl border text-center min-w-[58px] transition-all ${
-                        isCorrect
-                          ? "bg-emerald-100 border-emerald-400 text-emerald-900 dark:bg-emerald-500/20 dark:border-emerald-500 dark:text-emerald-200 scale-[1.03]"
-                          : isWrong
-                            ? "bg-red-100 border-red-400 text-red-900 dark:bg-red-500/20 dark:border-red-500 dark:text-red-200"
-                            : isCurrent
-                              ? "ring-2 ring-primary ring-offset-1 " + KIND_STYLES[step.kind]
-                              : KIND_STYLES[step.kind]
-                      }`}
-                    >
+              <div className="flex flex-wrap items-center gap-2">
+                {currentWord.steps.map((step, i) => {
+                  const isTyped = i < typedChars.length;
+                  const isCorrect = isTyped && typedChars[i] === step.part;
+                  const isWrong = isTyped && typedChars[i] !== step.part;
+                  const isCurrent = i === typedChars.length;
+
+                  return (
+                    <React.Fragment key={i}>
                       <div
-                        className="text-2xl font-bold leading-tight"
-                        style={{ fontFamily: hindiFontFamily }}
+                        className={`px-3 py-2 rounded-xl border text-center min-w-[58px] transition-all ${
+                          isCorrect
+                            ? "bg-emerald-100 border-emerald-400 text-emerald-900 dark:bg-emerald-500/20 dark:border-emerald-500 dark:text-emerald-200 scale-[1.03]"
+                            : isWrong
+                              ? "bg-red-100 border-red-400 text-red-900 dark:bg-red-500/20 dark:border-red-500 dark:text-red-200"
+                              : isCurrent
+                                ? "ring-2 ring-primary ring-offset-1 " + KIND_STYLES[step.kind]
+                                : KIND_STYLES[step.kind]
+                        }`}
                       >
-                        {step.kind === "matra" || step.kind === "halant" ? `◌${step.part}` : step.part}
+                        <div
+                          className="text-2xl font-bold leading-tight"
+                          style={{ fontFamily: hindiFontFamily }}
+                        >
+                          {step.kind === "matra" || step.kind === "halant" ? `◌${step.part}` : step.part}
+                        </div>
+                        <div className="text-[10px] font-medium opacity-80 mt-0.5 leading-tight">
+                          {step.label}
+                        </div>
                       </div>
-                      <div className="text-[10px] font-medium opacity-80 mt-0.5 leading-tight">
-                        {step.label}
-                      </div>
-                    </div>
-                    {i < currentWord.steps.length - 1 && (
-                      <span className="text-muted-foreground font-bold text-sm">+</span>
-                    )}
-                  </React.Fragment>
-                );
-              })}
+                      {i < currentWord.steps.length - 1 && (
+                        <span className="text-muted-foreground font-bold text-sm">+</span>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+
+              <Progress value={stepProgress} className="h-2" />
+            </div>
+          )}
+
+          {/* Live Next-Key Hint + Tip */}
+          <div className="grid sm:grid-cols-2 gap-2.5">
+            <div className="flex items-start gap-2.5 p-3 rounded-lg bg-primary/5 border border-primary/20 text-xs text-foreground/90">
+              <Sparkles className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+              <p className="leading-relaxed">
+                <strong>टिप:</strong> {currentWord.tip}
+              </p>
             </div>
 
-            <Progress value={stepProgress} className="h-2" />
+            <div className="flex items-center justify-between gap-2 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs">
+              <div>
+                <p className="font-semibold text-foreground">अगली कुंजी ({layoutDef.shortName})</p>
+                {nextKeyHint ? (
+                  <p className="text-muted-foreground mt-0.5">
+                    उंगली: {FINGER_LABELS[nextKeyHint.finger]}
+                  </p>
+                ) : (
+                  <p className="text-emerald-600 dark:text-emerald-400 mt-0.5 font-medium">
+                    {wordDone ? "पूर्ण हो गया!" : "जारी रखें"}
+                  </p>
+                )}
+              </div>
+              {nextKeyHint && (
+                <div className="flex items-center gap-1 shrink-0">
+                  {nextKeyHint.shift && (
+                    <Badge variant="outline" className="font-mono text-[11px] bg-background">
+                      Shift
+                    </Badge>
+                  )}
+                  {nextKeyHint.altGr && (
+                    <Badge variant="outline" className="font-mono text-[11px] bg-background">
+                      AltGr
+                    </Badge>
+                  )}
+                  <Badge className="font-mono text-sm px-2.5 py-1">
+                    {nextKeyHint.label}
+                  </Badge>
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* Learning Tip */}
-          <div className="flex items-start gap-2.5 p-3 rounded-lg bg-primary/5 border border-primary/20 text-xs text-foreground/90">
-            <Sparkles className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-            <p className="leading-relaxed">
-              <strong>टिप:</strong> {currentWord.tip}
-            </p>
-          </div>
-
-          {/* Typing Box */}
+          {/* Typing Input */}
           <div className="space-y-3">
             <textarea
               ref={inputRef}
@@ -569,11 +615,11 @@ const HindiWordBuilder: React.FC = () => {
                 }
                 hindiEngine.handleKeyDown(e);
               }}
-              rows={2}
+              rows={practiceMode === "sentence" ? 3 : 2}
               spellCheck={false}
-              placeholder={`यहाँ "${currentWord.word}" टाइप करें...`}
+              placeholder={`यहाँ "${activeTarget}" टाइप करें...`}
               style={{ fontFamily: hindiFontFamily }}
-              className={`w-full p-4 text-2xl sm:text-3xl border-2 rounded-xl bg-background text-foreground focus:outline-none resize-none transition-colors ${
+              className={`w-full p-4 text-xl sm:text-2xl border-2 rounded-xl bg-background text-foreground focus:outline-none resize-none transition-colors ${
                 wordDone
                   ? "border-emerald-500 bg-emerald-50/40 dark:bg-emerald-500/10"
                   : "border-border focus:border-primary"
@@ -585,11 +631,11 @@ const HindiWordBuilder: React.FC = () => {
                 {wordDone ? (
                   <span className="text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
                     <CheckCircle2 className="h-4 w-4" />
-                    शाबाश! बिल्कुल सही टाइप किया। Enter या "अगला शब्द" दबाएं।
+                    शाबाश! बिल्कुल सही टाइप किया{lastWpm ? ` (${lastWpm} WPM)` : ""}। Enter दबाएँ।
                   </span>
                 ) : (
                   <span>
-                    अक्षर: {typedChars.length} / {targetChars.length} • {layoutDef.shortName} मोड सक्रिय
+                    अक्षर: {typedChars.length} / {targetChars.length} • {layoutDef.shortName}
                   </span>
                 )}
               </div>
@@ -598,9 +644,18 @@ const HindiWordBuilder: React.FC = () => {
                 <Button
                   size="sm"
                   variant="outline"
+                  onClick={() => setShowKeyboard((s) => !s)}
+                >
+                  {showKeyboard ? <EyeOff className="h-3.5 w-3.5 mr-1.5" /> : <Eye className="h-3.5 w-3.5 mr-1.5" />}
+                  {showKeyboard ? "कीबोर्ड छुपाएँ" : "कीबोर्ड दिखाएँ"}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
                   onClick={() => {
                     setUserInput("");
                     setWordDone(false);
+                    startedAtRef.current = null;
                     inputRef.current?.focus();
                   }}
                 >
@@ -614,58 +669,203 @@ const HindiWordBuilder: React.FC = () => {
               </div>
             </div>
           </div>
+
+          {/* Embedded Virtual Hindi Keyboard */}
+          {showKeyboard && (
+            <div className="pt-2 border-t border-border/70">
+              <VirtualHindiKeyboard
+                layoutId={hindiConfig.layout}
+                fontId={hindiConfig.fontId}
+                nextKeyCode={nextKeyHint?.code}
+                nextKeyShift={nextKeyHint?.shift}
+                nextKeyAltGr={nextKeyHint?.altGr}
+                onKeyPress={handleVirtualKey}
+                compact
+                showControls={false}
+              />
+            </div>
+          )}
         </Card>
 
-        {/* Right: Sample Words List */}
-        <Card className="p-5 flex flex-col max-h-[600px]">
+        {/* Right: Searchable Word Bank */}
+        <Card className="p-4 sm:p-5 flex flex-col max-h-[760px]">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-base font-bold text-foreground">सैंपल कठिन शब्द</h2>
+            <h2 className="text-base font-bold text-foreground">शब्द संग्रह (Word Bank)</h2>
             <Badge variant="outline">{filteredWords.length} शब्द</Badge>
           </div>
-          <p className="text-xs text-muted-foreground mb-3">
-            किसी भी शब्द पर क्लिक करके उसका विच्छेदन और अभ्यास देखें।
-          </p>
+
+          <div className="relative mb-2.5">
+            <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+            <Input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="शब्द या अर्थ खोजें..."
+              className="pl-8 h-8 text-xs"
+            />
+          </div>
+
+          <div className="flex gap-1 mb-3 flex-wrap">
+            {(
+              [
+                { id: "all", label: "सभी" },
+                { id: "pending", label: "बाकी" },
+                { id: "done", label: "पूर्ण" },
+                { id: "saved", label: "★ सेव" },
+              ] as const
+            ).map((f) => (
+              <Button
+                key={f.id}
+                size="sm"
+                variant={statusFilter === f.id ? "default" : "outline"}
+                onClick={() => setStatusFilter(f.id)}
+                className="h-7 px-2.5 text-[11px] rounded-full"
+              >
+                {f.label}
+              </Button>
+            ))}
+          </div>
 
           <div className="space-y-2 overflow-y-auto pr-1 flex-1">
-            {filteredWords.map((item, idx) => {
-              const isSelected = item.word === currentWord.word;
-              const isCompleted = completedWords.includes(item.word);
-              return (
-                <button
-                  key={item.word}
-                  type="button"
-                  onClick={() => setSelectedIndex(idx)}
-                  className={`w-full text-left p-3 rounded-xl border transition-all flex items-center justify-between gap-2 ${
-                    isSelected
-                      ? "border-primary bg-primary/10"
-                      : isCompleted
-                        ? "border-emerald-300/70 bg-emerald-50/40 dark:bg-emerald-500/10"
-                        : "border-border/80 hover:border-primary/40 hover:bg-muted/40"
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <div
-                      className="text-lg font-bold text-foreground truncate"
-                      style={{ fontFamily: hindiFontFamily }}
-                    >
-                      {item.word}
+            {filteredWords.length === 0 ? (
+              <p className="text-xs text-muted-foreground text-center py-8">
+                कोई शब्द नहीं मिला। फ़िल्टर बदलकर देखें।
+              </p>
+            ) : (
+              filteredWords.map((item) => {
+                const isSelected = !customWordEntry && item.word === currentWord.word;
+                const isCompleted = completedWords.includes(item.word);
+                const isSaved = bookmarkedWords.includes(item.word);
+                return (
+                  <button
+                    key={item.word}
+                    type="button"
+                    onClick={() => selectWord(item.word)}
+                    className={`w-full text-left p-3 rounded-xl border transition-all flex items-center justify-between gap-2 ${
+                      isSelected
+                        ? "border-primary bg-primary/10"
+                        : isCompleted
+                          ? "border-emerald-300/70 bg-emerald-50/40 dark:bg-emerald-500/10"
+                          : "border-border/80 hover:border-primary/40 hover:bg-muted/40"
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div
+                        className="text-lg font-bold text-foreground truncate"
+                        style={{ fontFamily: hindiFontFamily }}
+                      >
+                        {item.word}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground truncate">
+                        {item.meaning} • {item.steps.length} भाग
+                      </div>
                     </div>
-                    <div className="text-[11px] text-muted-foreground">
-                      {item.meaning} • {item.steps.length} भाग
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {isSaved && <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />}
+                      {isCompleted && <CheckCircle2 className="h-4 w-4 text-emerald-600" />}
+                      <Badge variant="secondary" className="text-[10px]">
+                        {item.difficulty}
+                      </Badge>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {isCompleted && <CheckCircle2 className="h-4 w-4 text-emerald-600" />}
-                    <Badge variant="secondary" className="text-[10px]">
-                      {item.difficulty}
-                    </Badge>
-                  </div>
-                </button>
-              );
-            })}
+                  </button>
+                );
+              })
+            )}
           </div>
         </Card>
       </div>
+
+      {/* All-in-One Quick Reference Tabs */}
+      <Card className="p-5">
+        <Tabs defaultValue="conjuncts" className="space-y-4">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <h2 className="text-base sm:text-lg font-bold text-foreground">
+              त्वरित संदर्भ गाइड (कहीं और जाने की ज़रूरत नहीं)
+            </h2>
+            <TabsList className="h-auto flex-wrap">
+              <TabsTrigger value="conjuncts" className="text-xs">संयुक्ताक्षर चार्ट</TabsTrigger>
+              <TabsTrigger value="matras" className="text-xs">मात्रा चार्ट</TabsTrigger>
+              <TabsTrigger value="rakar" className="text-xs">रेफ व रकार नियम</TabsTrigger>
+            </TabsList>
+          </div>
+
+          <TabsContent value="conjuncts">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
+              {CONJUNCT_RECIPES.map((r) => (
+                <button
+                  key={r.result}
+                  type="button"
+                  onClick={() => {
+                    selectWord(r.exampleWord);
+                    setPracticeMode("word");
+                  }}
+                  className="text-left p-3 rounded-xl border border-border hover:border-primary/60 hover:bg-primary/5 transition-all"
+                >
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-2xl font-bold text-foreground" style={{ fontFamily: hindiFontFamily }}>
+                      {r.result}
+                    </span>
+                    <span className="text-[10px] text-primary font-medium">अभ्यास →</span>
+                  </div>
+                  <p className="text-xs font-mono text-muted-foreground mt-1">{r.formula}</p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">उदा: {r.exampleWord}</p>
+                </button>
+              ))}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="matras">
+            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-7 gap-2.5">
+              {MATRA_REFERENCE.map((m) => (
+                <button
+                  key={m.symbol}
+                  type="button"
+                  onClick={() => {
+                    selectWord(m.exampleWord);
+                    setPracticeMode("word");
+                  }}
+                  className="text-center p-2.5 rounded-xl border border-border hover:border-primary/60 hover:bg-primary/5 transition-all"
+                >
+                  <div className="text-2xl font-bold text-primary" style={{ fontFamily: hindiFontFamily }}>
+                    {m.display}
+                  </div>
+                  <div className="text-xs font-semibold text-foreground">{m.sampleSyllable}</div>
+                  <div className="text-[10px] text-muted-foreground mt-0.5">{m.name}</div>
+                </button>
+              ))}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="rakar">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {RAKAR_RULES.map((rule) => (
+                <div key={rule.title} className="rounded-xl border border-border p-4 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-foreground">{rule.title}</h3>
+                    <Badge variant="outline" style={{ fontFamily: hindiFontFamily }}>
+                      {rule.display}
+                    </Badge>
+                  </div>
+                  <p className="text-xs font-mono bg-muted/50 px-2 py-1 rounded text-foreground">
+                    {rule.pattern}
+                  </p>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{rule.rule}</p>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="w-full h-8 text-xs"
+                    onClick={() => {
+                      selectWord(rule.exampleWord);
+                      setPracticeMode("word");
+                    }}
+                  >
+                    उदाहरण अभ्यास करें: {rule.exampleWord}
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </TabsContent>
+        </Tabs>
+      </Card>
     </div>
   );
 };
