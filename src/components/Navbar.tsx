@@ -155,6 +155,8 @@ const Navbar = () => {
   const [activatingHindi, setActivatingHindi] = useState(false);
   const [pendingLayout, setPendingLayout] = useState<HindiLayoutId | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [authDialogOpen, setAuthDialogOpen] = useState(false);
+  const [settingsDialogOpen, setSettingsDialogOpen] = useState(false);
 
   const currentLayout = getLayoutDefinition(hindiConfig.layout);
   const compatibleFonts = getCompatibleFonts(currentLayout.encoding);
@@ -400,6 +402,10 @@ const Navbar = () => {
                     <Sparkles className="h-4 w-4 mr-2" />
                     {profile.plan === "premium" ? "Manage Plan" : "Upgrade Plan"}
                   </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setSettingsDialogOpen(true)} className="cursor-pointer">
+                    <Settings className="h-4 w-4 mr-2" />
+                    Settings
+                  </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <div className="flex items-center justify-between px-2 py-1.5 text-sm">
                     <span className="flex items-center gap-2">
@@ -441,7 +447,7 @@ const Navbar = () => {
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap shrink-0 justify-end">
               {/* EN / HI Toggle */}
               <div className="flex items-center gap-1.5 rounded-full border border-border bg-background/80 px-2 py-1">
                 <Label
@@ -575,62 +581,83 @@ const Navbar = () => {
                 </DropdownMenu>
               )}
 
-              {!isStandalone && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => navigate("/download")}
-                  className="gap-1.5 hidden sm:inline-flex"
-                >
-                  <Download className="h-3.5 w-3.5 text-primary" />
-                  <span className="hidden md:inline">Download App</span>
-                </Button>
-              )}
               <Button
                 size="sm"
                 onClick={() => navigate("/pricing")}
-                className="bg-gradient-to-r from-violet-500 to-fuchsia-500 hover:opacity-90 text-white border-0 hidden md:inline-flex"
+                className="bg-gradient-to-r from-violet-500 to-fuchsia-500 hover:opacity-90 text-white border-0 hidden sm:inline-flex"
               >
                 <Sparkles className="h-3.5 w-3.5 mr-1" /> Pricing
               </Button>
-              <Button
-                asChild
-                size="sm"
-                variant="outline"
-                aria-label="Learn Hindi Typing"
-                className="hidden lg:inline-flex"
-              >
-                <a
-                  href="https://typingmaster10.vercel.app/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="Learn Hindi Typing"
-                >
-                  <Languages className="h-4 w-4" />
-                  <span className="hidden xl:inline ml-1">Learn Hindi Typing</span>
-                </a>
-              </Button>
-              <StudentAuthDialog />
-              {isFullscreenSupported && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={toggleFullscreen}
-                  aria-label={isFullscreen ? "Exit immersive mode" : "Enter immersive mode"}
-                  title={isFullscreen ? "Exit immersive mode (Esc)" : "Enter immersive mode"}
-                >
-                  {isFullscreen ? (
-                    <Minimize2 className="h-5 w-5" />
-                  ) : (
-                    <Maximize2 className="h-5 w-5" />
+
+              {/* Profile Icon Dropdown (Student Login + Settings + Quick Actions) */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-9 w-9 rounded-full shrink-0"
+                    aria-label="Account and settings"
+                  >
+                    <User className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52">
+                  <DropdownMenuItem
+                    onClick={() => setAuthDialogOpen(true)}
+                    className="cursor-pointer gap-2"
+                  >
+                    <User className="h-4 w-4" />
+                    <span>{isHindi ? "स्टूडेंट लॉगिन" : "Student Login"}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setSettingsDialogOpen(true)}
+                    className="cursor-pointer gap-2"
+                  >
+                    <Settings className="h-4 w-4" />
+                    <span>{isHindi ? "सेटिंग्स" : "Settings"}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={toggleTheme}
+                    className="cursor-pointer gap-2"
+                  >
+                    {actualTheme === "dark" ? (
+                      <Sun className="h-4 w-4" />
+                    ) : (
+                      <Moon className="h-4 w-4" />
+                    )}
+                    <span>
+                      {actualTheme === "dark"
+                        ? isHindi ? "लाइट मोड" : "Light Mode"
+                        : isHindi ? "डार्क मोड" : "Dark Mode"}
+                    </span>
+                  </DropdownMenuItem>
+                  {!isStandalone && (
+                    <DropdownMenuItem
+                      onClick={() => navigate("/download")}
+                      className="cursor-pointer gap-2"
+                    >
+                      <Download className="h-4 w-4" />
+                      <span>{isHindi ? "ऐप डाउनलोड करें" : "Download App"}</span>
+                    </DropdownMenuItem>
                   )}
-                </Button>
-              )}
-              <SettingsDialog />
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={() => navigate("/pricing")}
+                    className="cursor-pointer gap-2 sm:hidden"
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    <span>{isHindi ? "प्राइसिंग" : "Pricing"}</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
         </header>
       )}
+
+      {/* Controlled Auth & Settings Dialogs triggered from Profile Dropdown */}
+      <StudentAuthDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} hideTrigger />
+      <SettingsDialog open={settingsDialogOpen} onOpenChange={setSettingsDialogOpen} hideTrigger />
 
       {/* Command Search Dialog (Ctrl + K) */}
       <CommandDialog open={searchOpen} onOpenChange={setSearchOpen}>

@@ -9,11 +9,29 @@ import { useToast } from "@/hooks/use-toast";
 import { User, LogOut, Mail, Lock, UserPlus, LogIn, Copy, GraduationCap } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
-const StudentAuthDialog = () => {
+export interface StudentAuthDialogProps {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
+}
+
+const StudentAuthDialog = ({
+  open: controlledOpen,
+  onOpenChange,
+  hideTrigger = false,
+}: StudentAuthDialogProps = {}) => {
   const { user, profile, isLoggedIn, signup, login, logout, loading } = useStudent();
   const { toast } = useToast();
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = (next: boolean) => {
+    if (onOpenChange) {
+      onOpenChange(next);
+    } else {
+      setInternalOpen(next);
+    }
+  };
 
   // Login state
   const [loginEmail, setLoginEmail] = useState("");
@@ -78,12 +96,14 @@ const StudentAuthDialog = () => {
   if (isLoggedIn && profile) {
     return (
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogTrigger asChild>
-          <Button variant="outline" size="sm" className="gap-1.5">
-            <GraduationCap className="h-4 w-4" />
-            <span className="hidden sm:inline">{profile.displayName}</span>
-          </Button>
-        </DialogTrigger>
+        {!hideTrigger && (
+          <DialogTrigger asChild>
+            <Button variant="outline" size="sm" className="gap-1.5">
+              <GraduationCap className="h-4 w-4" />
+              <span className="hidden sm:inline">{profile.displayName}</span>
+            </Button>
+          </DialogTrigger>
+        )}
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Student Profile</DialogTitle>
@@ -140,12 +160,14 @@ const StudentAuthDialog = () => {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-1.5">
-          <User className="h-4 w-4" />
-          <span className="hidden sm:inline">Student Login</span>
-        </Button>
-      </DialogTrigger>
+      {!hideTrigger && (
+        <DialogTrigger asChild>
+          <Button variant="outline" size="sm" className="gap-1.5">
+            <User className="h-4 w-4" />
+            <span className="hidden sm:inline">Student Login</span>
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Student Portal</DialogTitle>
