@@ -437,10 +437,14 @@ const Navbar = () => {
             <div className="flex items-center gap-1.5 shrink-0">
               <SidebarTrigger className="h-7 w-7" />
               <div
-                className="flex items-center gap-1.5 cursor-pointer"
+                className="flex items-center gap-2 cursor-pointer"
                 onClick={() => navigate("/")}
               >
-                <Keyboard className="h-5 w-5 text-primary shrink-0" />
+                <img
+                  src="/icons/icon-96x96.png"
+                  alt="Typing Master"
+                  className="h-6 w-6 rounded-md object-cover shrink-0 shadow-sm"
+                />
                 <span className="text-base md:text-lg font-bold text-foreground hidden sm:block leading-none">
                   Typing Master
                 </span>
