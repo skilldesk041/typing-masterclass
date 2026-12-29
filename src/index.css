@@ -272,9 +272,19 @@ All colors MUST be HSL.
       var(--wco-inset-right, 0px),
       calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))
     );
-    min-height: max(3.5rem, env(titlebar-area-height, var(--wco-titlebar-height, 0px)));
+    height: env(titlebar-area-height, var(--wco-titlebar-height, 40px));
+    min-height: env(titlebar-area-height, var(--wco-titlebar-height, 40px));
+    display: flex;
+    align-items: center;
     -webkit-app-region: drag;
     app-region: drag;
+  }
+
+  .pwa-titlebar-header > div {
+    height: 100% !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    align-items: center !important;
   }
 
   .pwa-titlebar-header button,
@@ -298,9 +308,19 @@ html[data-wco="active"] .pwa-titlebar-header {
     var(--wco-inset-right, 0px),
     calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))
   );
-  min-height: max(3.5rem, var(--wco-titlebar-height, 0px), env(titlebar-area-height, 0px));
+  height: max(var(--wco-titlebar-height, 0px), env(titlebar-area-height, 40px));
+  min-height: max(var(--wco-titlebar-height, 0px), env(titlebar-area-height, 40px));
+  display: flex;
+  align-items: center;
   -webkit-app-region: drag;
   app-region: drag;
+}
+
+html[data-wco="active"] .pwa-titlebar-header > div {
+  height: 100% !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  align-items: center !important;
 }
 
 html[data-wco="active"] .pwa-titlebar-header button,

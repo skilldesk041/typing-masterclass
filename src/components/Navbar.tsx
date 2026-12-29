@@ -433,15 +433,15 @@ const Navbar = () => {
         </header>
       ) : (
         <header className="pwa-titlebar-header border-b border-border bg-card/50 backdrop-blur-sm sticky top-0 z-50">
-          <div className="container mx-auto px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-4">
-            <div className="flex items-center gap-2 shrink-0">
-              <SidebarTrigger />
+          <div className="container mx-auto px-3 sm:px-4 h-12 flex items-center justify-between gap-2 sm:gap-3">
+            <div className="flex items-center gap-1.5 shrink-0">
+              <SidebarTrigger className="h-7 w-7" />
               <div
-                className="flex items-center gap-2 cursor-pointer"
+                className="flex items-center gap-1.5 cursor-pointer"
                 onClick={() => navigate("/")}
               >
-                <Keyboard className="h-6 w-6 text-primary" />
-                <span className="text-lg md:text-2xl font-bold text-foreground hidden sm:block">
+                <Keyboard className="h-5 w-5 text-primary shrink-0" />
+                <span className="text-base md:text-lg font-bold text-foreground hidden sm:block leading-none">
                   Typing Master
                 </span>
               </div>
@@ -449,10 +449,10 @@ const Navbar = () => {
 
             <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap shrink-0 justify-end">
               {/* EN / HI Toggle */}
-              <div className="flex items-center gap-1.5 rounded-full border border-border bg-background/80 px-2 py-1">
+              <div className="flex items-center gap-1 rounded-full border border-border bg-background/80 px-1.5 h-7">
                 <Label
                   htmlFor="hindi-mode"
-                  className={`text-xs font-semibold cursor-pointer ${
+                  className={`text-[11px] font-semibold cursor-pointer leading-none ${
                     !isHindi ? "text-primary" : "text-muted-foreground"
                   }`}
                 >
@@ -462,10 +462,11 @@ const Navbar = () => {
                   id="hindi-mode"
                   checked={isHindi}
                   onCheckedChange={handleToggleChange}
+                  className="scale-75 origin-center"
                 />
                 <Label
                   htmlFor="hindi-mode"
-                  className={`text-xs font-semibold cursor-pointer ${
+                  className={`text-[11px] font-semibold cursor-pointer leading-none ${
                     isHindi ? "text-primary" : "text-muted-foreground"
                   }`}
                 >
@@ -584,9 +585,9 @@ const Navbar = () => {
               <Button
                 size="sm"
                 onClick={() => navigate("/pricing")}
-                className="bg-gradient-to-r from-violet-500 to-fuchsia-500 hover:opacity-90 text-white border-0 hidden sm:inline-flex"
+                className="h-7 px-2.5 text-xs bg-gradient-to-r from-violet-500 to-fuchsia-500 hover:opacity-90 text-white border-0 hidden sm:inline-flex"
               >
-                <Sparkles className="h-3.5 w-3.5 mr-1" /> Pricing
+                <Sparkles className="h-3 w-3 mr-1" /> Pricing
               </Button>
 
               {/* Profile Icon Dropdown (Student Login + Settings + Quick Actions) */}
@@ -595,10 +596,10 @@ const Navbar = () => {
                   <Button
                     variant="outline"
                     size="icon"
-                    className="h-9 w-9 rounded-full shrink-0"
+                    className="h-7 w-7 rounded-full shrink-0"
                     aria-label="Account and settings"
                   >
-                    <User className="h-4 w-4" />
+                    <User className="h-3.5 w-3.5" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-52">
