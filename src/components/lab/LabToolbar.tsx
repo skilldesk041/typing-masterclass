@@ -66,18 +66,6 @@ export default function LabToolbar({
         </div>
 
         <div className="flex items-center gap-1">
-          <Button size="sm" variant={paused ? "default" : "outline"} onClick={onPause} disabled={!running}>
-            {paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
-            <span className="ml-1 hidden sm:inline">{paused ? (isHindi ? "जारी रखें" : "Resume") : (isHindi ? "रोकें" : "Pause")}</span>
-          </Button>
-          <Button size="sm" variant="outline" onClick={onRestart}>
-            <RotateCcw className="h-4 w-4" />
-            <span className="ml-1 hidden sm:inline">{isHindi ? "पुनः शुरू" : "Restart"}</span>
-          </Button>
-          <Button size="sm" onClick={onFinish}>
-            <Flag className="h-4 w-4" />
-            <span className="ml-1 hidden sm:inline">{isHindi ? "समाप्त" : "Finish"}</span>
-          </Button>
           <Button size="icon" variant="ghost" onClick={onTogglePanel} title="Toggle panel (Alt+P)">
             <PanelRight className="h-4 w-4" />
           </Button>
@@ -89,6 +77,19 @@ export default function LabToolbar({
           </Button>
           <Button size="icon" variant="ghost" onClick={onSettings} title="Settings">
             <SettingsIcon className="h-4 w-4" />
+          </Button>
+          <div className="h-5 w-px bg-border/70 mx-0.5 hidden sm:block" />
+          <Button size="sm" variant={paused ? "default" : "outline"} onClick={onPause} disabled={!running}>
+            {paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+            <span className="ml-1 hidden sm:inline">{paused ? (isHindi ? "जारी रखें" : "Resume") : (isHindi ? "रोकें" : "Pause")}</span>
+          </Button>
+          <Button size="sm" variant="outline" onClick={onRestart}>
+            <RotateCcw className="h-4 w-4" />
+            <span className="ml-1 hidden sm:inline">{isHindi ? "पुनः शुरू" : "Restart"}</span>
+          </Button>
+          <Button size="sm" onClick={onFinish}>
+            <Flag className="h-4 w-4" />
+            <span className="ml-1 hidden sm:inline">{isHindi ? "समाप्त" : "Finish"}</span>
           </Button>
         </div>
       </div>

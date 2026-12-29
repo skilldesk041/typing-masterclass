@@ -7,9 +7,13 @@ import {
   ChevronDown,
   ChevronRight,
   Download,
+  ExternalLink,
   Eye,
   Gamepad2,
+  Hand,
+  HelpCircle,
   Home,
+  Info,
   Keyboard,
   Languages,
   LogOut,
@@ -19,6 +23,7 @@ import {
   RotateCcw,
   Search,
   Settings,
+  Shield,
   Sparkles,
   Sun,
   Target,
@@ -396,7 +401,19 @@ const Navbar = () => {
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => navigate("/games")} className="cursor-pointer">
                     <Gamepad2 className="h-4 w-4 mr-2" />
-                    Typing Games
+                    {isHindi ? "टाइपिंग गेम्स" : "Typing Games"}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate("/progress")} className="cursor-pointer">
+                    <TrendingUp className="h-4 w-4 mr-2" />
+                    {isHindi ? "मेरी प्रगति" : "My Progress"}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate("/finger-heatmap")} className="cursor-pointer">
+                    <Hand className="h-4 w-4 mr-2" />
+                    {isHindi ? "फिंगर हीटमैप" : "Finger Heatmap"}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate("/keyboard-guide")} className="cursor-pointer">
+                    <Keyboard className="h-4 w-4 mr-2" />
+                    {isHindi ? "कीबोर्ड गाइड" : "Keyboard Guide"}
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => navigate("/pricing")} className="cursor-pointer">
                     <Sparkles className="h-4 w-4 mr-2" />
@@ -404,7 +421,7 @@ const Navbar = () => {
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => setSettingsDialogOpen(true)} className="cursor-pointer">
                     <Settings className="h-4 w-4 mr-2" />
-                    Settings
+                    {isHindi ? "सेटिंग्स" : "Settings"}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <div className="flex items-center justify-between px-2 py-1.5 text-sm">
@@ -419,12 +436,36 @@ const Navbar = () => {
                     />
                   </div>
                   <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => navigate("/contact")} className="cursor-pointer">
+                    <HelpCircle className="h-4 w-4 mr-2" />
+                    {isHindi ? "सहायता व संपर्क" : "Help & Support"}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate("/about")} className="cursor-pointer">
+                    <Info className="h-4 w-4 mr-2" />
+                    {isHindi ? "हमारे बारे में" : "About Typing Master"}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate("/privacy-policy")} className="cursor-pointer">
+                    <Shield className="h-4 w-4 mr-2" />
+                    {isHindi ? "गोपनीयता नीति" : "Privacy Policy"}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild className="cursor-pointer">
+                    <a
+                      href="https://ztyperstwo.vercel.app/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center"
+                    >
+                      <ExternalLink className="h-4 w-4 mr-2" />
+                      Z Typers
+                    </a>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onClick={handleLogout}
-                    className="cursor-pointer text-destructive focus:text-destructive"
+                    className="cursor-pointer text-destructive focus:text-destructive font-medium"
                   >
                     <LogOut className="h-4 w-4 mr-2" />
-                    Logout
+                    {isHindi ? "लॉग आउट" : "Logout"}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -594,7 +635,24 @@ const Navbar = () => {
                 <Sparkles className="h-3 w-3 mr-1" /> Pricing
               </Button>
 
-              {/* Profile Icon Dropdown (Student Login + Settings + Quick Actions) */}
+              <Button
+                asChild
+                size="sm"
+                variant="outline"
+                className="h-7 px-2.5 text-xs hidden sm:inline-flex gap-1 border-primary/40 hover:bg-primary/5"
+              >
+                <a
+                  href="https://ztyperstwo.vercel.app/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Typing Practice, Live Competitions & Performance Tracking | Z Typers"
+                >
+                  <Zap className="h-3 w-3 text-primary" />
+                  <span>Z Typers</span>
+                </a>
+              </Button>
+
+              {/* Profile Icon Dropdown (Student Login + Settings + Help + Quick Actions) */}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -606,14 +664,39 @@ const Navbar = () => {
                     <User className="h-3.5 w-3.5" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuLabel className="text-xs text-muted-foreground font-normal">
+                    {isHindi ? "खाता और विकल्प" : "Account & Options"}
+                  </DropdownMenuLabel>
                   <DropdownMenuItem
                     onClick={() => setAuthDialogOpen(true)}
-                    className="cursor-pointer gap-2"
+                    className="cursor-pointer gap-2 font-medium"
                   >
-                    <User className="h-4 w-4" />
-                    <span>{isHindi ? "स्टूडेंट लॉगिन" : "Student Login"}</span>
+                    <User className="h-4 w-4 text-primary" />
+                    <span>{isHindi ? "स्टूडेंट लॉगिन / साइन अप" : "Student Login / Sign Up"}</span>
                   </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => navigate("/dashboard")} className="cursor-pointer gap-2">
+                    <Home className="h-4 w-4" />
+                    <span>{isHindi ? "डैशबोर्ड" : "Dashboard"}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate("/progress")} className="cursor-pointer gap-2">
+                    <TrendingUp className="h-4 w-4" />
+                    <span>{isHindi ? "मेरी प्रगति" : "My Progress"}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate("/finger-heatmap")} className="cursor-pointer gap-2">
+                    <Hand className="h-4 w-4" />
+                    <span>{isHindi ? "फिंगर हीटमैप" : "Finger Heatmap"}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate("/keyboard-guide")} className="cursor-pointer gap-2">
+                    <Keyboard className="h-4 w-4" />
+                    <span>{isHindi ? "कीबोर्ड गाइड" : "Keyboard Guide"}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate("/leaderboard")} className="cursor-pointer gap-2">
+                    <Trophy className="h-4 w-4" />
+                    <span>{isHindi ? "लीडरबोर्ड" : "Leaderboard"}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onClick={() => setSettingsDialogOpen(true)}
                     className="cursor-pointer gap-2"
@@ -646,6 +729,28 @@ const Navbar = () => {
                     </DropdownMenuItem>
                   )}
                   <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => navigate("/contact")} className="cursor-pointer gap-2">
+                    <HelpCircle className="h-4 w-4" />
+                    <span>{isHindi ? "सहायता व संपर्क" : "Help & Support"}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate("/about")} className="cursor-pointer gap-2">
+                    <Info className="h-4 w-4" />
+                    <span>{isHindi ? "हमारे बारे में" : "About Typing Master"}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate("/privacy-policy")} className="cursor-pointer gap-2">
+                    <Shield className="h-4 w-4" />
+                    <span>{isHindi ? "गोपनीयता नीति" : "Privacy Policy"}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild className="cursor-pointer gap-2 sm:hidden">
+                    <a
+                      href="https://ztyperstwo.vercel.app/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Zap className="h-4 w-4 text-primary" />
+                      <span>Z Typers</span>
+                    </a>
+                  </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => navigate("/pricing")}
                     className="cursor-pointer gap-2 sm:hidden"
