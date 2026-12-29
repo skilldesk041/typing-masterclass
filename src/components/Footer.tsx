@@ -1,8 +1,11 @@
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import AdBanner from "@/components/AdBanner";
 
 const Footer = () => {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+
+  if (pathname !== "/") return null;
 
   const links = {
     tools: [
