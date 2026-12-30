@@ -151,7 +151,7 @@ const AppShell = () => {
     <SidebarProvider defaultOpen={false}>
       <div className="min-h-screen flex w-full">
         <AppSidebar />
-        <main className="flex-1 overflow-x-hidden">
+        <main className="flex-1 overflow-x-clip">
           <AppRoutes />
         </main>
       </div>
