@@ -1,5 +1,5 @@
 /* Typing Master Service Worker — Versioned Caching & Safe Offline Support */
-const CACHE_VERSION = 'tm-pwa-v1.0.0';
+const CACHE_VERSION = 'tm-pwa-v1.1.0';
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const ASSET_CACHE = `${CACHE_VERSION}-assets`;
 const FONT_CACHE = `${CACHE_VERSION}-fonts`;
